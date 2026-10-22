@@ -1,38 +1,54 @@
 "use client";
 
-import { createContext, useEffect, useState } from "react";
+import { createContext, useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { toast } from "react-toastify";
 
 export const currency = "৳";
 
-export const ShopContext = createContext<any>(null);
+type ShopContextType = {
+  token: string;
+  ready: boolean;
+  login: (token: string) => void;
+  logout: () => void;
+  currency: string;
+  navigate: ReturnType<typeof useRouter>;
+};
+
+export const ShopContext = createContext<ShopContextType | null>(null);
 
 export const ShopProvider = ({ children }: { children: React.ReactNode }) => {
-  const [token, settoken] = useState("");
+  const [token, setToken] = useState("");
+  const [ready, setReady] = useState(false);
   const router = useRouter();
 
   useEffect(() => {
-    if (typeof window !== "undefined") {
-      const stored = localStorage.getItem("token");
-      if (stored) {
-        settoken(stored);
-      }
-    }
+    const stored = localStorage.getItem("token");
+    if (stored) setToken(stored);
+    setReady(true);
   }, []);
 
-  const logout = () => {
-    settoken("");
+  const login = useCallback((newToken: string) => {
+    localStorage.setItem("token", newToken);
+    setToken(newToken);
+  }, []);
+
+  const logout = useCallback(() => {
+    setToken("");
     localStorage.removeItem("token");
     router.push("/login");
-  };
+  }, [router]);
 
-  const value = {
-    token,
-    settoken,
-    currency,
-    logout,
-    navigate: router,
-  };
+  useEffect(() => {
+    const onExpired = () => {
+      toast.info("Your admin session has expired, please log in again");
+      logout();
+    };
+    window.addEventListener("auth:expired", onExpired);
+    return () => window.removeEventListener("auth:expired", onExpired);
+  }, [logout]);
+
+  const value = { token, ready, login, logout, currency, navigate: router };
 
   return <ShopContext.Provider value={value}>{children}</ShopContext.Provider>;
 };

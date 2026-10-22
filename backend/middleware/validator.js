@@ -1,46 +1,387 @@
 import { z } from 'zod';
+import {
+    RECIPE_STATUSES, MEAL_TYPES, ORDER_STATUSES, PRODUCT_UNITS, PAYMENT_METHODS, SHOP_PROGRESS_STATUSES,
+} from '../config/constants.js';
 
+// Validates req.body against a zod schema and replaces it with the parsed (stripped, coerced) value
 export const validateRequest = (schema) => (req, res, next) => {
-    try {
-        const parsedBody = schema.parse(req.body);
-        req.body = parsedBody;
-        next();
-    } catch (error) {
+    const result = schema.safeParse(req.body ?? {});
+    if (!result.success) {
+        const issues = result.error.issues;
+        const first = issues[0];
+        const field = first.path.join('.');
         return res.status(400).json({
             success: false,
-            message: error.errors[0].message,
-            errors: error.errors
+            message: field ? `${field}: ${first.message}` : first.message,
+            errors: issues.map(issue => ({ path: issue.path.join('.'), message: issue.message })),
         });
     }
+    req.body = result.data;
+    next();
 };
 
+// Multipart forms send arrays/objects as JSON strings; this parses them before validation
+const jsonField = (schema) => z.preprocess((value) => {
+    if (typeof value !== 'string') return value;
+    try {
+        return JSON.parse(value);
+    } catch {
+        return value;
+    }
+}, schema);
+
+const boolField = z.preprocess(
+    (value) => value === 'true' ? true : value === 'false' ? false : value,
+    z.boolean()
+);
+
+export const objectId = z.string().regex(/^[a-f\d]{24}$/i, 'Invalid id');
+const dateString = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use the format YYYY-MM-DD');
+const text = (max, label = 'This field') => z.string().trim().min(1, `${label} is required`).max(max, `${label} is too long`);
+
+// --- Users ---
+
+const emailField = z.string().trim().toLowerCase().email("Please enter a valid email");
+const passwordField = (label = "Password") => z.string().min(8, `${label} must be at least 8 characters`).max(128);
+
+// Bangladeshi mobile numbers, stored as +8801XXXXXXXXX
+export const normalizePhone = (value) => {
+    const digits = String(value).replace(/[\s-]/g, '').replace(/^\+?88/, '');
+    return `+88${digits}`;
+};
+const phoneField = z.preprocess(
+    (value) => typeof value === 'string' ? value.replace(/[\s-]/g, '') : value,
+    z.string()
+        .regex(/^(?:\+?88)?01[3-9]\d{8}$/, "Please enter a valid Bangladeshi mobile number (01XXXXXXXXX)")
+        .transform(normalizePhone)
+);
+
+const locationField = z.object({
+    lat: z.coerce.number().min(-90).max(90),
+    lng: z.coerce.number().min(-180).max(180),
+});
+
+const profileAddressSchema = z.object({
+    street: z.string().trim().max(200).default(''),
+    area: z.string().trim().max(80).default(''),
+    city: z.string().trim().max(60).default(''),
+    postcode: z.string().trim().max(10).default(''),
+    notes: z.string().trim().max(300).default(''),
+    location: locationField.optional(),
+});
+
 export const registerSchema = z.object({
-    name: z.string().min(2, "Name must be at least 2 characters"),
-    email: z.string().email("Please enter a valid email"),
-    password: z.string().min(8, "Please enter a strong password (min 8 characters)")
+    name: z.string().trim().min(2, "Name must be at least 2 characters").max(60),
+    email: emailField,
+    password: passwordField(),
+    phone: z.union([phoneField, z.literal('').transform(() => undefined)]).optional(),
 });
 
 export const loginSchema = z.object({
-    email: z.string().email("Please enter a valid email"),
-    password: z.string().min(1, "Password is required")
+    email: emailField,
+    password: z.string().min(1, "Password is required").max(128),
 });
+
+export const codeSchema = z.object({
+    code: z.string().trim().regex(/^\d{6}$/, "Enter the 6-digit code from the email"),
+});
+
+export const forgotPasswordSchema = z.object({ email: emailField });
+
+export const resetPasswordSchema = z.object({
+    email: emailField,
+    code: z.string().trim().regex(/^\d{6}$/, "Enter the 6-digit code from the email"),
+    newPassword: passwordField("New password"),
+});
+
+export const changeEmailSchema = z.object({
+    newEmail: emailField,
+    password: z.string().min(1, "Enter your password to confirm"),
+});
+
+export const profileUpdateSchema = z.object({
+    name: z.string().trim().min(2, "Name must be at least 2 characters").max(60).optional(),
+    // Empty string removes the phone number
+    phone: z.union([phoneField, z.literal('')]).optional(),
+    address: profileAddressSchema.optional(),
+    preferences: z.object({
+        dietaryRestrictions: z.array(z.string().trim().min(1).max(40)).max(20).default([]),
+        budget: z.coerce.number().min(0).max(1_000_000).default(0),
+        householdSize: z.coerce.number().int().min(1).max(30).default(1),
+    }).optional(),
+});
+
+export const changePasswordSchema = z.object({
+    currentPassword: z.string().min(1, "Current password is required"),
+    newPassword: passwordField("New password"),
+});
+
+// --- Products & categories ---
 
 export const productSchema = z.object({
-    name: z.string().min(1, "Name is required"),
-    description: z.string().min(1, "Description is required"),
-    price: z.string().or(z.number()),
-    category: z.string().min(1, "Category is required"),
-    subCategory: z.string().optional(),
-    bestseller: z.string().optional(),
-    quantity: z.string().optional(),
+    name: text(120, 'Name'),
+    nameBn: z.string().trim().max(120).default(''),
+    description: text(2000, 'Description'),
+    price: z.coerce.number().positive("Typical price must be greater than 0"),
+    unit: z.enum(PRODUCT_UNITS),
+    category: text(60, 'Category'),
+    subCategory: text(60, 'Sub-category'),
+    bestseller: boolField.default(false),
+    aliases: jsonField(z.array(z.string().trim().min(1).max(60)).max(20)).default([]),
 });
 
+export const productUpdateSchema = productSchema.partial().extend({ id: objectId });
+
+export const idSchema = z.object({ id: objectId });
+
 export const categorySchema = z.object({
-    id: z.string().optional(),
-    name: z.string().min(1, "Category name is required"),
-    value: z.string().min(1, "Category value is required"),
+    id: objectId.optional(),
+    name: text(60, 'Category name'),
+    value: z.string().trim().min(1, "Category value is required").max(60)
+        .regex(/^[a-z0-9_]+$/, "Value may only contain lowercase letters, numbers and _"),
     subCategories: z.array(z.object({
-        name: z.string(),
-        value: z.string()
-    })).optional()
+        name: text(60, 'Sub-category name'),
+        value: z.string().trim().min(1).max(60).regex(/^[a-z0-9_]+$/, "Value may only contain lowercase letters, numbers and _"),
+    })).default([]),
+});
+
+// --- Recipes ---
+
+const ingredientSchema = z.object({
+    name: text(80, 'Ingredient name'),
+    product: objectId.nullish(),
+    quantity: z.coerce.number().positive("Ingredient quantity must be greater than 0"),
+    unit: text(20, 'Unit'),
+    optional: z.boolean().default(false),
+});
+
+export const recipeSchema = z.object({
+    title: text(120, 'Title'),
+    description: text(2000, 'Description'),
+    ingredients: jsonField(z.array(ingredientSchema).min(1, "Add at least one ingredient").max(50)),
+    steps: jsonField(z.array(text(1000, 'Step')).min(1, "Add at least one step").max(50)),
+    prepTime: z.coerce.number().int().min(1).max(1440).optional(),
+    servingSize: z.coerce.number().int().min(1).max(100).optional(),
+});
+
+export const recipeStatusSchema = z.object({
+    recipeId: objectId,
+    status: z.enum(RECIPE_STATUSES),
+});
+
+// --- Planner & AI ---
+
+const slotSchema = z.object({
+    date: dateString,
+    mealType: z.enum(MEAL_TYPES),
+    recipe: objectId,
+});
+
+export const planSchema = z.object({
+    startDate: dateString,
+    endDate: dateString,
+    schedule: z.array(slotSchema).max(100),
+});
+
+export const setSlotSchema = z.object({
+    date: dateString,
+    mealType: z.enum(MEAL_TYPES),
+    recipeId: objectId,
+});
+
+export const removeSlotSchema = z.object({
+    date: dateString,
+    mealType: z.enum(MEAL_TYPES),
+});
+
+export const suggestPlanSchema = z.object({
+    days: z.coerce.number().int().min(1).max(14).default(7),
+    mealsPerDay: z.coerce.number().int().min(1).max(4).default(3),
+    startDate: dateString.optional(),
+});
+
+export const refinePlanSchema = z.object({
+    prompt: text(500, 'Request'),
+});
+
+export const suggestVarietySchema = z.object({
+    mealType: z.enum(MEAL_TYPES).optional(),
+    limit: z.coerce.number().int().min(1).max(10).default(5),
+});
+
+// --- Grocery list ---
+
+export const generateCartSchema = z.object({ mealPlanId: objectId });
+
+export const updateCartSchema = z.object({
+    items: z.array(z.object({ _id: objectId, checked: z.boolean() })).max(300),
+});
+
+// --- Orders & payments ---
+
+export const orderAddressSchema = z.object({
+    fullName: text(80, 'Full name'),
+    phone: phoneField,
+    street: text(200, 'Street address'),
+    area: z.string().trim().max(80).optional().default(''),
+    city: text(60, 'City'),
+    notes: z.string().trim().max(300).optional().default(''),
+    location: locationField,
+});
+
+export const placeOrderSchema = z.object({
+    storeId: objectId,
+    items: z.array(z.object({
+        productId: objectId,
+        quantity: z.coerce.number().positive().max(1000),
+    })).min(1, "Your cart is empty").max(200),
+    address: orderAddressSchema,
+    paymentMethod: z.enum(PAYMENT_METHODS),
+    usePoints: z.boolean().default(false),
+    source: z.enum(['shop', 'grocery-list']).default('shop'),
+});
+
+export const orderIdSchema = z.object({ orderId: objectId });
+
+export const adminOrderStatusSchema = z.object({
+    orderId: objectId,
+    status: z.enum(ORDER_STATUSES),
+});
+
+// --- Shops ---
+
+const timeField = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use the 24-hour format HH:MM");
+
+const shopFields = {
+    storeName: text(80, 'Shop name'),
+    phone: phoneField,
+    street: text(200, 'Street address'),
+    area: z.string().trim().max(80).default(''),
+    city: text(60, 'City'),
+    lat: z.coerce.number().min(-90).max(90),
+    lng: z.coerce.number().min(-180).max(180),
+    deliveryRadiusKm: z.coerce.number().min(0.5).max(15).default(3),
+    deliveryFee: z.coerce.number().min(0).max(1000).optional(),
+    minOrder: z.coerce.number().min(0).max(100000).default(0),
+    openTime: timeField.default('08:00'),
+    closeTime: timeField.default('22:00'),
+};
+
+export const shopApplicationSchema = z.object({
+    ...shopFields,
+    // Bangladeshi NIDs have 10, 13 or 17 digits
+    nidNumber: z.string().trim().regex(/^(\d{10}|\d{13}|\d{17})$/, "NID number must have 10, 13 or 17 digits"),
+    tradeLicense: z.string().trim().max(40).default(''),
+});
+
+// Partial update: only the fields that are sent are changed, so nothing has defaults here
+export const shopSettingsSchema = z.object({
+    storeName: text(80, 'Shop name').optional(),
+    phone: phoneField.optional(),
+    street: text(200, 'Street address').optional(),
+    area: z.string().trim().max(80).optional(),
+    city: text(60, 'City').optional(),
+    lat: z.coerce.number().min(-90).max(90).optional(),
+    lng: z.coerce.number().min(-180).max(180).optional(),
+    deliveryRadiusKm: z.coerce.number().min(0.5).max(15).optional(),
+    deliveryFee: z.coerce.number().min(0).max(1000).optional(),
+    minOrder: z.coerce.number().min(0).max(100000).optional(),
+    openTime: timeField.optional(),
+    closeTime: timeField.optional(),
+    acceptingOrders: z.boolean().optional(),
+}).refine(data => (data.lat === undefined) === (data.lng === undefined), { message: "Send both lat and lng", path: ['lat'] });
+
+export const inventoryItemSchema = z.object({
+    productId: objectId,
+    price: z.coerce.number().positive("Price must be greater than 0").max(1_000_000),
+    inStock: z.boolean().default(true),
+});
+
+export const inventoryBulkSchema = z.object({
+    items: z.array(inventoryItemSchema).max(1000),
+});
+
+export const productIdSchema = z.object({ productId: objectId });
+
+export const riderInviteSchema = z.object({ email: emailField });
+export const riderIdSchema = z.object({ riderId: objectId });
+export const storeIdSchema = z.object({ storeId: objectId });
+
+export const acceptOrderSchema = z.object({
+    orderId: objectId,
+    // Products the shop can't supply; the order total is reduced accordingly
+    unavailable: z.array(objectId).max(200).default([]),
+    note: z.string().trim().max(300).default(''),
+});
+
+export const rejectOrderSchema = z.object({
+    orderId: objectId,
+    reason: text(300, 'Reason'),
+});
+
+export const shopOrderStatusSchema = z.object({
+    orderId: objectId,
+    status: z.enum(SHOP_PROGRESS_STATUSES),
+});
+
+export const assignRiderSchema = z.object({
+    orderId: objectId,
+    // null = the shopkeeper delivers it personally
+    riderId: objectId.nullable(),
+});
+
+export const riderStatusSchema = z.object({
+    orderId: objectId,
+    status: z.enum(['Out for Delivery', 'Delivered']),
+});
+
+export const reviewSchema = z.object({
+    storeId: objectId,
+    rating: z.coerce.number().int().min(1).max(5),
+    comment: z.string().trim().max(500).optional().default(''),
+});
+
+// --- Baki khata ---
+
+export const khataCustomerSchema = z.object({
+    name: text(80, 'Name'),
+    phone: z.union([phoneField, z.literal('')]).default(''),
+    // Optional: links the entry to a Khabari account so the customer can see their balance
+    email: z.union([emailField, z.literal('')]).default(''),
+});
+
+export const khataEntrySchema = z.object({
+    customerId: objectId,
+    type: z.enum(['credit', 'payment']),
+    amount: z.coerce.number().positive("Amount must be greater than 0").max(10_000_000),
+    note: z.string().trim().max(200).default(''),
+});
+
+// --- Admin ---
+
+export const storeDecisionSchema = z.object({
+    storeId: objectId,
+    action: z.enum(['approve', 'reject', 'suspend', 'reactivate']),
+    reason: z.string().trim().max(300).default(''),
+}).refine(data => data.action !== 'reject' || data.reason, { message: "Give a reason so the applicant knows what to fix", path: ['reason'] });
+
+// --- Bounties ---
+
+export const bountySchema = z.object({
+    title: text(120, 'Title'),
+    description: text(1000, 'Description'),
+    rewardPoints: z.coerce.number().int().min(1, "Reward points must be positive").max(10000),
+});
+
+export const bountySubmitSchema = z.object({ bountyId: objectId, recipeId: objectId });
+export const bountyAcceptSchema = z.object({ bountyId: objectId, submissionId: objectId });
+export const bountyIdSchema = z.object({ bountyId: objectId });
+
+// --- Contact ---
+
+export const contactSchema = z.object({
+    name: text(80, 'Name'),
+    email: z.string().trim().toLowerCase().email("Please enter a valid email"),
+    subject: text(150, 'Subject'),
+    message: text(3000, 'Message'),
 });

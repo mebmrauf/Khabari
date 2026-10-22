@@ -1,64 +1,126 @@
 "use client";
-import { useContext } from "react";
+import { useCallback, useContext, useEffect, useState } from "react";
 import Link from "next/link";
+import { toast } from "react-toastify";
 import { ShopContext } from "../../context/ShopContext";
+import axiosInstance from "../../utils/axiosInstance";
+import { getErrorMessage } from "../../utils/errors";
+import { useRecipeActions } from "../../hooks";
+import PlannerSlotModal from "../../components/PlannerSlotModal";
+import PageHeader from "../../components/ui/PageHeader";
+import EmptyState from "../../components/ui/EmptyState";
+import SafeImage from "../../components/ui/SafeImage";
+import { Heart, Bookmark, Clock, ChefHat, CalendarPlus, Search, Plus } from "lucide-react";
+import type { Recipe } from "../../types";
+
+const PAGE_SIZE = 10;
 
 export default function Recipes() {
-  const { recipes, isLoading: loading } = useContext(ShopContext)!;
+  const { token, authLoading, navigate } = useContext(ShopContext)!;
+  const [recipes, setRecipes] = useState<Recipe[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [page, setPage] = useState(1);
+  const [hasMore, setHasMore] = useState(false);
+  const [query, setQuery] = useState("");
+  const [plannerRecipe, setPlannerRecipe] = useState<Recipe | null>(null);
 
-  if (loading) return <div className="text-center p-10 font-medium text-gray-500">Loading your feed...</div>;
+  const updateRecipe = useCallback((updated: Recipe) => {
+    setRecipes(prev => prev.map(r => r._id === updated._id ? updated : r));
+  }, []);
+  const { toggleLike, toggleSave } = useRecipeActions(updateRecipe);
+
+  const loadPage = useCallback(async (pageToLoad: number, q: string) => {
+    try {
+      const res = await axiosInstance.get("/api/recipe/feed", { params: { page: pageToLoad, limit: PAGE_SIZE, q: q || undefined } });
+      setRecipes(prev => pageToLoad === 1 ? res.data.recipes : [...prev, ...res.data.recipes]);
+      setHasMore(pageToLoad < res.data.pagination.pages);
+      setPage(pageToLoad);
+    } catch (err) {
+      toast.error(getErrorMessage(err, "Failed to load recipes"));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  // Reload when the search changes or the login changes (likes/saves are per user)
+  useEffect(() => {
+    if (authLoading) return;
+    const timer = setTimeout(() => loadPage(1, query), 300);
+    return () => clearTimeout(timer);
+  }, [query, token, authLoading, loadPage]);
+
+  const openPlanner = (recipe: Recipe) => {
+    if (!token) {
+      toast.info("Log in to plan your meals");
+      return navigate.push("/login");
+    }
+    setPlannerRecipe(recipe);
+  };
 
   return (
-    <div className="max-w-3xl mx-auto px-4 py-8">
-      <div className="flex justify-between items-center mb-8">
-        <h1 className="text-3xl font-bold text-gray-900">Discover Recipes</h1>
-        <Link href="/recipe/upload" className="bg-orange-600 text-white px-5 py-2.5 rounded-full font-semibold hover:bg-orange-700 transition shadow-sm">
-          + Share Recipe
-        </Link>
-      </div>
+    <div className="page page-medium">
+      <PageHeader
+        eyebrow="Community"
+        title="Recipes"
+        description="Home-style recipes from Khabari families. Add any of them to your meal plan."
+        actions={<Link href="/recipe/upload" className="btn-primary"><Plus className="w-5 h-5" aria-hidden />Share a recipe</Link>}
+      />
 
-      {recipes.length === 0 ? (
-        <div className="text-center py-20 bg-gray-50 rounded-2xl border border-dashed border-gray-300">
-          <p className="text-gray-500 mb-4">No recipes found yet. Be the first to share one!</p>
-          <Link href="/recipe/upload" className="text-orange-600 font-semibold hover:underline">Upload a recipe</Link>
-        </div>
+      <label className="relative block mb-6">
+        <span className="sr-only">Search recipes</span>
+        <Search className="w-5 h-5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" aria-hidden />
+        <input className="input-field !pl-10" placeholder="Search recipes" value={query} onChange={e => setQuery(e.target.value)} type="search" />
+      </label>
+
+      {loading ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">{[0, 1, 2, 3].map(i => <div key={i} className="skeleton h-80 rounded-2xl" />)}</div>
+      ) : recipes.length === 0 ? (
+        <EmptyState
+          icon={ChefHat}
+          title={query ? "No recipes match your search" : "No recipes yet"}
+          description={query ? "Try a different word." : "Be the first to share a family favourite."}
+          action={<Link href="/recipe/upload" className="btn-primary">Share a recipe</Link>}
+        />
       ) : (
-        <div className="space-y-8">
-          {recipes.map((recipe: any) => (
-            <div key={recipe._id} className="bg-white border border-gray-200 rounded-3xl overflow-hidden shadow-sm hover:shadow-md transition">
-              {recipe.images && recipe.images.length > 0 ? (
-                <img src={recipe.images[0]} alt={recipe.title} className="w-full h-64 object-cover" />
-              ) : (
-                <div className="w-full h-48 bg-amber-50 flex items-center justify-center text-4xl">🍳</div>
-              )}
-              <div className="p-6">
-                <div className="flex justify-between items-start mb-2">
-                  <h2 className="text-2xl font-bold text-gray-900 leading-tight">{recipe.title}</h2>
-                  <div className="bg-gray-100 px-3 py-1 rounded-full text-xs font-semibold text-gray-600 flex items-center gap-1">
-                    ⏱️ {recipe.prepTime || 20}m
+        <>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            {recipes.map((recipe) => (
+              <article key={recipe._id} className="card flex flex-col">
+                <Link href={`/recipe/${recipe._id}`} tabIndex={-1} aria-hidden className="block">
+                  <SafeImage src={recipe.images?.[0]} className="w-full h-52 object-cover" fallbackIcon={ChefHat} />
+                </Link>
+                <div className="p-4 sm:p-5 flex flex-col flex-1">
+                  <div className="flex justify-between items-start gap-3">
+                    <Link href={`/recipe/${recipe._id}`} className="text-xl font-bold text-stone-900 leading-snug hover:text-orange-700">{recipe.title}</Link>
+                    {recipe.prepTime ? (
+                      <span className="badge badge-gray flex-shrink-0"><Clock className="w-3.5 h-3.5" aria-hidden />{recipe.prepTime} min</span>
+                    ) : null}
+                  </div>
+                  <p className="text-sm text-gray-500 mt-1">By {typeof recipe.author === "object" ? recipe.author.name : "a Khabari cook"}</p>
+                  <p className="text-stone-700 mt-3 line-clamp-2">{recipe.description}</p>
+
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-t border-stone-100 pt-4 mt-auto">
+                    <div className="flex items-center gap-1">
+                      <button onClick={() => toggleLike(recipe)} aria-pressed={recipe.likedByMe} aria-label={recipe.likedByMe ? "Unlike" : "Like"} className="btn-ghost btn-sm !px-2.5">
+                        <Heart className={`w-5 h-5 ${recipe.likedByMe ? "fill-red-500 text-red-500" : ""}`} aria-hidden />{recipe.likesCount}
+                      </button>
+                      <button onClick={() => toggleSave(recipe)} aria-pressed={recipe.savedByMe} className="btn-ghost btn-sm !px-2.5">
+                        <Bookmark className={`w-5 h-5 ${recipe.savedByMe ? "fill-orange-600 text-orange-600" : ""}`} aria-hidden />{recipe.savedByMe ? "Saved" : "Save"}
+                      </button>
+                    </div>
+                    <button onClick={() => openPlanner(recipe)} className="btn-outline btn-sm">
+                      <CalendarPlus className="w-4 h-4" aria-hidden />Add to planner
+                    </button>
                   </div>
                 </div>
-                <p className="text-sm text-gray-500 mb-4 font-medium">By {recipe.author?.name || "Community Chef"}</p>
-                <p className="text-gray-700 mb-6 leading-relaxed">{recipe.description}</p>
-                
-                <div className="flex items-center justify-between border-t border-gray-100 pt-4">
-                  <div className="flex items-center gap-4">
-                    <button className="flex items-center gap-1 text-gray-500 hover:text-red-500 transition font-medium text-sm">
-                      ❤️ <span>{recipe.likes?.length || 0}</span>
-                    </button>
-                    <button className="flex items-center gap-1 text-gray-500 hover:text-orange-600 transition font-medium text-sm">
-                      🔖 Save
-                    </button>
-                  </div>
-                  <button className="bg-orange-50 text-orange-700 px-4 py-2 rounded-xl text-sm font-bold hover:bg-orange-100 transition">
-                    + Add to Planner
-                  </button>
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
+              </article>
+            ))}
+          </div>
+          {hasMore && <button onClick={() => loadPage(page + 1, query)} className="btn-secondary btn-block mt-6">Load more recipes</button>}
+        </>
       )}
+
+      {plannerRecipe && <PlannerSlotModal recipe={plannerRecipe} onClose={() => setPlannerRecipe(null)} />}
     </div>
   );
 }

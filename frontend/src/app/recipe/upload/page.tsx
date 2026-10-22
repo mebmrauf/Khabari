@@ -1,114 +1,179 @@
 "use client";
-import { useState, useContext } from "react";
-import axios from "axios";
+import { useState, useContext, useEffect } from "react";
 import { toast } from "react-toastify";
 import { useRouter } from "next/navigation";
 import { ShopContext } from "../../../context/ShopContext";
+import axiosInstance from "../../../utils/axiosInstance";
+import { getErrorMessage } from "../../../utils/errors";
+import PageHeader from "../../../components/ui/PageHeader";
+import { Camera, Plus, Trash2, X } from "lucide-react";
+
+const MAX_IMAGES = 4;
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+
+type IngredientRow = { name: string; quantity: string; unit: string; product?: string };
 
 export default function RecipeUpload() {
   const router = useRouter();
-  const { backendUrl, token } = useContext(ShopContext)!;
+  const { token, authLoading, products } = useContext(ShopContext)!;
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [prepTime, setPrepTime] = useState("");
-  const [ingredients, setIngredients] = useState([{ name: "", quantity: "", unit: "" }]);
+  const [servingSize, setServingSize] = useState("");
+  const [ingredients, setIngredients] = useState<IngredientRow[]>([{ name: "", quantity: "", unit: "" }]);
   const [steps, setSteps] = useState([""]);
+  const [images, setImages] = useState<File[]>([]);
+  const [previews, setPreviews] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
 
-  const handleAddIngredient = () => setIngredients([...ingredients, { name: "", quantity: "", unit: "" }]);
-  const handleAddStep = () => setSteps([...steps, ""]);
+  useEffect(() => {
+    if (!authLoading && !token) router.push("/login");
+  }, [authLoading, token, router]);
 
-  const handleSubmit = async (e: any) => {
+  useEffect(() => {
+    const urls = images.map(file => URL.createObjectURL(file));
+    setPreviews(urls);
+    return () => urls.forEach(url => URL.revokeObjectURL(url));
+  }, [images]);
+
+  const updateIngredient = (idx: number, key: keyof IngredientRow, value: string) => {
+    setIngredients(ingredients.map((ing, i) => {
+      if (i !== idx) return ing;
+      const next = { ...ing, [key]: value };
+      // Picking a catalogue product links the ingredient to it and fills in its unit
+      if (key === "name") {
+        const match = products.find(p => p.name.toLowerCase() === value.trim().toLowerCase() || p.nameBn === value.trim());
+        next.product = match?._id;
+        if (match && !ing.unit) next.unit = match.unit;
+      }
+      return next;
+    }));
+  };
+
+  const addImages = (files: FileList | null) => {
+    if (!files) return;
+    const picked = Array.from(files);
+    const tooBig = picked.filter(f => f.size > MAX_IMAGE_BYTES);
+    if (tooBig.length) toast.error("Each image must be 5 MB or smaller");
+    setImages(prev => [...prev, ...picked.filter(f => f.size <= MAX_IMAGE_BYTES)].slice(0, MAX_IMAGES));
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
     try {
-      const payload = {
-        title,
-        description,
-        prepTime: Number(prepTime),
-        ingredients: ingredients.map(i => ({ ...i, quantity: Number(i.quantity) })),
-        steps
-      };
+      const form = new FormData();
+      form.append("title", title);
+      form.append("description", description);
+      form.append("prepTime", prepTime);
+      if (servingSize) form.append("servingSize", servingSize);
+      form.append("ingredients", JSON.stringify(ingredients.map(i => ({ ...i, quantity: Number(i.quantity), product: i.product || null }))));
+      form.append("steps", JSON.stringify(steps.map(s => s.trim()).filter(Boolean)));
+      images.forEach(image => form.append("images", image));
 
-      const res = await axios.post(`${backendUrl}/api/recipe/upload`, payload, {
-        headers: { token }
-      });
-
-      if (res.data.success) {
-        toast.success(res.data.message);
-        router.push("/");
-      } else {
-        toast.error(res.data.message);
-      }
+      const res = await axiosInstance.post("/api/recipe/upload", form, { timeout: 60000 });
+      toast.success(res.data.message);
+      router.push(`/recipe/${res.data.recipe._id}`);
     } catch (error) {
-      toast.error("Failed to upload recipe.");
+      toast.error(getErrorMessage(error, "Failed to upload recipe."));
     } finally {
       setLoading(false);
     }
   };
 
+  const inputClass = "w-full px-4 py-3 rounded-xl border border-slate-200 focus:ring-2 focus:ring-orange-500 outline-none transition";
+
   return (
-    <div className="max-w-3xl mx-auto px-4 py-8">
-      <div className="bg-white rounded-3xl shadow-sm border border-slate-200 overflow-hidden">
-        <div className="bg-orange-600 px-8 py-10 text-center text-white">
-          <h1 className="text-3xl font-bold mb-2">Share Your Recipe</h1>
-          <p className="text-orange-100 font-medium">Earn points and help the community plan their meals!</p>
-        </div>
+    <div className="page page-narrow">
+      <PageHeader eyebrow="Share with the community" title="Share a recipe" description="Earn 50 reward points when it's approved. Pick ingredients from the suggestions so they appear on bazar lists." />
 
-        <form onSubmit={handleSubmit} className="p-8 space-y-8">
-          <div>
-            <label className="block text-sm font-bold text-gray-700 mb-2">Recipe Title</label>
-            <input required value={title} onChange={e => setTitle(e.target.value)} type="text" className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:ring-2 focus:ring-orange-500 outline-none transition bg-slate-50" placeholder="e.g. Classic Chicken Curry" />
-          </div>
-
+      <form onSubmit={handleSubmit} className="space-y-5">
+        <section className="panel p-5 sm:p-6 space-y-4">
+          <label className="block">
+            <span className="field-label">Recipe name</span>
+            <input required maxLength={120} value={title} onChange={e => setTitle(e.target.value)} type="text" className="input-field" placeholder="e.g. Chicken biryani" />
+          </label>
+          <label className="block">
+            <span className="field-label">Short description</span>
+            <textarea required maxLength={2000} value={description} onChange={e => setDescription(e.target.value)} rows={3} className="input-field resize-none" placeholder="What makes it special?" />
+          </label>
           <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="block text-sm font-bold text-gray-700 mb-2">Prep Time (mins)</label>
-              <input required value={prepTime} onChange={e => setPrepTime(e.target.value)} type="number" className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:ring-2 focus:ring-orange-500 outline-none transition bg-slate-50" placeholder="20" />
-            </div>
+            <label className="block">
+              <span className="field-label">Cooking time (minutes)</span>
+              <input required min={1} max={1440} value={prepTime} onChange={e => setPrepTime(e.target.value)} type="number" inputMode="numeric" className="input-field" />
+            </label>
+            <label className="block">
+              <span className="field-label">Serves <span className="font-normal text-gray-500">(optional)</span></span>
+              <input min={1} max={100} value={servingSize} onChange={e => setServingSize(e.target.value)} type="number" inputMode="numeric" className="input-field" placeholder="e.g. 4" />
+            </label>
           </div>
+        </section>
 
-          <div>
-            <label className="block text-sm font-bold text-gray-700 mb-2">Description</label>
-            <textarea required value={description} onChange={e => setDescription(e.target.value)} rows={3} className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:ring-2 focus:ring-orange-500 outline-none transition bg-slate-50 resize-none" placeholder="A short description of the dish..." />
+        <section className="panel p-5 sm:p-6">
+          <h2 className="font-bold text-stone-900">Photos <span className="font-normal text-gray-500">(up to {MAX_IMAGES})</span></h2>
+          <div className="flex flex-wrap gap-3 mt-3">
+            {previews.map((src, i) => (
+              <div key={src} className="relative w-24 h-24 rounded-xl overflow-hidden border border-stone-200">
+                <img src={src} alt={`Photo ${i + 1}`} className="w-full h-full object-cover" />
+                <button type="button" onClick={() => setImages(images.filter((_, j) => j !== i))} className="absolute top-1 right-1 w-7 h-7 rounded-full bg-stone-900/70 text-white flex items-center justify-center" aria-label={`Remove photo ${i + 1}`}>
+                  <X className="w-4 h-4" aria-hidden />
+                </button>
+              </div>
+            ))}
+            {images.length < MAX_IMAGES && (
+              <label className="w-24 h-24 rounded-xl border-2 border-dashed border-stone-300 flex flex-col items-center justify-center gap-1 text-gray-500 hover:border-orange-400 hover:text-orange-700 cursor-pointer text-sm font-semibold">
+                <Camera className="w-6 h-6" aria-hidden />Add photo
+                <input type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" multiple className="sr-only" onChange={e => { addImages(e.target.files); e.target.value = ""; }} />
+              </label>
+            )}
           </div>
+        </section>
 
-          <div>
-            <div className="flex justify-between items-center mb-2">
-              <label className="block text-sm font-bold text-gray-700">Ingredients</label>
-              <button type="button" onClick={handleAddIngredient} className="text-orange-600 text-sm font-bold hover:underline">+ Add Item</button>
-            </div>
-            <div className="space-y-3">
-              {ingredients.map((ing, idx) => (
-                <div key={idx} className="flex gap-2">
-                  <input required value={ing.name} onChange={e => { const newIng = [...ingredients]; newIng[idx].name = e.target.value; setIngredients(newIng); }} type="text" placeholder="Ingredient name" className="flex-1 px-4 py-2 rounded-xl border border-slate-200 focus:ring-2 focus:ring-orange-500 outline-none bg-slate-50" />
-                  <input required value={ing.quantity} onChange={e => { const newIng = [...ingredients]; newIng[idx].quantity = e.target.value; setIngredients(newIng); }} type="number" placeholder="Qty" className="w-20 px-4 py-2 rounded-xl border border-slate-200 focus:ring-2 focus:ring-orange-500 outline-none bg-slate-50" />
-                  <input required value={ing.unit} onChange={e => { const newIng = [...ingredients]; newIng[idx].unit = e.target.value; setIngredients(newIng); }} type="text" placeholder="Unit (kg, pcs)" className="w-24 px-4 py-2 rounded-xl border border-slate-200 focus:ring-2 focus:ring-orange-500 outline-none bg-slate-50" />
-                </div>
-              ))}
-            </div>
+        <section className="panel p-5 sm:p-6">
+          <div className="flex justify-between items-center mb-1">
+            <h2 className="font-bold text-stone-900">Ingredients</h2>
+            <button type="button" onClick={() => setIngredients([...ingredients, { name: "", quantity: "", unit: "" }])} className="btn-ghost btn-sm text-orange-700"><Plus className="w-4 h-4" aria-hidden />Add ingredient</button>
           </div>
-
-          <div>
-            <div className="flex justify-between items-center mb-2">
-              <label className="block text-sm font-bold text-gray-700">Steps</label>
-              <button type="button" onClick={handleAddStep} className="text-orange-600 text-sm font-bold hover:underline">+ Add Step</button>
-            </div>
-            <div className="space-y-3">
-              {steps.map((step, idx) => (
-                <div key={idx} className="flex gap-2 items-start">
-                  <span className="w-8 h-8 rounded-full bg-orange-100 text-orange-700 flex items-center justify-center font-bold flex-shrink-0 mt-1">{idx + 1}</span>
-                  <textarea required value={step} onChange={e => { const newSteps = [...steps]; newSteps[idx] = e.target.value; setSteps(newSteps); }} rows={2} placeholder="Describe this step..." className="flex-1 px-4 py-2 rounded-xl border border-slate-200 focus:ring-2 focus:ring-orange-500 outline-none bg-slate-50 resize-none" />
-                </div>
-              ))}
-            </div>
+          <p className="text-sm text-gray-500 mb-4">Use units like g, kg, ml, l or pcs. A green border means the ingredient is linked to our catalogue.</p>
+          <datalist id="catalogue-products">
+            {products.map(p => <option key={p._id} value={p.name}>{p.nameBn}</option>)}
+          </datalist>
+          <div className="space-y-3">
+            {ingredients.map((ing, idx) => (
+              <div key={idx} className="grid grid-cols-[1fr_5rem_5.5rem_auto] gap-2 items-center">
+                <input required list="catalogue-products" aria-label={`Ingredient ${idx + 1}`} value={ing.name} onChange={e => updateIngredient(idx, "name", e.target.value)} type="text" placeholder="Ingredient" className={`input-field ${ing.product ? "!border-green-500" : ""}`} />
+                <input required min="0.001" step="any" aria-label={`Amount of ingredient ${idx + 1}`} value={ing.quantity} onChange={e => updateIngredient(idx, "quantity", e.target.value)} type="number" inputMode="decimal" placeholder="Qty" className="input-field" />
+                <input required aria-label={`Unit of ingredient ${idx + 1}`} value={ing.unit} onChange={e => updateIngredient(idx, "unit", e.target.value)} type="text" placeholder="Unit" className="input-field" />
+                <button type="button" onClick={() => setIngredients(ingredients.filter((_, i) => i !== idx))} disabled={ingredients.length === 1} className="btn-ghost !p-2 !min-h-0" aria-label={`Remove ingredient ${idx + 1}`}>
+                  <Trash2 className="w-5 h-5" aria-hidden />
+                </button>
+              </div>
+            ))}
           </div>
+        </section>
 
-          <button disabled={loading} type="submit" className="w-full bg-orange-600 text-white font-bold py-4 rounded-xl hover:bg-orange-700 transition shadow-md">
-            {loading ? "Uploading..." : "Submit Recipe"}
-          </button>
-        </form>
-      </div>
+        <section className="panel p-5 sm:p-6">
+          <div className="flex justify-between items-center mb-4">
+            <h2 className="font-bold text-stone-900">Method</h2>
+            <button type="button" onClick={() => setSteps([...steps, ""])} className="btn-ghost btn-sm text-orange-700"><Plus className="w-4 h-4" aria-hidden />Add step</button>
+          </div>
+          <ol className="space-y-3">
+            {steps.map((step, idx) => (
+              <li key={idx} className="flex gap-3 items-start">
+                <span className="w-8 h-8 rounded-full bg-orange-600 text-white flex items-center justify-center font-bold text-sm flex-shrink-0 mt-2">{idx + 1}</span>
+                <textarea required aria-label={`Step ${idx + 1}`} value={step} onChange={e => setSteps(steps.map((s, i) => i === idx ? e.target.value : s))} rows={2} placeholder="Describe this step" className="input-field resize-none flex-1" />
+                <button type="button" onClick={() => setSteps(steps.filter((_, i) => i !== idx))} disabled={steps.length === 1} className="btn-ghost !p-2 !min-h-0 mt-1.5" aria-label={`Remove step ${idx + 1}`}>
+                  <Trash2 className="w-5 h-5" aria-hidden />
+                </button>
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        <button disabled={loading} type="submit" className="btn-primary btn-lg btn-block">
+          {loading ? "Sending..." : "Submit recipe for review"}
+        </button>
+      </form>
     </div>
   );
 }

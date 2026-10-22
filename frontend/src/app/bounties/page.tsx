@@ -1,12 +1,39 @@
 "use client";
 import { useState, useEffect, useContext } from "react";
+import Link from "next/link";
 import axiosInstance from "../../utils/axiosInstance";
 import { toast } from "react-toastify";
 import { ShopContext } from "../../context/ShopContext";
+import { getErrorMessage } from "../../utils/errors";
+import { useDialog } from "../../components/ui/DialogProvider";
+import Modal from "../../components/ui/Modal";
+import PageHeader from "../../components/ui/PageHeader";
+import EmptyState from "../../components/ui/EmptyState";
+import SafeImage from "../../components/ui/SafeImage";
+import { Plus, Trophy, Coins, Check, ChefHat, Send } from "lucide-react";
+
+type Submission = {
+  _id: string;
+  status: "Pending" | "Accepted";
+  recipe?: { _id: string; title: string; images?: string[] };
+  submittedBy?: { _id: string; name: string };
+};
+
+type Bounty = {
+  _id: string;
+  title: string;
+  description: string;
+  rewardPoints: number;
+  status: "Open" | "Fulfilled" | "Cancelled";
+  requester?: { _id: string; name: string };
+  submissions: Submission[];
+};
 
 export default function Bounties() {
-  const { token, navigate, recipes } = useContext(ShopContext)!;
-  const [bounties, setBounties] = useState<any[]>([]);
+  const { token, navigate, userId, user, refreshUser } = useContext(ShopContext)!;
+  const dialog = useDialog();
+  const [bounties, setBounties] = useState<Bounty[]>([]);
+  const [myRecipes, setMyRecipes] = useState<{ _id: string; title: string }[]>([]);
   const [loading, setLoading] = useState(true);
 
   // Modals
@@ -33,19 +60,45 @@ export default function Bounties() {
     fetchBounties();
   }, []);
 
+  const openSubmitModal = async (bountyId: string) => {
+    if (!token) return navigate.push("/login");
+    try {
+      const res = await axiosInstance.get("/api/recipe/mine", { params: { status: "Approved" } });
+      setMyRecipes(res.data.recipes);
+      setSelectedRecipe("");
+      setShowSubmitModal(bountyId);
+    } catch (err) {
+      toast.error(getErrorMessage(err, "Failed to load your recipes"));
+    }
+  };
+
+  const handleCancel = async (bountyId: string) => {
+    if (!await dialog.confirm({ title: "Cancel this bounty?", message: "Your reward points will be returned to you.", confirmLabel: "Cancel bounty", cancelLabel: "Keep it", danger: true })) return;
+    try {
+      const res = await axiosInstance.post("/api/bounty/cancel", { bountyId });
+      toast.success(res.data.message);
+      fetchBounties();
+      refreshUser();
+    } catch (err) {
+      toast.error(getErrorMessage(err, "Failed to cancel bounty"));
+    }
+  };
+
   const handleCreate = async () => {
     if (!token) return navigate.push("/login");
     try {
-      const res = await axiosInstance.post("/api/bounty/create", createData, { headers: { token } });
+      const res = await axiosInstance.post("/api/bounty/create", createData);
       if (res.data.success) {
-        toast.success("Bounty posted!");
+        toast.success(`Request posted. ${createData.rewardPoints} points are held until you accept a recipe.`);
         setShowCreateModal(false);
+        setCreateData({ title: "", description: "", rewardPoints: 10 });
         fetchBounties();
+        refreshUser();
       } else {
         toast.error(res.data.message);
       }
-    } catch (err: any) {
-      toast.error(err.response?.data?.message || "Failed to create bounty");
+    } catch (err) {
+      toast.error(getErrorMessage(err, "Failed to create bounty"));
     }
   };
 
@@ -56,16 +109,16 @@ export default function Bounties() {
       const res = await axiosInstance.post("/api/bounty/submit", {
         bountyId: showSubmitModal,
         recipeId: selectedRecipe
-      }, { headers: { token } });
+      });
       if (res.data.success) {
-        toast.success("Recipe submitted!");
+        toast.success("Recipe submitted");
         setShowSubmitModal(null);
         fetchBounties();
       } else {
         toast.error(res.data.message);
       }
-    } catch (err: any) {
-      toast.error(err.response?.data?.message || "Failed to submit recipe");
+    } catch (err) {
+      toast.error(getErrorMessage(err, "Failed to submit recipe"));
     }
   };
 
@@ -74,139 +127,136 @@ export default function Bounties() {
     try {
       const res = await axiosInstance.post("/api/bounty/accept", {
         bountyId, submissionId
-      }, { headers: { token } });
+      });
       if (res.data.success) {
-        toast.success("Submission accepted!");
+        toast.success("Accepted. Points sent to the cook.");
         fetchBounties();
       } else {
         toast.error(res.data.message);
       }
-    } catch (err: any) {
-      toast.error(err.response?.data?.message || "Failed to accept submission");
+    } catch (err) {
+      toast.error(getErrorMessage(err, "Failed to accept submission"));
     }
   };
 
-  if (loading) return <div className="p-10 text-center">Loading Bounties...</div>;
+  if (loading) return <div className="page page-medium"><div className="skeleton h-64 rounded-2xl" /></div>;
+
+  const STATUS_BADGE = { Open: "badge-green", Fulfilled: "badge-blue", Cancelled: "badge-gray" } as const;
 
   return (
-    <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
-      <div className="flex justify-between items-center mb-8">
-        <div>
-          <h1 className="text-3xl font-bold text-gray-900 mb-2">Community Bounties 🎯</h1>
-          <p className="text-gray-500">Fulfill recipe requests from the community to earn Reward Points!</p>
-        </div>
-        <button onClick={() => setShowCreateModal(true)} className="bg-orange-600 text-white px-5 py-2.5 rounded-xl font-bold hover:bg-orange-700 transition">
-          + Post Request
-        </button>
-      </div>
+    <div className="page page-medium">
+      <PageHeader
+        eyebrow="Community"
+        title="Recipe bounties"
+        description={<>Ask the community for a recipe, or share yours to earn reward points.{user && <span className="block mt-1 font-semibold text-orange-700">You have {user.points} points.</span>}</>}
+        actions={<button onClick={() => token ? setShowCreateModal(true) : navigate.push("/login")} className="btn-primary"><Plus className="w-5 h-5" aria-hidden />Ask for a recipe</button>}
+      />
 
-      <div className="space-y-6">
-        {bounties.map(bounty => (
-          <div key={bounty._id} className="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm">
-            <div className="flex justify-between items-start mb-4">
-              <div>
-                <h3 className="text-xl font-bold text-gray-900">{bounty.title}</h3>
-                <p className="text-sm text-gray-500 mb-2">Requested by {bounty.requester?.name}</p>
-                <p className="text-gray-700 bg-gray-50 p-3 rounded-xl border border-gray-100">{bounty.description}</p>
-              </div>
-              <div className="text-right">
-                <span className="inline-block bg-yellow-100 text-yellow-800 font-black px-4 py-2 rounded-xl text-lg shadow-sm border border-yellow-200">
-                  🪙 {bounty.rewardPoints} Pts
-                </span>
-                <p className={`mt-2 text-sm font-bold ${bounty.status === 'Open' ? 'text-orange-600' : 'text-gray-400'}`}>{bounty.status}</p>
-              </div>
-            </div>
-
-            {/* Submissions area */}
-            <div className="mt-6 border-t border-gray-100 pt-4">
-              <h4 className="font-bold text-gray-900 mb-3">Submissions ({bounty.submissions?.length || 0})</h4>
-              
-              {bounty.submissions?.map((sub: any) => (
-                <div key={sub._id} className={`flex justify-between items-center p-3 rounded-xl border ${sub.status === 'Accepted' ? 'bg-orange-50 border-orange-200' : 'bg-gray-50 border-gray-200'} mb-2`}>
-                  <div className="flex items-center gap-3">
-                    <img src={sub.recipe?.image?.[0] || 'https://via.placeholder.com/40'} alt="recipe" className="w-10 h-10 rounded-lg object-cover" />
-                    <div>
-                      <p className="font-bold text-gray-900 text-sm">{sub.recipe?.title}</p>
-                      <p className="text-xs text-gray-500">Submitted by {sub.submittedBy?.name}</p>
-                    </div>
+      {bounties.length === 0 ? (
+        <EmptyState icon={Trophy} title="No bounties yet" description="Post the first recipe request and offer some of your reward points." />
+      ) : (
+        <div className="space-y-4">
+          {bounties.map(bounty => {
+            const mine = bounty.requester?._id === userId;
+            return (
+              <article key={bounty._id} className="panel p-4 sm:p-6">
+                <div className="flex flex-wrap justify-between items-start gap-3">
+                  <div className="min-w-0">
+                    <h2 className="text-lg font-bold text-stone-900">{bounty.title}</h2>
+                    <p className="text-sm text-gray-500">Asked by {mine ? "you" : bounty.requester?.name}</p>
                   </div>
-                  <div className="flex gap-2">
-                    {sub.status === 'Accepted' && <span className="text-orange-600 font-bold text-sm bg-orange-100 px-3 py-1 rounded-full">Accepted ✅</span>}
-                    {bounty.status === 'Open' && (
-                      <button onClick={() => handleAccept(bounty._id, sub._id)} className="text-xs font-bold bg-orange-600 text-white px-3 py-1.5 rounded-lg hover:bg-orange-700 transition">
-                        Accept
-                      </button>
+                  <div className="flex items-center gap-2">
+                    <span className="badge badge-orange"><Coins className="w-4 h-4" aria-hidden />{bounty.rewardPoints} points</span>
+                    <span className={`badge ${STATUS_BADGE[bounty.status]}`}>{bounty.status}</span>
+                  </div>
+                </div>
+                <p className="text-stone-700 mt-3">{bounty.description}</p>
+
+                <div className="mt-5 pt-4 border-t border-stone-100">
+                  <h3 className="font-semibold text-stone-900 mb-3">Submissions ({bounty.submissions?.length || 0})</h3>
+                  <ul className="space-y-2">
+                    {bounty.submissions?.map((sub) => (
+                      <li key={sub._id} className={`flex flex-wrap justify-between items-center gap-3 p-3 rounded-xl border ${sub.status === 'Accepted' ? 'bg-green-50 border-green-200' : 'bg-stone-50 border-stone-200'}`}>
+                        <div className="flex items-center gap-3 min-w-0">
+                          <SafeImage src={sub.recipe?.images?.[0]} className="w-11 h-11 rounded-lg object-cover flex-shrink-0" fallbackIcon={ChefHat} />
+                          <div className="min-w-0">
+                            <Link href={`/recipe/${sub.recipe?._id}`} className="font-semibold text-stone-900 hover:text-orange-700 truncate block">{sub.recipe?.title}</Link>
+                            <p className="text-sm text-gray-500">By {sub.submittedBy?.name}</p>
+                          </div>
+                        </div>
+                        {sub.status === 'Accepted' && <span className="badge badge-green"><Check className="w-4 h-4" aria-hidden />Accepted</span>}
+                        {bounty.status === 'Open' && mine && (
+                          <button onClick={() => handleAccept(bounty._id, sub._id)} className="btn-primary btn-sm">Accept and pay points</button>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+
+                  <div className="flex flex-wrap gap-3 mt-3">
+                    {bounty.status === 'Open' && !mine && (
+                      <button onClick={() => openSubmitModal(bounty._id)} className="btn-outline btn-sm"><Send className="w-4 h-4" aria-hidden />Submit my recipe</button>
+                    )}
+                    {bounty.status === 'Open' && mine && (
+                      <button onClick={() => handleCancel(bounty._id)} className="btn-danger btn-sm">Cancel and refund points</button>
                     )}
                   </div>
                 </div>
-              ))}
-
-              {bounty.status === 'Open' && (
-                <button onClick={() => setShowSubmitModal(bounty._id)} className="w-full mt-3 border-2 border-dashed border-gray-200 text-gray-500 font-bold py-3 rounded-xl hover:bg-gray-50 hover:text-orange-600 transition">
-                  Submit a Recipe
-                </button>
-              )}
-            </div>
-          </div>
-        ))}
-
-        {bounties.length === 0 && (
-          <div className="text-center py-12 bg-gray-50 rounded-3xl border border-gray-200 border-dashed">
-            <p className="text-gray-500 font-medium">No bounties posted yet.</p>
-          </div>
-        )}
-      </div>
-
-      {/* Create Modal */}
-      {showCreateModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4">
-          <div className="bg-white rounded-3xl w-full max-w-md p-6">
-            <h3 className="text-xl font-bold mb-4 text-gray-900">Post a Recipe Request</h3>
-            <div className="space-y-4">
-              <div>
-                <label className="block text-sm font-bold text-gray-700 mb-1">Title</label>
-                <input type="text" className="w-full border border-gray-300 rounded-xl px-4 py-2" value={createData.title} onChange={e => setCreateData({...createData, title: e.target.value})} placeholder="e.g. 10-minute Keto Lunch" />
-              </div>
-              <div>
-                <label className="block text-sm font-bold text-gray-700 mb-1">Description</label>
-                <textarea className="w-full border border-gray-300 rounded-xl px-4 py-2 h-24" value={createData.description} onChange={e => setCreateData({...createData, description: e.target.value})} placeholder="Describe exactly what you are looking for..." />
-              </div>
-              <div>
-                <label className="block text-sm font-bold text-gray-700 mb-1">Reward Points</label>
-                <input type="number" min="1" className="w-full border border-gray-300 rounded-xl px-4 py-2" value={createData.rewardPoints} onChange={e => setCreateData({...createData, rewardPoints: Number(e.target.value)})} />
-                <p className="text-xs text-gray-500 mt-1">These points will be rewarded to the person who fulfills your request.</p>
-              </div>
-            </div>
-            <div className="flex justify-end gap-3 mt-6">
-              <button onClick={() => setShowCreateModal(false)} className="px-4 py-2 text-gray-500 font-bold">Cancel</button>
-              <button onClick={handleCreate} className="px-5 py-2 bg-orange-600 text-white rounded-xl font-bold">Post Bounty</button>
-            </div>
-          </div>
+              </article>
+            );
+          })}
         </div>
       )}
 
-      {/* Submit Modal */}
-      {showSubmitModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4">
-          <div className="bg-white rounded-3xl w-full max-w-md p-6">
-            <h3 className="text-xl font-bold mb-4 text-gray-900">Submit a Recipe</h3>
-            <div className="space-y-4">
-              <div>
-                <label className="block text-sm font-bold text-gray-700 mb-1">Select your recipe</label>
-                <select className="w-full border border-gray-300 rounded-xl px-4 py-2" value={selectedRecipe} onChange={e => setSelectedRecipe(e.target.value)}>
-                  <option value="">-- Choose a recipe --</option>
-                  {recipes.map(r => (
-                    <option key={r._id} value={r._id}>{r.title}</option>
-                  ))}
-                </select>
-              </div>
-            </div>
-            <div className="flex justify-end gap-3 mt-6">
-              <button onClick={() => setShowSubmitModal(null)} className="px-4 py-2 text-gray-500 font-bold">Cancel</button>
-              <button onClick={handleSubmitRecipe} className="px-5 py-2 bg-orange-600 text-white rounded-xl font-bold">Submit</button>
-            </div>
+      {showCreateModal && (
+        <Modal
+          title="Ask for a recipe"
+          description="The points you offer are held until you accept a recipe. Cancel any time to get them back."
+          onClose={() => setShowCreateModal(false)}
+          footer={<>
+            <button onClick={() => setShowCreateModal(false)} className="btn-secondary">Cancel</button>
+            <button onClick={handleCreate} className="btn-primary">Post request</button>
+          </>}
+        >
+          <div className="space-y-4">
+            <label className="block">
+              <span className="field-label">What recipe do you want?</span>
+              <input type="text" className="input-field" value={createData.title} onChange={e => setCreateData({ ...createData, title: e.target.value })} placeholder="e.g. Kacchi biryani for 10 people" />
+            </label>
+            <label className="block">
+              <span className="field-label">Details</span>
+              <textarea rows={3} className="input-field resize-none" value={createData.description} onChange={e => setCreateData({ ...createData, description: e.target.value })} placeholder="Taste, budget, cooking time..." />
+            </label>
+            <label className="block">
+              <span className="field-label">Reward points</span>
+              <input type="number" min="1" className="input-field" value={createData.rewardPoints} onChange={e => setCreateData({ ...createData, rewardPoints: Number(e.target.value) })} />
+              {user && <span className="field-hint block">You have {user.points} points.</span>}
+            </label>
           </div>
-        </div>
+        </Modal>
+      )}
+
+      {showSubmitModal && (
+        <Modal
+          title="Submit a recipe"
+          description="Choose one of your approved recipes."
+          onClose={() => setShowSubmitModal(null)}
+          footer={<>
+            <button onClick={() => setShowSubmitModal(null)} className="btn-secondary">Cancel</button>
+            <button onClick={handleSubmitRecipe} disabled={!selectedRecipe} className="btn-primary">Submit</button>
+          </>}
+        >
+          {myRecipes.length === 0 ? (
+            <p className="text-gray-500">You don&apos;t have any approved recipes yet. <Link href="/recipe/upload" className="font-semibold text-orange-700 hover:underline">Share one</Link> and submit it once it&apos;s approved.</p>
+          ) : (
+            <label className="block">
+              <span className="field-label">Your recipe</span>
+              <select className="input-field" value={selectedRecipe} onChange={e => setSelectedRecipe(e.target.value)}>
+                <option value="">Choose a recipe</option>
+                {myRecipes.map(r => <option key={r._id} value={r._id}>{r.title}</option>)}
+              </select>
+            </label>
+          )}
+        </Modal>
       )}
     </div>
   );

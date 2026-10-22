@@ -1,14 +1,18 @@
 import express from 'express';
-import {listProducts, addProduct, removeProduct, singleProduct} from '../controllers/productController.js';
+import { listProducts, addProduct, updateProduct, removeProduct, singleProduct, productOffers, PRODUCT_IMAGE_FIELDS } from '../controllers/productController.js';
 import upload from "../middleware/multer.js";
 import adminAuth from "../middleware/adminAuth.js";
-import { validateRequest, productSchema } from '../middleware/validator.js';
+import { validateRequest, productSchema, productUpdateSchema, idSchema } from '../middleware/validator.js';
 
 const productRouter = express.Router();
 
-productRouter.post('/add', adminAuth, upload.fields([{name:'image1', maxCount:1}, {name:'image2', maxCount:1},  {name:'image3', maxCount:1},  {name:'image4', maxCount:1}]), validateRequest(productSchema), addProduct);
-productRouter.post('/remove', adminAuth, removeProduct);
-productRouter.post('/single', adminAuth, singleProduct);
+const productImages = upload.fields(PRODUCT_IMAGE_FIELDS.map(name => ({ name, maxCount: 1 })));
+
 productRouter.get('/list', listProducts);
+productRouter.post('/add', adminAuth, productImages, validateRequest(productSchema), addProduct);
+productRouter.post('/update', adminAuth, productImages, validateRequest(productUpdateSchema), updateProduct);
+productRouter.post('/remove', adminAuth, validateRequest(idSchema), removeProduct);
+productRouter.get('/:id/offers', productOffers);
+productRouter.get('/:id', singleProduct);
 
 export default productRouter;

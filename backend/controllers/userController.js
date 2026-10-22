@@ -1,115 +1,211 @@
-import validator from "validator";
 import bcrypt from "bcrypt";
-import userModel from "../models/userModel.js";
 import jwt from "jsonwebtoken";
+import userModel from "../models/userModel.js";
+import storeModel from "../models/storeModel.js";
+import notificationModel from "../models/notificationModel.js";
+import { khataCustomerModel } from "../models/khataModel.js";
 import asyncHandler from "../utils/asyncHandler.js";
+import HttpError from "../utils/httpError.js";
+import { getPagination, paginationMeta } from "../utils/paginate.js";
+import { issueCode, consumeCode } from "../utils/verification.js";
+import { emails } from "../utils/mailer.js";
+import { ENV_ADMIN_ID } from "../middleware/adminAuth.js";
 
-const createToken = (id) => {
-    return jwt.sign({id}, process.env.JWT_SECRET)
-}
+const TOKEN_TTL = process.env.JWT_EXPIRES_IN || '7d';
+
+const createToken = (user) => jwt.sign({ id: user._id, role: user.role }, process.env.JWT_SECRET, { expiresIn: TOKEN_TTL });
+
+// Same message for unknown email and wrong password, so accounts can't be enumerated
+const INVALID_CREDENTIALS = "Invalid email or password";
+
+export const publicUser = (user) => ({
+    _id: user._id,
+    name: user.name,
+    email: user.email,
+    emailVerified: user.emailVerified,
+    phone: user.phone || '',
+    role: user.role,
+    points: user.points,
+    address: user.address,
+    preferences: user.preferences,
+    riderOf: user.riderOf,
+    createdAt: user.createdAt,
+});
+
+const assertPhoneAvailable = async (phone, userId) => {
+    if (!phone) return;
+    const taken = await userModel.exists({ phone, _id: { $ne: userId } });
+    if (taken) throw new HttpError(409, "This phone number is already used by another account");
+};
+
+const sendVerificationCode = async (user) => {
+    const code = await issueCode(user._id, 'verify-email');
+    await emails.verificationCode(user, code);
+};
 
 //  Route for user login
 const loginUser = asyncHandler(async (req, res) => {
     const { email, password } = req.body;
 
     const user = await userModel.findOne({ email });
+    const isMatch = user ? await bcrypt.compare(password, user.password) : false;
+    if (!isMatch) throw new HttpError(401, INVALID_CREDENTIALS);
 
-    if (!user) {
-        return res.json({success: false, message: "User does not exists"});
-    }
-
-    const isMatch = await bcrypt.compare(password, user.password);
-
-    if (isMatch) {
-        const token = createToken(user._id);
-        res.json({success: true, token, role: user.role});
-    } else {
-        res.json({success: false, message: "Invalid Credentials"});
-    }
+    res.json({ success: true, token: createToken(user), role: user.role, user: publicUser(user) });
 });
 
-// Route for user registration
+// Route for user registration. The account works right away; email verification unlocks ordering and posting.
 const registerUser = asyncHandler(async (req, res) => {
-    const {name, email, password} = req.body;
+    const { name, email, password, phone } = req.body;
 
-    // check if user already exists or not
-    const exists = await userModel.findOne({email});
-    if (exists) {
-        return res.json({success: false, message: 'User already exists'})
-    }
+    if (await userModel.exists({ email })) throw new HttpError(409, 'An account with this email already exists');
+    await assertPhoneAvailable(phone);
 
-    // validating email format and strong password
-    if (!validator.isEmail(email)) {
-        return res.json({success: false, message: 'Please enter a valid email'})
-    }
-    if (password.length < 8) {
-        return res.json({success: false, message: 'Please enter a strong password'})
-    }
+    const hashedPassword = await bcrypt.hash(password, 10);
+    const user = await userModel.create({ name, email, password: hashedPassword, phone, role: 'user' });
+    await sendVerificationCode(user);
 
-    // Hashing Password
-    const salt = await bcrypt.genSalt(10);
-    const hashedPassword = await bcrypt.hash(password, salt);
-
-    const newUser = new userModel({name, email, password:hashedPassword, role: 'user'})
-
-    const user = await newUser.save();
-
-    const token = createToken(user._id);
-
-    res.json({success: true, token, role: user.role})
+    res.status(201).json({
+        success: true,
+        message: `We sent a 6-digit code to ${email}`,
+        token: createToken(user),
+        role: user.role,
+        user: publicUser(user),
+    });
 });
 
-// Route for admin login
+const verifyEmail = asyncHandler(async (req, res) => {
+    const user = await userModel.findById(req.user._id);
+    if (user.emailVerified) return res.json({ success: true, message: "Your email is already verified", user: publicUser(user) });
+
+    await consumeCode(user._id, 'verify-email', req.body.code);
+    user.emailVerified = true;
+    await user.save();
+    res.json({ success: true, message: "Email verified!", user: publicUser(user) });
+});
+
+const resendVerification = asyncHandler(async (req, res) => {
+    const user = await userModel.findById(req.user._id);
+    if (user.emailVerified) return res.json({ success: true, message: "Your email is already verified" });
+    await sendVerificationCode(user);
+    res.json({ success: true, message: `A new code was sent to ${user.email}` });
+});
+
+// Always answers the same way so it can't be used to find out which emails have accounts
+const forgotPassword = asyncHandler(async (req, res) => {
+    const user = await userModel.findOne({ email: req.body.email });
+    if (user) {
+        try {
+            const code = await issueCode(user._id, 'reset-password');
+            await emails.passwordResetCode(user, code);
+        } catch (error) {
+            if (error.status !== 429) throw error;
+        }
+    }
+    res.json({ success: true, message: "If an account exists for that email, we sent it a reset code" });
+});
+
+const resetPassword = asyncHandler(async (req, res) => {
+    const { email, code, newPassword } = req.body;
+    const user = await userModel.findOne({ email });
+    if (!user) throw new HttpError(400, "That code is not correct");
+
+    await consumeCode(user._id, 'reset-password', code);
+    user.password = await bcrypt.hash(newPassword, 10);
+    // Receiving the code proves the user owns the address
+    user.emailVerified = true;
+    await user.save();
+    res.json({ success: true, message: "Password updated. You can log in now.", token: createToken(user), user: publicUser(user) });
+});
+
+// Route for admin login: only the account configured in .env
 const adminLogin = asyncHandler(async (req, res) => {
     const { email, password } = req.body;
+    const adminEmail = process.env.ADMIN_EMAIL?.toLowerCase();
+    const stored = process.env.ADMIN_PASSWORD;
 
-    if (email === process.env.ADMIN_EMAIL) {
-        let isMatch = false;
-        // Check if the ADMIN_PASSWORD in .env is a bcrypt hash
-        if (process.env.ADMIN_PASSWORD.startsWith('$2')) {
-            isMatch = await bcrypt.compare(password, process.env.ADMIN_PASSWORD);
-        } else {
-            // Fallback to plain text comparison
-            isMatch = password === process.env.ADMIN_PASSWORD;
-        }
-
+    if (adminEmail && stored && email === adminEmail) {
+        // ADMIN_PASSWORD may be a bcrypt hash (recommended) or plain text
+        const isMatch = stored.startsWith('$2') ? await bcrypt.compare(password, stored) : password === stored;
         if (isMatch) {
-            const token = jwt.sign(email+password, process.env.JWT_SECRET);
-            return res.json({success: true, token})
+            const token = jwt.sign(
+                { id: ENV_ADMIN_ID, email: process.env.ADMIN_EMAIL, role: 'admin' },
+                process.env.JWT_SECRET,
+                { expiresIn: process.env.ADMIN_JWT_EXPIRES_IN || '12h' }
+            );
+            return res.json({ success: true, token });
         }
     }
-    
-    res.json({success: false, message: "Invalid Credentials"})
-});
 
-import notificationModel from "../models/notificationModel.js";
+    throw new HttpError(401, INVALID_CREDENTIALS);
+});
 
 // Route for getting user profile
 const getUserProfile = asyncHandler(async (req, res) => {
-    const user = await userModel.findById(req.user._id).select('-password');
-    if (!user) {
-        return res.status(404).json({ success: false, message: "User not found" });
-    }
-    res.json({ success: true, user });
+    const user = await userModel.findById(req.user._id);
+    if (!user) throw new HttpError(404, "User not found");
+    res.json({ success: true, user: publicUser(user) });
 });
 
-// Route for updating user profile
+// Name, phone, address and meal-planning preferences
 const updateUserProfile = asyncHandler(async (req, res) => {
-    const { preferences } = req.body;
-    
-    const user = await userModel.findByIdAndUpdate(
-        req.user._id,
-        { preferences },
-        { new: true }
-    ).select('-password');
+    const { name, phone, address, preferences } = req.body;
+    const user = await userModel.findById(req.user._id);
 
-    res.json({ success: true, message: "Profile updated successfully", user });
+    if (name !== undefined) user.name = name;
+    if (phone !== undefined) {
+        await assertPhoneAvailable(phone, user._id);
+        user.phone = phone || undefined;
+    }
+    if (address !== undefined) user.address = address;
+    if (preferences !== undefined) user.preferences = preferences;
+
+    await user.save();
+    res.json({ success: true, message: "Profile updated successfully", user: publicUser(user) });
+});
+
+// Changing email requires the password and verifying the new address
+const changeEmail = asyncHandler(async (req, res) => {
+    const { newEmail, password } = req.body;
+    const user = await userModel.findById(req.user._id);
+
+    if (!await bcrypt.compare(password, user.password)) throw new HttpError(400, "Password is incorrect");
+    if (newEmail === user.email) throw new HttpError(400, "That is already your email");
+    if (await userModel.exists({ email: newEmail })) throw new HttpError(409, "An account with this email already exists");
+
+    user.email = newEmail;
+    user.emailVerified = false;
+    await user.save();
+    await sendVerificationCode(user);
+
+    res.json({ success: true, message: `We sent a code to ${newEmail} to verify it`, user: publicUser(user) });
+});
+
+const changePassword = asyncHandler(async (req, res) => {
+    const { currentPassword, newPassword } = req.body;
+    const user = await userModel.findById(req.user._id);
+
+    if (!await bcrypt.compare(currentPassword, user.password)) {
+        throw new HttpError(400, "Current password is incorrect");
+    }
+
+    user.password = await bcrypt.hash(newPassword, 10);
+    await user.save();
+    res.json({ success: true, message: "Password changed successfully" });
 });
 
 // Route for getting user notifications
 const getNotifications = asyncHandler(async (req, res) => {
-    const notifications = await notificationModel.find({ user: req.user._id }).sort({ createdAt: -1 });
-    res.json({ success: true, notifications });
+    const pagination = getPagination(req.query, { defaultLimit: 30, maxLimit: 100 });
+    const filter = { user: req.user._id };
+
+    const [notifications, total, unread] = await Promise.all([
+        notificationModel.find(filter).sort({ createdAt: -1 }).skip(pagination.skip).limit(pagination.limit),
+        notificationModel.countDocuments(filter),
+        notificationModel.countDocuments({ ...filter, isRead: false }),
+    ]);
+
+    res.json({ success: true, notifications, unread, pagination: paginationMeta(total, pagination) });
 });
 
 // Route for marking notifications as read
@@ -118,4 +214,20 @@ const markNotificationsRead = asyncHandler(async (req, res) => {
     res.json({ success: true, message: "Notifications marked as read" });
 });
 
-export {loginUser, registerUser, adminLogin, getUserProfile, updateUserProfile, getNotifications, markNotificationsRead};
+// Balances shops have recorded for this customer in their baki khata
+const getMyKhata = asyncHandler(async (req, res) => {
+    const accounts = await khataCustomerModel.find({ user: req.user._id }).populate('store', 'storeName phone');
+    res.json({ success: true, accounts });
+});
+
+// Shops that have invited this user to deliver for them
+const getRiderInvites = asyncHandler(async (req, res) => {
+    const stores = await storeModel.find({ 'riderInvites.user': req.user._id, status: 'Active' }).select('storeName address phone');
+    res.json({ success: true, invites: stores });
+});
+
+export {
+    loginUser, registerUser, verifyEmail, resendVerification, forgotPassword, resetPassword, adminLogin,
+    getUserProfile, updateUserProfile, changeEmail, changePassword, getNotifications, markNotificationsRead,
+    getMyKhata, getRiderInvites,
+};

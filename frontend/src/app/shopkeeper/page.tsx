@@ -1,120 +1,125 @@
 "use client";
-import { useState, useEffect, useContext } from "react";
-import axios from "axios";
+import { useState, useEffect, useContext, useCallback } from "react";
+import Link from "next/link";
 import { toast } from "react-toastify";
 import { ShopContext } from "../../context/ShopContext";
+import axiosInstance from "../../utils/axiosInstance";
+import { getErrorMessage } from "../../utils/errors";
+import { useT, type TranslationKey } from "../../i18n";
+import { Clock, Star } from "lucide-react";
+import OverviewTab from "../../components/shop/OverviewTab";
+import OrdersTab from "../../components/shop/OrdersTab";
+import InventoryTab from "../../components/shop/InventoryTab";
+import RidersTab from "../../components/shop/RidersTab";
+import CashTab from "../../components/shop/CashTab";
+import KhataTab from "../../components/shop/KhataTab";
+import SettingsTab from "../../components/shop/SettingsTab";
+import type { MyShop } from "../../components/shop/types";
 
-export default function VendorDashboard() {
-  const { backendUrl, token, role } = useContext(ShopContext)!;
-  const [inventory, setInventory] = useState<any[]>([]);
-  const [newItem, setNewItem] = useState({ name: "", price: "", unit: "" });
-  const [loading, setLoading] = useState(true);
+const TABS: { id: string; key: TranslationKey }[] = [
+  { id: "overview", key: "shop.tab.overview" },
+  { id: "orders", key: "shop.tab.orders" },
+  { id: "inventory", key: "shop.tab.inventory" },
+  { id: "riders", key: "shop.tab.riders" },
+  { id: "cash", key: "shop.tab.cash" },
+  { id: "khata", key: "shop.tab.khata" },
+  { id: "settings", key: "shop.tab.settings" },
+];
+
+export default function ShopDashboard() {
+  const { role, authLoading, socket } = useContext(ShopContext)!;
+  const t = useT();
+  const [store, setStore] = useState<MyShop | null>(null);
+  const [tab, setTab] = useState("overview");
+  const [newOrders, setNewOrders] = useState(0);
+
+  const loadStore = useCallback(async () => {
+    try {
+      const res = await axiosInstance.get("/api/shopkeeper/store");
+      setStore(res.data.store);
+    } catch (err) {
+      toast.error(getErrorMessage(err, "Failed to load your shop"));
+    }
+  }, []);
 
   useEffect(() => {
-    if (!token) return;
-    const fetchStore = async () => {
-      try {
-        const res = await axios.get(`${backendUrl}/api/shopkeeper/store`, { headers: { token } });
-        if (res.data.success && res.data.store) {
-          setInventory(res.data.store.inventory || []);
-        } else {
-          // If no store exists, maybe create one?
-          await axios.post(`${backendUrl}/api/shopkeeper/setup`, { storeName: "My Store", address: "123 Market St" }, { headers: { token } });
-        }
-      } catch (err: any) {
-        if (err.response?.status === 404) {
-          await axios.post(`${backendUrl}/api/shopkeeper/setup`, { storeName: "My Store", address: "123 Market St" }, { headers: { token } });
-        }
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchStore();
-  }, [token, backendUrl]);
+    if (!authLoading && role === "shopkeeper") loadStore();
+  }, [authLoading, role, loadStore]);
 
-  const syncInventory = async (newInventory: any[]) => {
+  // New orders arrive live
+  useEffect(() => {
+    if (!socket) return;
+    const onOrder = () => {
+      setNewOrders(n => n + 1);
+      toast.info("New order received");
+    };
+    socket.on("shopOrder", onOrder);
+    return () => {
+      socket.off("shopOrder", onOrder);
+    };
+  }, [socket]);
+
+  const toggleAccepting = async () => {
+    if (!store) return;
     try {
-      await axios.put(`${backendUrl}/api/shopkeeper/inventory`, { inventory: newInventory }, { headers: { token } });
+      await axiosInstance.put("/api/shopkeeper/store", { acceptingOrders: !store.acceptingOrders });
+      loadStore();
     } catch (err) {
-      toast.error("Failed to sync inventory");
+      toast.error(getErrorMessage(err));
     }
   };
 
-  const handleAddItem = (e: any) => {
-    e.preventDefault();
-    const newInv = [...inventory, { id: Date.now().toString(), name: newItem.name, price: Number(newItem.price), unit: newItem.unit, inStock: true }];
-    setInventory(newInv);
-    syncInventory(newInv);
-    setNewItem({ name: "", price: "", unit: "" });
-    toast.success("Item added to inventory");
-  };
-
-  const toggleStock = (id: string) => {
-    const newInv = inventory.map(item => item.id === id ? { ...item, inStock: !item.inStock } : item);
-    setInventory(newInv);
-    syncInventory(newInv);
-    toast.info("Stock status updated");
-  };
-
+  if (authLoading) return <div className="page"><div className="skeleton h-40 rounded-2xl" /></div>;
   if (role !== "shopkeeper") {
-    return <div className="p-10 text-center">You don't have access to this page.</div>;
+    return (
+      <div className="page page-narrow text-center space-y-4">
+        <p>This page is for approved partner shops.</p>
+        <Link href="/partner" className="btn-primary">Apply to become a partner</Link>
+      </div>
+    );
   }
-  
-  if (loading) return <div className="p-10 text-center">Loading Store...</div>;
+  if (!store) return <div className="page"><div className="skeleton h-40 rounded-2xl" /></div>;
+
+  const statusLabel = !store.acceptingOrders ? t("shop.paused") : store.isOpen ? t("shop.open") : t("shop.closed");
 
   return (
-    <div className="p-8">
-      <h1 className="text-2xl font-bold text-gray-900 mb-2">My Store (Vendor View)</h1>
-      <p className="text-gray-500 mb-8">Manage your inventory and set your pricing.</p>
-
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        <div className="lg:col-span-1">
-          <div className="bg-white p-6 rounded-2xl border border-gray-200 shadow-sm">
-            <h2 className="text-lg font-bold mb-4">Add Product</h2>
-            <form onSubmit={handleAddItem} className="space-y-4">
-              <input required value={newItem.name} onChange={e => setNewItem({...newItem, name: e.target.value})} type="text" placeholder="Ingredient Name (e.g. Eggs)" className="w-full px-4 py-2 border rounded-xl" />
-              <input required value={newItem.price} onChange={e => setNewItem({...newItem, price: e.target.value})} type="number" placeholder="Price (BDT)" className="w-full px-4 py-2 border rounded-xl" />
-              <input required value={newItem.unit} onChange={e => setNewItem({...newItem, unit: e.target.value})} type="text" placeholder="Unit (e.g. dozen, kg)" className="w-full px-4 py-2 border rounded-xl" />
-              <button type="submit" className="w-full bg-orange-600 text-white font-bold py-2 rounded-xl hover:bg-orange-700">Add to Store</button>
-            </form>
-          </div>
+    <div className="page">
+      <div className="flex flex-wrap items-start justify-between gap-4 mb-6">
+        <div>
+          <h1 className="text-2xl font-bold text-stone-900">{store.storeName}</h1>
+          <p className="flex items-center gap-1.5 text-gray-500"><Clock className="w-4 h-4" aria-hidden />{store.openTime === store.closeTime ? "Open 24 hours" : `${store.openTime}–${store.closeTime}`}{store.rating > 0 && <><Star className="w-4 h-4 ml-2 fill-amber-400 text-amber-400" aria-hidden />{store.rating}</>}</p>
         </div>
-
-        <div className="lg:col-span-2">
-          <div className="bg-white rounded-2xl border border-gray-200 overflow-hidden">
-            <table className="w-full text-left">
-              <thead className="bg-gray-50 border-b border-gray-200">
-                <tr>
-                  <th className="p-4">Item Name</th>
-                  <th className="p-4">Price</th>
-                  <th className="p-4">Unit</th>
-                  <th className="p-4">Status</th>
-                  <th className="p-4">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-100">
-                {inventory.map(item => (
-                  <tr key={item.id} className="hover:bg-gray-50">
-                    <td className="p-4 font-bold">{item.name}</td>
-                    <td className="p-4">৳{item.price}</td>
-                    <td className="p-4">{item.unit}</td>
-                    <td className="p-4">
-                      <span className={`px-2 py-1 rounded text-xs font-bold ${item.inStock ? 'bg-orange-100 text-orange-700' : 'bg-red-100 text-red-700'}`}>
-                        {item.inStock ? 'In Stock' : 'Out of Stock'}
-                      </span>
-                    </td>
-                    <td className="p-4">
-                      <button onClick={() => toggleStock(item.id)} className="text-blue-600 font-bold text-sm hover:underline">
-                        Toggle Stock
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+        <div className="flex items-center gap-2">
+          {store.status !== "Active" && <span className="badge badge-red">{store.status}</span>}
+          <span className={`badge ${store.isOpen ? "badge-green" : "badge-gray"}`}>{statusLabel}</span>
+          <button onClick={toggleAccepting} className="btn-secondary btn-sm">
+            {store.acceptingOrders ? t("shop.pause") : t("shop.resume")}
+          </button>
         </div>
       </div>
+
+      <div className="flex gap-2 mb-6 overflow-x-auto pb-1 -mx-4 px-4 sm:mx-0 sm:px-0" role="tablist">
+        {TABS.map(({ id, key }) => (
+          <button
+            key={id}
+            onClick={() => { setTab(id); if (id === "orders") setNewOrders(0); }}
+            role="tab"
+            aria-selected={tab === id}
+            className={`relative btn-sm whitespace-nowrap rounded-full border px-4 font-semibold ${tab === id ? "bg-orange-600 border-orange-600 text-white" : "bg-white border-stone-300 text-stone-700 hover:border-orange-300"}`}
+          >
+            {t(key)}
+            {id === "orders" && newOrders > 0 && <span className="absolute -top-1.5 -right-1.5 min-w-5 h-5 px-1 rounded-full bg-red-600 text-white text-[11px] font-bold flex items-center justify-center">{newOrders}</span>}
+          </button>
+        ))}
+      </div>
+
+      {tab === "overview" && <OverviewTab onOpenOrders={() => setTab("orders")} />}
+      {tab === "orders" && <OrdersTab store={store} refreshKey={newOrders} />}
+      {tab === "inventory" && <InventoryTab store={store} onChange={loadStore} />}
+      {tab === "riders" && <RidersTab store={store} onChange={loadStore} />}
+      {tab === "cash" && <CashTab />}
+      {tab === "khata" && <KhataTab />}
+      {tab === "settings" && <SettingsTab store={store} onChange={loadStore} />}
     </div>
   );
 }

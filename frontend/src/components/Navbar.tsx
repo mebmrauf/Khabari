@@ -1,259 +1,247 @@
 "use client";
-import { useContext, useState, useEffect } from "react";
+import { useContext, useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { Bell, ChevronDown, MapPin, Search, ShoppingCart, UserRound, LogOut, Package, Store, Bike, Handshake } from "lucide-react";
 import { ShopContext } from "../context/ShopContext";
+import axiosInstance from "../utils/axiosInstance";
+import { useT, type TranslationKey } from "../i18n";
+import LocationModal from "./LocationModal";
+import type { Notification } from "../types";
 
-const NavLink = ({ href, label }: { href: string; label: string }) => {
-  const pathname = usePathname();
-  const isActive = pathname === href || (href !== "/" && pathname.startsWith(href));
-  return (
-    <Link href={href} className={`nav-link ${isActive ? "active" : ""}`}>
-      {label}
-    </Link>
-  );
+const NAV_LINKS: { href: string; key: TranslationKey }[] = [
+  { href: "/shops", key: "nav.shops" },
+  { href: "/collection", key: "nav.catalogue" },
+  { href: "/planner", key: "nav.planner" },
+  { href: "/recipes", key: "nav.recipes" },
+  { href: "/bounties", key: "nav.bounties" },
+];
+
+const iconButton = "relative items-center justify-center w-11 h-11 rounded-xl text-stone-600 hover:text-orange-600 hover:bg-orange-50 transition-colors";
+
+// Closes a dropdown when clicking outside it or pressing Escape
+const useDismiss = (open: boolean, close: () => void) => {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const onClick = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) close(); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") close(); };
+    document.addEventListener("mousedown", onClick);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onClick);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open, close]);
+  return ref;
 };
 
 export default function Navbar() {
-  const { getCartCount, navigate, token, setToken, setShowSearch, socket, backendUrl } = useContext(ShopContext)!;
-  const [mobileOpen, setMobileOpen] = useState(false);
+  const { getCartCount, navigate, token, logout, socket, role, user, lang, setLang, locationLabel, deliveryLocation } = useContext(ShopContext)!;
+  const t = useT();
+  const pathname = usePathname();
   const [scrolled, setScrolled] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
-  const [notifications, setNotifications] = useState<any[]>([]);
-  
+  const [locationOpen, setLocationOpen] = useState(false);
+  const [notifications, setNotifications] = useState<Notification[]>([]);
+  const profileRef = useDismiss(profileOpen, () => setProfileOpen(false));
+  const notifRef = useDismiss(notifOpen, () => setNotifOpen(false));
+
   const unreadCount = notifications.filter(n => !n.isRead).length;
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 10);
-    window.addEventListener("scroll", onScroll);
+    const onScroll = () => setScrolled(window.scrollY > 8);
+    window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
+  // Close menus when navigating
   useEffect(() => {
-    if (token) {
-      // Fetch initial notifications
-      fetch(`${backendUrl}/api/user/notifications`, {
-        headers: { token }
-      })
-      .then(res => res.json())
-      .then(data => {
-        if (data.success) {
-          setNotifications(data.notifications);
-        }
-      })
-      .catch(console.error);
-    }
-  }, [token, backendUrl]);
+    setProfileOpen(false);
+    setNotifOpen(false);
+  }, [pathname]);
 
   useEffect(() => {
-    if (socket) {
-      const handleNewNotification = (notif: any) => {
-        setNotifications(prev => [notif, ...prev]);
-        // toast or generic alert can go here
-      };
-      socket.on('newNotification', handleNewNotification);
-      return () => {
-        socket.off('newNotification', handleNewNotification);
-      };
+    if (!token) {
+      setNotifications([]);
+      return;
     }
+    axiosInstance.get("/api/user/notifications")
+      .then(res => setNotifications(res.data.notifications))
+      .catch(console.error);
+  }, [token]);
+
+  useEffect(() => {
+    if (!socket) return;
+    const handleNewNotification = (notif: Notification) => setNotifications(prev => [notif, ...prev]);
+    socket.on("newNotification", handleNewNotification);
+    return () => {
+      socket.off("newNotification", handleNewNotification);
+    };
   }, [socket]);
 
-  const markNotificationsRead = async () => {
-    if (unreadCount === 0) return;
-    try {
-      await fetch(`${backendUrl}/api/user/notifications/read`, {
-        method: 'PUT',
-        headers: { token }
-      });
-      setNotifications(prev => prev.map(n => ({ ...n, isRead: true })));
-    } catch (err) {
-      console.error(err);
+  const toggleNotif = async () => {
+    const opening = !notifOpen;
+    setNotifOpen(opening);
+    setProfileOpen(false);
+    if (opening && unreadCount > 0) {
+      try {
+        await axiosInstance.put("/api/user/notifications/read");
+        setNotifications(prev => prev.map(n => ({ ...n, isRead: true })));
+      } catch (err) {
+        console.error(err);
+      }
     }
   };
 
-  const toggleNotif = () => {
-    if (!notifOpen) markNotificationsRead();
-    setNotifOpen(!notifOpen);
-    setProfileOpen(false);
-  };
-
-  const toggleProfile = () => {
-    if (!token) return navigate.push("/login");
-    setProfileOpen(!profileOpen);
-    setNotifOpen(false);
-  };
-
-  const logout = () => {
-    localStorage.removeItem("token");
-    setToken("");
-    setProfileOpen(false);
-    navigate.push("/login");
-  };
+  const roleLinks = [
+    ...(role === "user" ? [{ href: "/partner", key: "nav.partner" as const, icon: Handshake }] : []),
+    ...(role === "shopkeeper" ? [{ href: "/shopkeeper", key: "nav.myShop" as const, icon: Store }] : []),
+    ...(role === "delivery" ? [{ href: "/delivery", key: "nav.deliveries" as const, icon: Bike }] : []),
+  ];
 
   const cartCount = getCartCount();
 
   return (
     <>
-      <header
-        className={`sticky top-0 z-50 bg-white transition-shadow duration-300 ${
-          scrolled ? "shadow-md" : "shadow-sm border-b border-gray-100"
-        }`}
-      >
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-16">
+      <header className={`sticky top-0 z-50 bg-white/95 backdrop-blur transition-shadow ${scrolled ? "shadow-sm" : ""} border-b border-stone-200`}>
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
+          <div className="flex items-center h-16 gap-2 sm:gap-4">
             {/* Logo */}
-            <Link href="/" className="flex items-center gap-2 group">
-              <div className="w-8 h-8 bg-orange-600 rounded-lg flex items-center justify-center">
-                <span className="text-white font-black text-sm">K</span>
-              </div>
-              <span className="font-bold text-xl text-gray-900 tracking-tight">
+            <Link href="/" className="flex items-center gap-2 flex-shrink-0" aria-label="Khabari home">
+              <span className="w-9 h-9 bg-orange-600 rounded-xl flex items-center justify-center text-white font-black">K</span>
+              <span className="font-bold text-xl text-stone-900 tracking-tight hidden sm:inline">
                 Kha<span className="text-orange-600">bari</span>
               </span>
             </Link>
 
-            {/* Desktop Nav */}
-            <nav className="hidden md:flex items-center gap-8">
-              <NavLink href="/" label="Home" />
-              <NavLink href="/collection" label="Shop" />
-              <NavLink href="/recipes" label="Recipes" />
-              <NavLink href="/bounties" label="Bounties" />
-              <NavLink href="/about" label="About" />
-              <NavLink href="/contact" label="Contact" />
+            {/* Delivery location */}
+            <button
+              onClick={() => setLocationOpen(true)}
+              className="flex items-center gap-2 min-w-0 flex-1 lg:flex-none lg:max-w-[220px] px-2.5 py-1.5 rounded-xl border border-stone-200 hover:border-orange-300 hover:bg-orange-50 transition-colors text-left"
+            >
+              <MapPin className="w-5 h-5 text-orange-600 flex-shrink-0" aria-hidden />
+              <span className="min-w-0">
+                <span className="block text-xs text-gray-500 leading-tight">{t("nav.deliverTo")}</span>
+                <span className="flex items-center gap-1 text-sm font-semibold text-stone-900 leading-tight">
+                  <span className="truncate">{deliveryLocation ? locationLabel : t("nav.setLocation")}</span>
+                  <ChevronDown className="w-4 h-4 flex-shrink-0 text-gray-500" aria-hidden />
+                </span>
+              </span>
+            </button>
+
+            {/* Desktop navigation */}
+            <nav aria-label="Main" className="hidden lg:flex items-center gap-6 ml-2">
+              {NAV_LINKS.map(link => {
+                const active = pathname.startsWith(link.href);
+                return (
+                  <Link key={link.href} href={link.href} aria-current={active ? "page" : undefined} className={`nav-link ${active ? "active" : ""}`}>
+                    {t(link.key)}
+                  </Link>
+                );
+              })}
             </nav>
 
-            {/* Actions */}
-            <div className="flex items-center gap-3">
-              {/* Search */}
+            <div className="flex items-center gap-1 ml-auto">
               <button
-                onClick={() => setShowSearch(true)}
-                className="p-2 rounded-xl text-gray-500 hover:text-orange-600 hover:bg-orange-50 transition-all duration-200"
-                aria-label="Search"
+                onClick={() => navigate.push("/collection")}
+                className={`${iconButton} hidden lg:inline-flex`}
+                aria-label={t("nav.search")}
               >
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                </svg>
+                <Search className="w-5 h-5" aria-hidden />
               </button>
 
-              {/* Cart */}
-              <Link
-                href="/cart"
-                className="relative p-2 rounded-xl text-gray-500 hover:text-orange-600 hover:bg-orange-50 transition-all duration-200"
+              <button
+                onClick={() => setLang(lang === "en" ? "bn" : "en")}
+                className="h-9 px-2.5 rounded-lg text-sm font-semibold text-stone-700 border border-stone-200 hover:border-orange-300 hover:text-orange-700"
+                aria-label={lang === "en" ? "Switch to Bangla" : "Switch to English"}
               >
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
-                </svg>
-                {cartCount > 0 && (
-                  <span className="absolute -top-1 -right-1 w-5 h-5 flex items-center justify-center bg-orange-600 text-white text-[10px] font-bold rounded-full animate-fade-in">
-                    {cartCount > 99 ? "99+" : cartCount}
-                  </span>
-                )}
-              </Link>
+                {lang === "en" ? "বাংলা" : "EN"}
+              </button>
 
-              {/* Notifications */}
               {token && (
-                <div className="relative">
-                  <button
-                    onClick={toggleNotif}
-                    className="relative p-2 rounded-xl text-gray-500 hover:text-orange-600 hover:bg-orange-50 transition-all duration-200"
-                  >
-                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
-                    </svg>
+                <div className="relative" ref={notifRef}>
+                  <button onClick={toggleNotif} className={`${iconButton} inline-flex`} aria-label={`${t("nav.notifications")}${unreadCount ? ` (${unreadCount} new)` : ""}`} aria-expanded={notifOpen}>
+                    <Bell className="w-5 h-5" aria-hidden />
                     {unreadCount > 0 && (
-                      <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-red-500 rounded-full border border-white animate-pulse"></span>
+                      <span className="absolute top-1.5 right-1.5 min-w-4 h-4 px-1 rounded-full bg-red-600 text-white text-[10px] font-bold flex items-center justify-center">
+                        {unreadCount > 9 ? "9+" : unreadCount}
+                      </span>
                     )}
                   </button>
-
                   {notifOpen && (
-                    <div className="absolute right-0 top-12 w-80 bg-white rounded-2xl shadow-xl border border-gray-100 py-3 animate-slide-down max-h-[400px] overflow-y-auto z-50">
-                      <div className="px-4 pb-2 border-b border-gray-100 flex justify-between items-center mb-2">
-                        <h3 className="font-bold text-gray-900">Notifications</h3>
+                    <div className="absolute right-0 top-13 w-[min(22rem,calc(100vw-1.5rem))] bg-white rounded-2xl shadow-xl border border-stone-200 animate-slide-down overflow-hidden">
+                      <div className="px-4 py-3 border-b border-stone-100">
+                        <h3 className="font-bold text-stone-900">{t("nav.notifications")}</h3>
                       </div>
-                      {notifications.length === 0 ? (
-                        <p className="px-4 py-3 text-sm text-gray-500 text-center">No notifications yet.</p>
-                      ) : (
-                        notifications.map((notif, idx) => (
-                          <div key={idx} className={`px-4 py-3 border-b border-gray-50 last:border-0 ${!notif.isRead ? 'bg-orange-50/50' : ''}`}>
-                            <p className={`text-sm ${!notif.isRead ? 'font-medium text-gray-900' : 'text-gray-600'}`}>{notif.message}</p>
-                            <span className="text-[10px] text-gray-400 mt-1 block">
-                              {new Date(notif.createdAt).toLocaleDateString()}
-                            </span>
-                          </div>
-                        ))
-                      )}
+                      <div className="max-h-[60vh] overflow-y-auto">
+                        {notifications.length === 0 ? (
+                          <p className="px-4 py-8 text-sm text-gray-500 text-center">{t("nav.noNotifications")}</p>
+                        ) : (
+                          notifications.map((notif) => (
+                            <div key={notif._id} className={`px-4 py-3 border-b border-stone-100 last:border-0 ${!notif.isRead ? "bg-orange-50/60" : ""}`}>
+                              <p className="text-sm text-stone-800">{notif.message}</p>
+                              <span className="text-xs text-gray-500 mt-1 block">{new Date(notif.createdAt).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</span>
+                            </div>
+                          ))
+                        )}
+                      </div>
                     </div>
                   )}
                 </div>
               )}
 
-              {/* Profile */}
-              <div className="relative">
-                <button
-                  onClick={toggleProfile}
-                  className="p-2 rounded-xl text-gray-500 hover:text-orange-600 hover:bg-orange-50 transition-all duration-200"
-                >
-                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-                  </svg>
-                </button>
+              {/* Cart and account live in the bottom bar on phones and tablets */}
+              <Link href="/cart" className={`${iconButton} hidden lg:inline-flex`} aria-label={`${t("nav.cart")}${cartCount ? `, ${cartCount} items` : ""}`}>
+                <ShoppingCart className="w-5 h-5" aria-hidden />
+                {cartCount > 0 && (
+                  <span className="absolute top-1 right-0.5 min-w-5 h-5 px-1 flex items-center justify-center bg-orange-600 text-white text-[11px] font-bold rounded-full">
+                    {cartCount > 99 ? "99+" : cartCount}
+                  </span>
+                )}
+              </Link>
+
+              <div className="relative hidden lg:block" ref={profileRef}>
+                {token ? (
+                  <button onClick={() => { setProfileOpen(!profileOpen); setNotifOpen(false); }} className="flex items-center gap-2 h-11 pl-1.5 pr-2.5 rounded-xl hover:bg-stone-100" aria-expanded={profileOpen} aria-label="Account menu">
+                    <span className="w-8 h-8 rounded-full bg-orange-100 text-orange-700 font-bold flex items-center justify-center">{user?.name?.charAt(0).toUpperCase() || "?"}</span>
+                    <ChevronDown className="w-4 h-4 text-gray-500" aria-hidden />
+                  </button>
+                ) : (
+                  <Link href="/login" className="btn-primary btn-sm ml-1">Log in</Link>
+                )}
                 {profileOpen && token && (
-                  <div className="absolute right-0 top-12 w-44 bg-white rounded-2xl shadow-xl border border-gray-100 py-2 animate-slide-down">
-                    <Link href="/profile" onClick={() => setProfileOpen(false)} className="flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 hover:text-orange-600 transition-colors">
-                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" /></svg>
-                      My Profile
-                    </Link>
-                    <Link href="/orders" onClick={() => setProfileOpen(false)} className="flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 hover:text-orange-600 transition-colors">
-                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" /></svg>
-                      My Orders
-                    </Link>
-                    <hr className="my-1 border-gray-100" />
-                    <button onClick={logout} className="flex items-center gap-3 w-full px-4 py-2.5 text-sm text-red-500 hover:bg-red-50 transition-colors">
-                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" /></svg>
-                      Logout
+                  <div className="absolute right-0 top-13 w-64 bg-white rounded-2xl shadow-xl border border-stone-200 py-2 animate-slide-down">
+                    {user && (
+                      <div className="px-4 pt-1 pb-3 border-b border-stone-100 mb-1">
+                        <p className="font-semibold text-stone-900 truncate">{user.name}</p>
+                        <p className="text-sm text-gray-500 truncate">{user.email}</p>
+                        <p className="text-sm text-orange-700 font-semibold mt-0.5">{user.points} reward points</p>
+                      </div>
+                    )}
+                    {[
+                      { href: "/orders", key: "nav.orders" as const, icon: Package },
+                      { href: "/profile", key: "nav.profile" as const, icon: UserRound },
+                      ...roleLinks,
+                    ].map(({ href, key, icon: Icon }) => (
+                      <Link key={href} href={href} className="flex items-center gap-3 px-4 py-2.5 text-stone-700 hover:bg-stone-50 hover:text-orange-700">
+                        <Icon className="w-5 h-5 text-gray-500" aria-hidden /> {t(key)}
+                      </Link>
+                    ))}
+                    <hr className="my-1 border-stone-100" />
+                    <button onClick={logout} className="flex items-center gap-3 w-full px-4 py-2.5 text-red-600 hover:bg-red-50">
+                      <LogOut className="w-5 h-5" aria-hidden /> {t("nav.logout")}
                     </button>
                   </div>
                 )}
               </div>
-
-              {/* Mobile hamburger */}
-              <button
-                onClick={() => setMobileOpen(!mobileOpen)}
-                className="md:hidden p-2 rounded-xl text-gray-500 hover:bg-gray-100 transition-all"
-              >
-                {mobileOpen ? (
-                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
-                ) : (
-                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" /></svg>
-                )}
-              </button>
             </div>
           </div>
         </div>
-
-        {/* Mobile Menu */}
-        {mobileOpen && (
-          <div className="md:hidden border-t border-gray-100 bg-white animate-slide-down">
-            <nav className="flex flex-col px-4 py-3 gap-1">
-              {["/", "/collection", "/recipes", "/bounties", "/about", "/contact"].map((href, i) => (
-                <Link
-                  key={href}
-                  href={href}
-                  onClick={() => setMobileOpen(false)}
-                  className="px-3 py-2.5 rounded-xl text-sm font-medium text-gray-700 hover:bg-orange-50 hover:text-orange-600 transition-colors"
-                >
-                  {["Home", "Shop", "Recipes", "Bounties", "About", "Contact"][i]}
-                </Link>
-              ))}
-            </nav>
-          </div>
-        )}
       </header>
 
-      {/* Overlay for dropdowns */}
-      {(profileOpen || notifOpen) && (
-        <div className="fixed inset-0 z-40" onClick={() => { setProfileOpen(false); setNotifOpen(false); }} />
-      )}
+      {locationOpen && <LocationModal onClose={() => setLocationOpen(false)} />}
     </>
   );
 }

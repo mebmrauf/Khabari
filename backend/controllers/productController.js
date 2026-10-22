@@ -1,85 +1,111 @@
-import ProductModel from "../models/productModel.js";
-import { v2 as cloudinary } from 'cloudinary';
 import productModel from "../models/productModel.js";
+import storeModel from "../models/storeModel.js";
 import asyncHandler from "../utils/asyncHandler.js";
+import HttpError from "../utils/httpError.js";
+import { getPagination, paginationMeta } from "../utils/paginate.js";
+import { uploadImages, collectFiles } from "../utils/uploadImages.js";
+import { findDeliveringStores, publicStore } from "../utils/shops.js";
+
+export const PRODUCT_IMAGE_FIELDS = ['image1', 'image2', 'image3', 'image4'];
+
+const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+const parseLocation = (query) => {
+    const lat = Number(query.lat);
+    const lng = Number(query.lng);
+    return Number.isFinite(lat) && Number.isFinite(lng) ? { lat, lng } : null;
+};
 
 // add product
 const addProduct = asyncHandler(async (req, res) => {
-    const { name, description, price, category, subCategory, quantity, bestseller } = req.body;
+    const files = collectFiles(req.files, PRODUCT_IMAGE_FIELDS);
+    if (files.length === 0) throw new HttpError(400, "Add at least one product image");
 
-    const image1 = req.files.image1 && req.files.image1[0];
-    const image2 = req.files.image2 && req.files.image2[0];
-    const image3 = req.files.image3 && req.files.image3[0];
-    const image4 = req.files.image4 && req.files.image4[0];
+    const image = await uploadImages(files, 'khabari/products');
+    const product = await productModel.create({ ...req.body, image, date: Date.now() });
 
-    const images = [image1, image2, image3, image4].filter((item) => item !== undefined);
+    res.status(201).json({ success: true, message: 'Product successfully created!', product });
+});
 
-    let imagesUrl = await Promise.all(
-        images.map(async (item) => {
-        let result = await cloudinary.uploader.upload(item.path, {resource_type:'image'});
-        return result.secure_url;
-    })
-    )
+// update product details (images are kept unless new ones are uploaded)
+const updateProduct = asyncHandler(async (req, res) => {
+    const { id, ...fields } = req.body;
+    const files = collectFiles(req.files, PRODUCT_IMAGE_FIELDS);
+    if (files.length > 0) fields.image = await uploadImages(files, 'khabari/products');
 
-    const productData = {
-        name,
-        description,
-        category,
-        price: Number(price),
-        subCategory,
-        bestseller: bestseller === "true" ? true : false,
-        quantity: JSON.parse(quantity),
-        image: imagesUrl,
-        date: Date.now()
+    const product = await productModel.findByIdAndUpdate(id, fields, { new: true, runValidators: true });
+    if (!product) throw new HttpError(404, "Product not found");
+
+    res.json({ success: true, message: 'Product updated', product });
+});
+
+// Catalogue listing with optional search and filters.
+// With ?storeId=, only products that shop sells are returned, with the shop's price and stock.
+const listProducts = asyncHandler(async (req, res) => {
+    const pagination = getPagination(req.query, { defaultLimit: 50, maxLimit: 500 });
+
+    const filter = {};
+    if (req.query.category) filter.category = String(req.query.category);
+    if (req.query.subCategory) filter.subCategory = String(req.query.subCategory);
+    if (req.query.bestseller === 'true') filter.bestseller = true;
+    if (req.query.q) {
+        const q = new RegExp(escapeRegex(String(req.query.q)), 'i');
+        filter.$or = [{ name: q }, { nameBn: q }, { aliases: q }];
     }
 
-    console.log(productData);
+    let shopPrices = null;
+    if (req.query.storeId) {
+        const store = await storeModel.findOne({ _id: req.query.storeId, status: 'Active' }).select('inventory');
+        if (!store) throw new HttpError(404, "Shop not found");
+        shopPrices = new Map(store.inventory.map(i => [i.product.toString(), i]));
+        filter._id = { $in: [...shopPrices.keys()] };
+    }
 
-    const product = new ProductModel(productData);
-    await product.save()
+    const [products, total] = await Promise.all([
+        productModel.find(filter).sort({ date: -1 }).skip(pagination.skip).limit(pagination.limit),
+        productModel.countDocuments(filter),
+    ]);
 
-    res.json({success: true, message: 'Product successfully created!'});
+    const result = shopPrices
+        ? products.map(p => {
+            const item = shopPrices.get(p._id.toString());
+            return { ...p.toObject(), shopPrice: item.price, inStock: item.inStock };
+        })
+        : products;
+
+    res.json({ success: true, products: result, pagination: paginationMeta(total, pagination) });
 });
 
-// list product
-const listProducts = asyncHandler(async (req, res) => {
-    const page = parseInt(req.query.page) || 1;
-    const limit = parseInt(req.query.limit) || 50;
-    const skip = (page - 1) * limit;
-
-    let filter = {};
-    if (req.query.category) filter.category = req.query.category;
-    if (req.query.subCategory) filter.subCategory = req.query.subCategory;
-
-    const products = await ProductModel.find(filter)
-        .skip(skip)
-        .limit(limit)
-        .sort({ date: -1 });
-        
-    const total = await ProductModel.countDocuments(filter);
-
-    res.json({
-        success: true, 
-        products,
-        pagination: {
-            total,
-            page,
-            pages: Math.ceil(total / limit)
-        }
-    });
-});
-
-// remove product
+// remove product (also removes it from every shop's inventory)
 const removeProduct = asyncHandler(async (req, res) => {
-    await productModel.findByIdAndDelete(req.body.id);
-    res.json({success: true, message: 'Product deleted successfully'});
+    const product = await productModel.findByIdAndDelete(req.body.id);
+    if (!product) throw new HttpError(404, "Product not found");
+    await storeModel.updateMany({}, { $pull: { inventory: { product: product._id } } });
+    res.json({ success: true, message: 'Product deleted successfully' });
 });
 
-// single product info
+// single product info (public)
 const singleProduct = asyncHandler(async (req, res) => {
-    const {productId} = req.body;
-    const product = await ProductModel.findById(productId);
-    res.json({success: true, product});
+    const product = await productModel.findById(req.params.id);
+    if (!product) throw new HttpError(404, "Product not found");
+    res.json({ success: true, product });
 });
 
-export {listProducts, addProduct, removeProduct, singleProduct};
+// Shops that deliver to ?lat&lng and sell this product, cheapest first
+const productOffers = asyncHandler(async (req, res) => {
+    const location = parseLocation(req.query);
+    if (!location) throw new HttpError(400, "Set your delivery location to see shop prices");
+
+    const nearby = await findDeliveringStores(location);
+    const offers = nearby
+        .map(({ store, distanceKm }) => {
+            const item = store.inventory.find(i => i.product.toString() === req.params.id);
+            return item ? publicStore(store, { distanceKm, price: item.price, inStock: item.inStock }) : null;
+        })
+        .filter(Boolean)
+        .sort((a, b) => Number(b.inStock) - Number(a.inStock) || a.price - b.price);
+
+    res.json({ success: true, offers });
+});
+
+export { listProducts, addProduct, updateProduct, removeProduct, singleProduct, productOffers, parseLocation };

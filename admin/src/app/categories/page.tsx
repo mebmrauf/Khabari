@@ -1,0 +1,118 @@
+"use client";
+import { useState } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { toast } from "react-toastify";
+import axiosInstance from "../../utils/axiosInstance";
+import { getErrorMessage } from "../../utils/errors";
+import type { Category } from "../../types";
+import { useDialog } from "../../components/ui/DialogProvider";
+
+type SubCategory = { name: string; value: string };
+type FormState = { id?: string; name: string; value: string; subCategories: SubCategory[] };
+
+// "Tea & Coffee" -> "tea_coffee"
+const toValue = (name: string) => name.toLowerCase().replace(/&/g, " ").replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+
+export default function Categories() {
+  const queryClient = useQueryClient();
+  const dialog = useDialog();
+  const [form, setForm] = useState<FormState | null>(null);
+
+  const { data: categories = [], isLoading } = useQuery({
+    queryKey: ["categories"],
+    queryFn: async () => (await axiosInstance.get("/api/category/list")).data.categories as Category[],
+  });
+
+  const invalidate = () => queryClient.invalidateQueries({ queryKey: ["categories"] });
+
+  const save = useMutation({
+    mutationFn: async (state: FormState) => (await axiosInstance.post(state.id ? "/api/category/update" : "/api/category/add", state)).data,
+    onSuccess: (data) => { toast.success(data.message); setForm(null); invalidate(); },
+    onError: (err) => toast.error(getErrorMessage(err, "Failed to save category")),
+  });
+
+  const remove = useMutation({
+    mutationFn: async (id: string) => (await axiosInstance.post("/api/category/remove", { id })).data,
+    onSuccess: (data) => { toast.success(data.message); invalidate(); },
+    onError: (err) => toast.error(getErrorMessage(err)),
+  });
+
+  const updateSub = (index: number, name: string) => {
+    if (!form) return;
+    setForm({ ...form, subCategories: form.subCategories.map((s, i) => i === index ? { name, value: toValue(name) } : s) });
+  };
+
+  return (
+    <div>
+      <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
+        <h1 className="text-2xl font-bold text-gray-900">Categories</h1>
+        <button onClick={() => setForm({ name: "", value: "", subCategories: [] })} className="btn-primary">+ Add Category</button>
+      </div>
+
+      {isLoading ? <p className="text-gray-500">Loading...</p> : (
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+          {categories.map(cat => (
+            <div key={cat._id} className="bg-white rounded-2xl border border-gray-200 p-5">
+              <div className="flex justify-between items-start mb-3">
+                <div>
+                  <p className="font-bold text-gray-900">{cat.name}</p>
+                  <p className="text-xs text-gray-400 font-mono">{cat.value}</p>
+                </div>
+                <div className="space-x-3 text-sm">
+                  <button onClick={() => setForm({ id: cat._id, name: cat.name, value: cat.value, subCategories: cat.subCategories.map(({ name, value }) => ({ name, value })) })} className="text-blue-600 font-bold hover:underline">Edit</button>
+                  <button onClick={async () => { if (await dialog.confirm({ title: `Delete ${cat.name}?`, confirmLabel: "Delete", danger: true })) remove.mutate(cat._id); }} className="btn-ghost btn-sm text-red-700">Delete</button>
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {cat.subCategories.map(sub => <span key={sub.value} className="px-2 py-1 bg-gray-100 rounded-lg text-xs text-gray-600">{sub.name}</span>)}
+                {cat.subCategories.length === 0 && <span className="text-xs text-gray-400">No sub-categories</span>}
+              </div>
+            </div>
+          ))}
+          {categories.length === 0 && (
+            <p className="text-gray-500">No categories yet. Add one, or run <code className="bg-gray-100 px-1 rounded">npm run seed:categories</code> in the backend.</p>
+          )}
+        </div>
+      )}
+
+      {form && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4" onClick={() => setForm(null)}>
+          <form
+            onClick={e => e.stopPropagation()}
+            onSubmit={e => { e.preventDefault(); save.mutate({ ...form, subCategories: form.subCategories.filter(s => s.name.trim()) }); }}
+            className="bg-white rounded-3xl w-full max-w-lg p-6 max-h-[90vh] overflow-y-auto space-y-4"
+          >
+            <h2 className="text-xl font-bold text-gray-900">{form.id ? "Edit category" : "Add category"}</h2>
+            <div>
+              <label className="block text-xs font-semibold text-gray-600 mb-1.5">Name</label>
+              <input required maxLength={60} className="input-field" value={form.name} onChange={e => setForm({ ...form, name: e.target.value, value: form.id ? form.value : toValue(e.target.value) })} />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-gray-600 mb-1.5">Value (used in URLs and products)</label>
+              <input required pattern="[a-z0-9_]+" maxLength={60} className="input-field font-mono" value={form.value} onChange={e => setForm({ ...form, value: e.target.value })} />
+            </div>
+            <div>
+              <div className="flex justify-between items-center mb-2">
+                <label className="text-xs font-semibold text-gray-600">Sub-categories</label>
+                <button type="button" onClick={() => setForm({ ...form, subCategories: [...form.subCategories, { name: "", value: "" }] })} className="text-sm font-bold text-orange-600 hover:underline">+ Add</button>
+              </div>
+              <div className="space-y-2">
+                {form.subCategories.map((sub, i) => (
+                  <div key={i} className="flex gap-2 items-center">
+                    <input className="input-field" placeholder="Name" value={sub.name} onChange={e => updateSub(i, e.target.value)} />
+                    <span className="text-xs text-gray-400 font-mono w-32 truncate">{sub.value}</span>
+                    <button type="button" onClick={() => setForm({ ...form, subCategories: form.subCategories.filter((_, j) => j !== i) })} className="text-gray-400 hover:text-red-500 px-2">×</button>
+                  </div>
+                ))}
+              </div>
+            </div>
+            <div className="flex justify-end gap-3 pt-2">
+              <button type="button" onClick={() => setForm(null)} className="px-4 py-2 text-gray-500 font-bold">Cancel</button>
+              <button type="submit" disabled={save.isPending} className="btn-primary disabled:opacity-50">{save.isPending ? "Saving..." : "Save"}</button>
+            </div>
+          </form>
+        </div>
+      )}
+    </div>
+  );
+}

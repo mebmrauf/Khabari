@@ -5,6 +5,7 @@ import { ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import { useState } from "react";
 import { ShopProvider } from "../context/ShopContext";
+import { DialogProvider } from "./ui/DialogProvider";
 
 export default function Providers({ children }: { children: React.ReactNode }) {
   const [queryClient] = useState(
@@ -22,10 +23,12 @@ export default function Providers({ children }: { children: React.ReactNode }) {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <ShopProvider>
-        {children}
-        <ToastContainer position="top-right" autoClose={3000} hideProgressBar />
-      </ShopProvider>
+      <DialogProvider>
+        <ShopProvider>
+          {children}
+          <ToastContainer position="top-center" autoClose={4000} hideProgressBar limit={3} />
+        </ShopProvider>
+      </DialogProvider>
     </QueryClientProvider>
   );
 }

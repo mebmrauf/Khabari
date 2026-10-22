@@ -1,40 +1,46 @@
 "use client";
 
 import Link from "next/link";
-import { useContext } from "react";
-import { ShopContext } from "../context/ShopContext";
+import { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
+import { Menu, Plus, X } from "lucide-react";
+import { AdminNav } from "./Sidebar";
 
 export default function Navbar() {
-  const { logout } = useContext(ShopContext)!;
+  const [menuOpen, setMenuOpen] = useState(false);
+  const pathname = usePathname();
+
+  useEffect(() => setMenuOpen(false), [pathname]);
 
   return (
-    <nav className="h-16 bg-white border-b border-gray-200 sticky top-0 z-50 flex items-center justify-between px-6">
-      <div className="flex items-center gap-3">
-        <div className="w-10 h-10 bg-orange-600 rounded-xl flex items-center justify-center text-white text-xl font-bold shadow-md">
-          U
+    <>
+      <header className="h-16 bg-white border-b border-stone-200 sticky top-0 z-40 flex items-center justify-between px-4 sm:px-6">
+        <div className="flex items-center gap-2">
+          <button onClick={() => setMenuOpen(true)} className="lg:hidden btn-ghost !p-2 !min-h-0" aria-label="Open menu">
+            <Menu className="w-6 h-6" aria-hidden />
+          </button>
+          <Link href="/" className="flex items-center gap-2.5">
+            <span className="w-9 h-9 bg-orange-600 rounded-xl flex items-center justify-center text-white font-black">K</span>
+            <span className="font-bold text-lg text-stone-900">Khabari <span className="text-orange-600 font-medium">Admin</span></span>
+          </Link>
         </div>
-        <span className="font-extrabold tracking-tight text-xl text-gray-900">
-          Khabari <span className="text-orange-600 font-medium">Admin</span>
-        </span>
-      </div>
-
-      <div className="flex items-center gap-4">
-        <Link href="/add" className="hidden sm:flex items-center gap-2 text-sm font-semibold text-gray-600 hover:text-orange-600 transition-colors">
-          <span>➕</span> Add Product
+        <Link href="/products?add=1" className="btn-secondary btn-sm">
+          <Plus className="w-4 h-4" aria-hidden /><span className="hidden sm:inline">Add product</span>
         </Link>
-        
-        <div className="h-6 w-px bg-gray-200 hidden sm:block mx-2"></div>
-        
-        <div className="flex items-center gap-3">
-          <div className="text-right hidden sm:block">
-            <p className="text-sm font-bold text-gray-900 leading-tight">Admin User</p>
-            <p className="text-xs text-gray-500 font-medium">Manager</p>
-          </div>
-          <div className="w-10 h-10 bg-orange-100 rounded-full flex items-center justify-center text-xl cursor-pointer hover:ring-2 hover:ring-orange-500 hover:ring-offset-2 transition-all">
-            👨‍💼
+      </header>
+
+      {/* Slide-out menu for phones and tablets */}
+      {menuOpen && (
+        <div className="lg:hidden fixed inset-0 z-50 bg-stone-900/50" onClick={() => setMenuOpen(false)}>
+          <div className="absolute inset-y-0 left-0 w-72 max-w-[85vw] bg-white p-4 shadow-xl" onClick={e => e.stopPropagation()} role="dialog" aria-modal="true" aria-label="Menu">
+            <div className="flex items-center justify-between mb-4">
+              <span className="font-bold text-stone-900">Menu</span>
+              <button onClick={() => setMenuOpen(false)} className="btn-ghost !p-2 !min-h-0" aria-label="Close menu"><X className="w-5 h-5" aria-hidden /></button>
+            </div>
+            <AdminNav onNavigate={() => setMenuOpen(false)} />
           </div>
         </div>
-      </div>
-    </nav>
+      )}
+    </>
   );
 }

@@ -1,0 +1,54 @@
+"use client";
+import { useCallback, useEffect, useState } from "react";
+import { toast } from "react-toastify";
+import axiosInstance from "../../utils/axiosInstance";
+import { getErrorMessage } from "../../utils/errors";
+import { money } from "../../utils/format";
+import { useT } from "../../i18n";
+import { useDialog } from "../ui/DialogProvider";
+import { CheckCircle2 } from "lucide-react";
+
+type RiderCash = { riderId: string; name: string; amount: number; orders: number };
+
+export default function CashTab() {
+  const t = useT();
+  const dialog = useDialog();
+  const [riders, setRiders] = useState<RiderCash[] | null>(null);
+
+  const load = useCallback(() => {
+    axiosInstance.get("/api/shopkeeper/cash").then(res => setRiders(res.data.riders)).catch(() => setRiders([]));
+  }, []);
+  useEffect(() => { load(); }, [load]);
+
+  const settle = async (rider: RiderCash) => {
+    if (!await dialog.confirm({ title: t("shop.settle"), message: `${rider.name}: ${money(rider.amount)}`, confirmLabel: t("shop.settle") })) return;
+    try {
+      const res = await axiosInstance.post("/api/shopkeeper/cash/settle", { riderId: rider.riderId });
+      toast.success(res.data.message);
+      load();
+    } catch (err) {
+      toast.error(getErrorMessage(err));
+    }
+  };
+
+  if (!riders) return <div className="skeleton h-32 rounded-2xl" />;
+
+  return (
+    <div className="panel p-5 space-y-4">
+      <p className="text-gray-500">{t("shop.cashHint")}</p>
+      {riders.length === 0 ? <p className="flex items-center gap-2 text-green-700"><CheckCircle2 className="w-5 h-5" aria-hidden />{t("shop.noCash")}</p> : (
+        <ul className="divide-y divide-gray-100">
+          {riders.map(r => (
+            <li key={r.riderId} className="py-3 flex items-center justify-between gap-3">
+              <span><b>{r.name}</b> · {r.orders} {t("shop.ordersCount")}</span>
+              <span className="flex items-center gap-3">
+                <b className="text-lg">{money(r.amount)}</b>
+                <button onClick={() => settle(r)} className="btn-primary btn-sm">{t("shop.settle")}</button>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}

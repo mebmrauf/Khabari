@@ -1,22 +1,13 @@
 import express from 'express';
-import { placeOrder, allOrders, userOrders, updateStatus } from '../controllers/orderController.js';
-import adminAuth from '../middleware/adminAuth.js';
-import authUser from '../middleware/auth.js';
+import { getFees, placeOrder, userOrders, cancelOrder } from '../controllers/orderController.js';
+import authUser, { requireVerified } from '../middleware/auth.js';
+import { validateRequest, placeOrderSchema, orderIdSchema } from '../middleware/validator.js';
 
 const orderRouter = express.Router();
 
-// Admin features
-orderRouter.post('/list', adminAuth, allOrders);
-orderRouter.post('/status', adminAuth, updateStatus);
-
-// Payment Features
-orderRouter.post('/place', authUser, placeOrder);
-
-// User features
-orderRouter.post('/userorders', authUser, userOrders);
-
-// Delivery features
-orderRouter.get('/delivery-list', authUser, allOrders);
-orderRouter.put('/delivery-status', authUser, updateStatus);
+orderRouter.get('/fees', getFees);
+orderRouter.post('/place', authUser, requireVerified, validateRequest(placeOrderSchema), placeOrder);
+orderRouter.get('/my', authUser, userOrders);
+orderRouter.post('/cancel', authUser, validateRequest(orderIdSchema), cancelOrder);
 
 export default orderRouter;
