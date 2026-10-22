@@ -1,7 +1,10 @@
 import mongoose from 'mongoose';
+import { RECIPE_STATUSES } from '../config/constants.js';
 
 const ingredientSchema = new mongoose.Schema({
     name: { type: String, required: true },
+    // Catalogue item this ingredient is bought as (optional; otherwise matched by name)
+    product: { type: mongoose.Schema.Types.ObjectId, ref: 'product', default: null },
     quantity: { type: Number, required: true },
     unit: { type: String, required: true },
     optional: { type: Boolean, default: false }
@@ -18,12 +21,12 @@ const recipeSchema = new mongoose.Schema({
     images: [{ type: String }],
     likes: [{ type: mongoose.Schema.Types.ObjectId, ref: 'user' }],
     saves: [{ type: mongoose.Schema.Types.ObjectId, ref: 'user' }],
-    status: { 
-        type: String, 
-        enum: ['Pending', 'Approved', 'Rejected'], 
-        default: 'Pending' 
-    }
+    status: { type: String, enum: RECIPE_STATUSES, default: 'Pending' },
+    pointsAwarded: { type: Boolean, default: false }
 }, { timestamps: true });
+
+recipeSchema.index({ status: 1, createdAt: -1 });
+recipeSchema.index({ author: 1, createdAt: -1 });
 
 const recipeModel = mongoose.models.recipe || mongoose.model('recipe', recipeSchema);
 export default recipeModel;

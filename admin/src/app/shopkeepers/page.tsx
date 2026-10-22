@@ -1,73 +1,150 @@
 "use client";
 import { useState } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "react-toastify";
+import axiosInstance from "../../utils/axiosInstance";
+import { getErrorMessage } from "../../utils/errors";
+import { money, type LatLng } from "../../types";
+import { useDialog } from "../../components/ui/DialogProvider";
+import { Star, ExternalLink } from "lucide-react";
 
-export default function Shopkeepers() {
-  const [shopkeepers, setShopkeepers] = useState([
-    { id: 1, name: "Rahim Store", address: "Dhaka", verified: false, status: "Active", rating: 4.5 },
-    { id: 2, name: "Fresh Mart", address: "Chittagong", verified: true, status: "Active", rating: 4.8 },
-    { id: 3, name: "Daily Needs", address: "Sylhet", verified: true, status: "Suspended", rating: 2.1 },
-  ]);
+type StoreStatus = "Pending" | "Active" | "Suspended" | "Rejected";
 
-  const toggleVerification = (id: number) => {
-    toast.success("Verification status updated!");
-    setShopkeepers(shopkeepers.map(s => s.id === id ? { ...s, verified: !s.verified } : s));
-  };
+type Store = {
+  _id: string;
+  storeName: string;
+  phone: string;
+  address: { street: string; area: string; city: string };
+  location: LatLng;
+  status: StoreStatus;
+  rejectReason: string;
+  nidNumber: string;
+  tradeLicense: string;
+  photos: string[];
+  deliveryRadiusKm: number;
+  deliveryFee: number;
+  minOrder: number;
+  openTime: string;
+  closeTime: string;
+  rating: number;
+  inventoryCount: number;
+  riders: string[];
+  shopkeeper?: { name: string; email: string; phone?: string; emailVerified: boolean } | null;
+  createdAt: string;
+};
 
-  const banShopkeeper = (id: number) => {
-    toast.error("Shopkeeper Suspended!");
-    setShopkeepers(shopkeepers.map(s => s.id === id ? { ...s, status: "Suspended" } : s));
+const STATUS_STYLE: Record<StoreStatus, string> = {
+  Pending: "bg-yellow-100 text-yellow-800",
+  Active: "bg-green-100 text-green-700",
+  Suspended: "bg-red-100 text-red-700",
+  Rejected: "bg-gray-200 text-gray-600",
+};
+
+export default function Shops() {
+  const queryClient = useQueryClient();
+  const dialog = useDialog();
+  const [filter, setFilter] = useState<StoreStatus | "">("Pending");
+
+  const { data: stores = [], isLoading, isError, error } = useQuery({
+    queryKey: ["adminStores", filter],
+    queryFn: async () => (await axiosInstance.get("/api/admin/stores", { params: { status: filter || undefined } })).data.stores as Store[],
+  });
+
+  const decide = useMutation({
+    mutationFn: async (body: { storeId: string; action: string; reason?: string }) => (await axiosInstance.put("/api/admin/store", body)).data,
+    onSuccess: (data) => {
+      toast.success(data.message);
+      queryClient.invalidateQueries({ queryKey: ["adminStores"] });
+      queryClient.invalidateQueries({ queryKey: ["dashboardStats"] });
+    },
+    onError: (err) => toast.error(getErrorMessage(err)),
+  });
+
+  const withReason = async (storeId: string, action: "reject" | "suspend", question: string) => {
+    const reason = await dialog.prompt({ title: action === "reject" ? "Reject application" : "Suspend shop", label: question, multiline: true, required: action === "reject", confirmLabel: action === "reject" ? "Reject" : "Suspend" });
+    if (reason === null) return;
+    if (action === "reject" && !reason.trim()) return toast.error("Give a reason so the applicant knows what to fix");
+    decide.mutate({ storeId, action, reason: reason.trim() });
   };
 
   return (
-    <div className="p-8">
-      <h1 className="text-2xl font-bold text-gray-900 mb-6">Shopkeeper Moderation</h1>
-      <div className="bg-white rounded-2xl border border-gray-200 overflow-hidden">
-        <table className="w-full text-left border-collapse">
-          <thead>
-            <tr className="bg-gray-50 border-b border-gray-200 text-sm font-semibold text-gray-600">
-              <th className="p-4">Store Name</th>
-              <th className="p-4">Address</th>
-              <th className="p-4">Rating</th>
-              <th className="p-4">Status</th>
-              <th className="p-4">Verification</th>
-              <th className="p-4">Actions</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-gray-100">
-            {shopkeepers.map((shop) => (
-              <tr key={shop.id} className="hover:bg-gray-50 transition">
-                <td className="p-4 font-bold text-gray-800">{shop.name}</td>
-                <td className="p-4 text-gray-600">{shop.address}</td>
-                <td className="p-4">⭐ {shop.rating}</td>
-                <td className="p-4">
-                  <span className={`px-3 py-1 rounded-full text-xs font-bold ${shop.status === 'Active' ? 'bg-orange-100 text-orange-700' : 'bg-red-100 text-red-700'}`}>
-                    {shop.status}
-                  </span>
-                </td>
-                <td className="p-4">
-                  <button 
-                    onClick={() => toggleVerification(shop.id)}
-                    className={`px-4 py-1.5 rounded-lg text-sm font-bold transition ${shop.verified ? 'bg-orange-600 text-white' : 'bg-gray-200 text-gray-600'}`}
-                  >
-                    {shop.verified ? "Verified ✓" : "Verify"}
-                  </button>
-                </td>
-                <td className="p-4">
-                  {shop.status === 'Active' && (
-                    <button 
-                      onClick={() => banShopkeeper(shop.id)}
-                      className="text-red-600 font-bold hover:underline text-sm"
-                    >
-                      Suspend
-                    </button>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+    <div>
+      <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
+        <h1 className="text-2xl font-bold text-gray-900">Shops & Applications</h1>
+        <div className="flex gap-2">
+          {(["Pending", "Active", "Suspended", "Rejected", ""] as const).map(s => (
+            <button key={s || "all"} onClick={() => setFilter(s)} className={`px-3 py-1.5 rounded-lg text-sm font-semibold ${filter === s ? "bg-orange-600 text-white" : "bg-white border border-gray-200 text-gray-600"}`}>
+              {s === "Pending" ? "Applications" : s || "All"}
+            </button>
+          ))}
+        </div>
       </div>
+
+      {isLoading ? <p className="text-gray-500">Loading...</p> : isError ? <p className="text-red-500">Error: {getErrorMessage(error)}</p> : stores.length === 0 ? (
+        <p className="text-gray-500 py-10 text-center">{filter === "Pending" ? "No applications waiting for review." : "No shops."}</p>
+      ) : (
+        <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
+          {stores.map(store => (
+            <div key={store._id} className="bg-white rounded-2xl border border-gray-200 p-5 space-y-4">
+              <div className="flex justify-between items-start gap-3">
+                <div>
+                  <h2 className="text-lg font-bold text-gray-900">{store.storeName}</h2>
+                  <p className="text-sm text-gray-500">{[store.address.street, store.address.area, store.address.city].filter(Boolean).join(", ")}</p>
+                </div>
+                <span className={`px-3 py-1 rounded-full text-xs font-bold ${STATUS_STYLE[store.status]}`}>{store.status}</span>
+              </div>
+
+              {store.photos.length > 0 && (
+                <div className="flex gap-2">
+                  {store.photos.map(photo => (
+                    <a key={photo} href={photo} target="_blank" rel="noopener noreferrer"><img src={photo} alt="" className="w-20 h-20 rounded-xl object-cover" /></a>
+                  ))}
+                </div>
+              )}
+
+              <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+                <Item label="Owner">{store.shopkeeper?.name || "—"} {store.shopkeeper && !store.shopkeeper.emailVerified && <span className="text-red-500">(email unverified)</span>}</Item>
+                <Item label="Owner email">{store.shopkeeper?.email}</Item>
+                <Item label="Shop phone"><a href={`tel:${store.phone}`} className="text-orange-600">{store.phone}</a></Item>
+                <Item label="NID">{store.nidNumber}</Item>
+                <Item label="Trade licence">{store.tradeLicense || "—"}</Item>
+                <Item label="Hours">{store.openTime}–{store.closeTime}</Item>
+                <Item label="Delivery">{store.deliveryRadiusKm} km · {money(store.deliveryFee)} · min {money(store.minOrder)}</Item>
+                <Item label="Location">
+                  <a href={`https://www.google.com/maps/search/?api=1&query=${store.location.lat},${store.location.lng}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-orange-700 hover:underline">Open map <ExternalLink className="w-3.5 h-3.5" aria-hidden /></a>
+                </Item>
+                {store.status !== "Pending" && <Item label="Products / riders">{store.inventoryCount} / {store.riders.length}</Item>}
+                {store.rating > 0 && <Item label="Rating"><span className="inline-flex items-center gap-1"><Star className="w-4 h-4 fill-amber-400 text-amber-400" aria-hidden />{store.rating}</span></Item>}
+                <Item label="Applied">{new Date(store.createdAt).toLocaleDateString("en-GB")}</Item>
+              </dl>
+
+              {store.rejectReason && <p className="text-sm bg-gray-50 rounded-xl px-3 py-2 text-gray-600">Note: {store.rejectReason}</p>}
+
+              <div className="flex flex-wrap gap-3">
+                {store.status === "Pending" && (
+                  <>
+                    <button disabled={decide.isPending} onClick={() => decide.mutate({ storeId: store._id, action: "approve" })} className="flex-1 bg-orange-600 text-white py-2 rounded-xl font-bold disabled:opacity-50">Approve</button>
+                    <button disabled={decide.isPending} onClick={() => withReason(store._id, "reject", "Why is this application rejected? (sent to the applicant)")} className="flex-1 bg-red-100 text-red-700 py-2 rounded-xl font-bold disabled:opacity-50">Reject</button>
+                  </>
+                )}
+                {store.status === "Active" && (
+                  <button disabled={decide.isPending} onClick={() => withReason(store._id, "suspend", "Reason for suspending (optional, sent to the shopkeeper)")} className="px-4 py-2 rounded-xl text-sm font-bold bg-red-50 text-red-600 disabled:opacity-50">Suspend</button>
+                )}
+                {store.status === "Suspended" && (
+                  <button disabled={decide.isPending} onClick={() => decide.mutate({ storeId: store._id, action: "reactivate" })} className="px-4 py-2 rounded-xl text-sm font-bold bg-green-100 text-green-700 disabled:opacity-50">Reactivate</button>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
+
+const Item = ({ label, children }: { label: string; children: React.ReactNode }) => (
+  <div>
+    <dt className="text-xs text-gray-400">{label}</dt>
+    <dd className="text-gray-800 break-words">{children}</dd>
+  </div>
+);

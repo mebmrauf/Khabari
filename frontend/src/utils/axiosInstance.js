@@ -1,10 +1,10 @@
 import axios from "axios";
 
-const backendUrl = process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:5005";
+export const backendUrl = process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:5005";
 
 const axiosInstance = axios.create({
   baseURL: backendUrl,
-  timeout: 10000,
+  timeout: 20000,
 });
 
 axiosInstance.interceptors.request.use(
@@ -16,6 +16,17 @@ axiosInstance.interceptors.request.use(
     return config;
   },
   error => Promise.reject(error)
+);
+
+// An expired or revoked login logs the user out everywhere (handled in ShopContext)
+axiosInstance.interceptors.response.use(
+  response => response,
+  error => {
+    if (error.response?.status === 401 && typeof window !== "undefined" && localStorage.getItem("token")) {
+      window.dispatchEvent(new Event("auth:expired"));
+    }
+    return Promise.reject(error);
+  }
 );
 
 export default axiosInstance;

@@ -1,203 +1,260 @@
 "use client";
-import { createContext, useEffect, useState, ReactNode, useCallback } from "react";
+import { createContext, useEffect, useMemo, useState, ReactNode, useCallback } from "react";
 import { toast } from "react-toastify";
-import axiosInstance from "../utils/axiosInstance";
+import axiosInstance, { backendUrl } from "../utils/axiosInstance";
 import { useRouter } from "next/navigation";
-import { useQuery } from "@tanstack/react-query";
-import axios from "axios";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { io, Socket } from "socket.io-client";
+import type { Category, LatLng, Product, Role, User } from "../types";
+import type { Lang } from "../i18n";
+import { useDialog } from "../components/ui/DialogProvider";
 
-type CartItems = Record<string, Record<string, number>>;
+// The cart always belongs to one shop: productId -> quantity (in the product's unit)
+export type Cart = { storeId: string; storeName: string; items: Record<string, number> } | null;
+
+type Fees = { serviceFee: number; pointValue: number; maxPointsShare: number };
 
 type ShopContextType = {
-  products: any[];
-  categories: any[];
-  recipes: any[];
+  products: Product[];
+  categories: Category[];
   isLoading: boolean;
   currency: string;
-  delivery_fee: number;
+  fees: Fees;
   search: string;
   setSearch: React.Dispatch<React.SetStateAction<string>>;
   showSearch: boolean;
   setShowSearch: React.Dispatch<React.SetStateAction<boolean>>;
-  cartItems: CartItems;
-  addToCart: (itemId: string, quantity: string) => void;
-  removeFromCart: (itemId: string, quantity: string) => void;
-  updateCartItem: (itemId: string, quantity: string, count: number) => void;
+
+  cart: Cart;
+  addToCart: (shop: { _id: string; storeName: string }, productId: string, quantity: number, options?: { silent?: boolean }) => Promise<boolean>;
+  setCartQuantity: (productId: string, quantity: number) => void;
+  replaceCart: (cart: Cart) => void;
   clearCart: () => void;
   getCartCount: () => number;
-  getCartTotal: () => number;
+
+  // Where orders are delivered: the pin on the user's profile address, or one chosen as a guest
+  deliveryLocation: LatLng | null;
+  locationLabel: string;
+  setGuestLocation: (location: LatLng, label: string) => void;
+
+  lang: Lang;
+  setLang: (lang: Lang) => void;
+
   navigate: ReturnType<typeof useRouter>;
   backendUrl: string;
   token: string;
-  setToken: React.Dispatch<React.SetStateAction<string>>;
-  role: string;
-  setRole: React.Dispatch<React.SetStateAction<string>>;
-  logout: () => void;
-  socket: Socket | null;
+  role: Role;
+  user: User | null;
   userId: string | null;
+  // true until the saved login has been restored and the profile loaded
+  authLoading: boolean;
+  login: (token: string, user: User) => void;
+  logout: () => void;
+  refreshUser: () => Promise<void>;
+  setUser: (user: User) => void;
+  socket: Socket | null;
 };
 
 export const ShopContext = createContext<ShopContextType | null>(null);
 
+const readStored = <T,>(key: string, fallback: T): T => {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : fallback;
+  } catch {
+    return fallback;
+  }
+};
+
 const ShopContextProvider = ({ children }: { children: ReactNode }) => {
   const currency = "৳";
-  const delivery_fee = 50;
-  const backendUrl = process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:5005";
   const [search, setSearch] = useState("");
   const [showSearch, setShowSearch] = useState(false);
-  const [cartItems, setCartItems] = useState<CartItems>({});
+  const [cart, setCart] = useState<Cart>(null);
+  const [guestLocation, setGuestLocationState] = useState<{ location: LatLng; label: string } | null>(null);
+  const [lang, setLangState] = useState<Lang>("en");
   const [token, setToken] = useState("");
-  const [role, setRole] = useState("user");
+  const [user, setUser] = useState<User | null>(null);
   const [socket, setSocket] = useState<Socket | null>(null);
-  const [userId, setUserId] = useState<string | null>(null);
+  const [sessionRestored, setSessionRestored] = useState(false);
+  const [profileChecked, setProfileChecked] = useState(false);
   const navigate = useRouter();
+  const queryClient = useQueryClient();
+  const dialog = useDialog();
 
+  // Restore login, cart, guest location and language saved in this browser
   useEffect(() => {
     const savedToken = localStorage.getItem("token");
-    const savedRole = localStorage.getItem("role");
     if (savedToken) setToken(savedToken);
-    if (savedRole) setRole(savedRole);
+    setCart(readStored<Cart>("cart.v2", null));
+    setGuestLocationState(readStored("guestLocation", null));
+    setLangState(readStored<Lang>("lang", "en"));
+    setSessionRestored(true);
   }, []);
 
   useEffect(() => {
-    if (token) {
-      const newSocket = io(backendUrl);
-      setSocket(newSocket);
+    if (sessionRestored) localStorage.setItem("cart.v2", JSON.stringify(cart));
+  }, [cart, sessionRestored]);
 
-      axios.get(`${backendUrl}/api/user/profile`, { headers: { token } })
-        .then((res) => {
-          if (res.data.success && res.data.user) {
-            setUserId(res.data.user._id);
-            newSocket.emit('join', res.data.user._id);
-          }
-        })
-        .catch((err) => console.error("Failed to fetch profile for socket", err));
+  useEffect(() => {
+    document.documentElement.lang = lang;
+  }, [lang]);
 
-      return () => {
-        newSocket.disconnect();
-      };
-    } else {
-      if (socket) socket.disconnect();
-      setSocket(null);
-      setUserId(null);
+  const setLang = useCallback((value: Lang) => {
+    setLangState(value);
+    localStorage.setItem("lang", JSON.stringify(value));
+  }, []);
+
+  const setGuestLocation = useCallback((location: LatLng, label: string) => {
+    const value = { location, label };
+    setGuestLocationState(value);
+    localStorage.setItem("guestLocation", JSON.stringify(value));
+  }, []);
+
+  const clearSession = useCallback(() => {
+    localStorage.removeItem("token");
+    setToken("");
+    setUser(null);
+    queryClient.removeQueries({ queryKey: ["recipes"] });
+  }, [queryClient]);
+
+  const logout = useCallback(() => {
+    clearSession();
+    navigate.push("/login");
+  }, [clearSession, navigate]);
+
+  // Fired by the axios interceptor when the API rejects the token
+  useEffect(() => {
+    const onExpired = () => {
+      clearSession();
+      toast.info("Your session has expired, please log in again");
+      navigate.push("/login");
+    };
+    window.addEventListener("auth:expired", onExpired);
+    return () => window.removeEventListener("auth:expired", onExpired);
+  }, [clearSession, navigate]);
+
+  const refreshUser = useCallback(async () => {
+    try {
+      const res = await axiosInstance.get("/api/user/profile");
+      if (res.data.success) setUser(res.data.user);
+    } catch {
+      // 401s are handled by the interceptor; other errors keep the current state
+    } finally {
+      setProfileChecked(true);
     }
-  }, [token, backendUrl]);
+  }, []);
+
+  const login = useCallback((newToken: string, newUser: User) => {
+    localStorage.setItem("token", newToken);
+    setToken(newToken);
+    setUser(newUser);
+  }, []);
+
+  // Load the profile and open an authenticated socket whenever the user logs in
+  useEffect(() => {
+    if (!token) {
+      setSocket(null);
+      return;
+    }
+    setProfileChecked(false);
+    refreshUser();
+    const newSocket = io(backendUrl, { auth: { token } });
+    newSocket.on("connect_error", (err) => console.warn("Live updates unavailable:", err.message));
+    setSocket(newSocket);
+    return () => {
+      newSocket.disconnect();
+    };
+  }, [token, refreshUser]);
 
   const { data: productsData, isLoading: isProductsLoading, isError: isProductsError, error: productsError } = useQuery({
     queryKey: ["products"],
     queryFn: async () => {
-      const response = await axiosInstance.get("/api/product/list");
-      if (response.data.success) return response.data.products;
-      throw new Error(response.data.message);
+      const response = await axiosInstance.get("/api/product/list", { params: { limit: 500 } });
+      return response.data.products as Product[];
     },
-    staleTime: 0,
-    gcTime: 0,
+    staleTime: 60 * 1000,
   });
 
-  const { data: categoriesData, isLoading: isCategoriesLoading, isError: isCategoriesError, error: categoriesError } = useQuery({
+  const { data: categoriesData, isLoading: isCategoriesLoading } = useQuery({
     queryKey: ["categories"],
-    queryFn: async () => {
-      const response = await axiosInstance.get("/api/category/list");
-      if (response.data.success) return response.data.categories;
-      throw new Error(response.data.message);
-    },
-    staleTime: 0,
-    gcTime: 0,
+    queryFn: async () => (await axiosInstance.get("/api/category/list")).data.categories as Category[],
+    staleTime: 5 * 60 * 1000,
   });
 
-  const { data: recipesData, isError: isRecipesError, error: recipesError } = useQuery({
-    queryKey: ["recipes"],
+  const { data: feesData } = useQuery({
+    queryKey: ["fees"],
     queryFn: async () => {
-      const response = await axios.get(`${backendUrl}/api/recipe/feed`);
-      if (response.data.success) return response.data.recipes;
-      throw new Error(response.data.message || "Failed to fetch recipes");
+      const { serviceFee, pointValue, maxPointsShare } = (await axiosInstance.get("/api/order/fees")).data;
+      return { serviceFee, pointValue, maxPointsShare } as Fees;
     },
-    staleTime: 1000 * 60 * 5,
+    staleTime: Infinity,
   });
 
-  const products = productsData || [];
-  const categories = categoriesData || [];
-  const recipes = recipesData || [];
+  const products = useMemo(() => productsData || [], [productsData]);
+  const categories = useMemo(() => categoriesData || [], [categoriesData]);
+  const fees = feesData || { serviceFee: 0, pointValue: 0, maxPointsShare: 0 };
   const isLoading = isProductsLoading || isCategoriesLoading;
 
   useEffect(() => {
     if (isProductsError && productsError) toast.error((productsError as Error).message);
-    if (isCategoriesError && categoriesError) toast.error((categoriesError as Error).message);
-    if (isRecipesError && recipesError) toast.error((recipesError as Error).message);
-  }, [isProductsError, productsError, isCategoriesError, categoriesError, isRecipesError, recipesError]);
+  }, [isProductsError, productsError]);
 
-  const addToCart = useCallback((itemId: string, quantity: string) => {
-    if (!quantity) {
-      toast.error("Select a quantity first");
-      return;
+  // Returns false if the user chose to keep their cart from another shop
+  const addToCart = useCallback(async (shop: { _id: string; storeName: string }, productId: string, quantity: number, options?: { silent?: boolean }) => {
+    if (cart && cart.storeId !== shop._id && Object.keys(cart.items).length > 0) {
+      const replace = await dialog.confirm({
+        title: "Start a new cart?",
+        message: `Your cart has items from ${cart.storeName}. Each order comes from one shop, so adding this will empty your current cart.`,
+        confirmLabel: `Shop at ${shop.storeName}`,
+        cancelLabel: "Keep my cart",
+      });
+      if (!replace) return false;
     }
-    setCartItems(prev => {
-      const copy = structuredClone(prev);
-      if (!copy[itemId]) copy[itemId] = {};
-      copy[itemId][quantity] = (copy[itemId][quantity] || 0) + 1;
-      return copy;
+    setCart(prev => {
+      const base = prev && prev.storeId === shop._id ? prev : { storeId: shop._id, storeName: shop.storeName, items: {} };
+      return { ...base, items: { ...base.items, [productId]: Math.round(((base.items[productId] || 0) + quantity) * 100) / 100 } };
     });
-    toast.success("Added to cart!");
-  }, []);
+    if (!options?.silent) toast.success("Added to cart");
+    return true;
+  }, [cart, dialog]);
 
-  const removeFromCart = useCallback((itemId: string, quantity: string) => {
-    setCartItems(prev => {
-      const copy = structuredClone(prev);
-      if (copy[itemId]?.[quantity]) {
-        delete copy[itemId][quantity];
-        if (Object.keys(copy[itemId]).length === 0) delete copy[itemId];
-      }
-      return copy;
+  const setCartQuantity = useCallback((productId: string, quantity: number) => {
+    setCart(prev => {
+      if (!prev) return prev;
+      const items = { ...prev.items };
+      if (quantity <= 0) delete items[productId];
+      else items[productId] = Math.round(quantity * 100) / 100;
+      return Object.keys(items).length ? { ...prev, items } : null;
     });
   }, []);
 
-  const updateCartItem = useCallback((itemId: string, quantity: string, count: number) => {
-    setCartItems(prev => {
-      const copy = structuredClone(prev);
-      if (count <= 0) {
-        if (copy[itemId]) {
-          delete copy[itemId][quantity];
-          if (Object.keys(copy[itemId]).length === 0) delete copy[itemId];
-        }
-      } else {
-        if (!copy[itemId]) copy[itemId] = {};
-        copy[itemId][quantity] = count;
-      }
-      return copy;
-    });
-  }, []);
+  const replaceCart = useCallback((value: Cart) => setCart(value), []);
+  const clearCart = useCallback(() => setCart(null), []);
 
-  const clearCart = useCallback(() => setCartItems({}), []);
+  // Number of different products in the cart
+  const getCartCount = useCallback(() => (cart ? Object.keys(cart.items).length : 0), [cart]);
 
-  const getCartCount = useCallback(() => {
-    return Object.values(cartItems).reduce((total, quantities) =>
-      total + Object.values(quantities).reduce((t, c) => t + c, 0), 0);
-  }, [cartItems]);
-
-  const getCartTotal = useCallback(() => {
-    return Object.entries(cartItems).reduce((total, [itemId, quantities]) => {
-      const product = products.find((p: any) => p._id === itemId);
-      if (!product) return total;
-      return total + Object.values(quantities).reduce((t, count) => t + product.price * count, 0);
-    }, 0);
-  }, [cartItems, products]);
-
-  const logout = () => {
-    localStorage.removeItem("token");
-    localStorage.removeItem("role");
-    setToken("");
-    setRole("user");
-    navigate.push("/login");
-  };
+  const profileLocation = user?.address?.location;
+  const hasProfileLocation = profileLocation?.lat !== undefined && profileLocation?.lng !== undefined;
+  const deliveryLocation = hasProfileLocation ? (profileLocation as LatLng) : guestLocation?.location || null;
+  const locationLabel = hasProfileLocation
+    ? user?.address?.area || user?.address?.city || "Saved address"
+    : guestLocation?.label || "";
 
   const value: ShopContextType = {
-    products, categories, recipes, isLoading, currency, delivery_fee,
+    products, categories, isLoading, currency, fees,
     search, setSearch, showSearch, setShowSearch,
-    cartItems, addToCart, removeFromCart, updateCartItem, clearCart,
-    getCartCount, getCartTotal,
-    navigate, backendUrl, token, setToken, role, setRole, logout,
-    socket, userId
+    cart, addToCart, setCartQuantity, replaceCart, clearCart, getCartCount,
+    deliveryLocation, locationLabel, setGuestLocation,
+    lang, setLang,
+    navigate, backendUrl, token,
+    role: user?.role || "user",
+    user,
+    userId: user?._id || null,
+    authLoading: !sessionRestored || (!!token && !user && !profileChecked),
+    login, logout, refreshUser, setUser,
+    socket,
   };
 
   return <ShopContext.Provider value={value}>{children}</ShopContext.Provider>;

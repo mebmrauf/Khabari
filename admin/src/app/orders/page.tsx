@@ -1,101 +1,138 @@
 "use client";
 
+import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import axiosInstance from "../../utils/axiosInstance";
 import { toast } from "react-toastify";
-import { useContext } from "react";
-import { ShopContext } from "../../context/ShopContext";
+import { getErrorMessage, shortId } from "../../utils/errors";
+import { ORDER_STATUSES, PAYMENT_STATUSES, formatAddress, money, type Order } from "../../types";
+import { useDialog } from "../../components/ui/DialogProvider";
+import { Store } from "lucide-react";
+
+const PAGE_SIZE = 20;
 
 export default function Orders() {
   const queryClient = useQueryClient();
-  const { currency } = useContext(ShopContext)!;
+  const dialog = useDialog();
+  const [page, setPage] = useState(1);
+  const [statusFilter, setStatusFilter] = useState("");
+  const [paymentFilter, setPaymentFilter] = useState("");
 
-  const { data: orders = [], isLoading, isError, error } = useQuery({
-    queryKey: ["adminOrders"],
+  const { data, isLoading, isError, error } = useQuery({
+    queryKey: ["adminOrders", page, statusFilter, paymentFilter],
     queryFn: async () => {
-      const response = await axiosInstance.post("/api/order/list");
-      if (response.data.success) {
-        return response.data.orders;
-      }
-      throw new Error(response.data.message);
+      const response = await axiosInstance.get("/api/admin/orders", {
+        params: { page, limit: PAGE_SIZE, status: statusFilter || undefined, paymentStatus: paymentFilter || undefined },
+      });
+      return response.data as { orders: Order[]; pagination: { pages: number; total: number } };
     },
   });
+
+  const invalidate = () => {
+    queryClient.invalidateQueries({ queryKey: ["adminOrders"] });
+    queryClient.invalidateQueries({ queryKey: ["dashboardStats"] });
+  };
 
   const statusMutation = useMutation({
-    mutationFn: async ({ orderId, status }: { orderId: string; status: string }) => {
-      const response = await axiosInstance.post("/api/order/status", { orderId, status });
-      if (!response.data.success) throw new Error(response.data.message);
-      return response.data;
-    },
-    onSuccess: (data) => {
-      toast.success(data.message);
-      queryClient.invalidateQueries({ queryKey: ["adminOrders"] });
-    },
-    onError: (err: any) => {
-      toast.error(err.message);
-    },
+    mutationFn: async ({ orderId, status }: { orderId: string; status: string }) => (await axiosInstance.put("/api/admin/order/status", { orderId, status })).data,
+    onSuccess: (data) => { toast.success(data.message); invalidate(); },
+    onError: (err) => toast.error(getErrorMessage(err)),
   });
 
-  const statusHandler = (event: React.ChangeEvent<HTMLSelectElement>, orderId: string) => {
-    statusMutation.mutate({ orderId, status: event.target.value });
+  const refundMutation = useMutation({
+    mutationFn: async (orderId: string) => (await axiosInstance.put("/api/admin/order/refunded", { orderId })).data,
+    onSuccess: (data) => { toast.success(data.message); invalidate(); },
+    onError: (err) => toast.error(getErrorMessage(err)),
+  });
+
+  const changeStatus = async (order: Order, status: string) => {
+    if (!await dialog.confirm({ title: `Change order ${shortId(order._id)}?`, message: `From "${order.status}" to "${status}". The customer will be notified.`, confirmLabel: "Change status" })) return;
+    statusMutation.mutate({ orderId: order._id, status });
   };
 
   if (isLoading) return <p className="p-8 text-gray-500 font-medium">Loading Orders...</p>;
-  if (isError) return <p className="p-8 text-red-500 font-medium">Error: {error.message}</p>;
+  if (isError) return <p className="p-8 text-red-500 font-medium">Error: {getErrorMessage(error)}</p>;
+
+  const orders = data?.orders || [];
+  const pages = data?.pagination.pages || 1;
 
   return (
     <div className="animate-fade-in w-full">
-      <h1 className="text-2xl font-bold text-gray-800 mb-6 tracking-tight">Manage Orders</h1>
+      <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
+        <h1 className="text-2xl font-bold text-gray-800 tracking-tight">Orders <span className="text-gray-400 text-lg">({data?.pagination.total || 0})</span></h1>
+        <div className="flex flex-wrap gap-2">
+          <select value={statusFilter} onChange={e => { setStatusFilter(e.target.value); setPage(1); }} className="p-2 text-sm font-semibold bg-white border border-slate-200 rounded-lg">
+            <option value="">All statuses</option>
+            {ORDER_STATUSES.map(s => <option key={s} value={s}>{s}</option>)}
+          </select>
+          <select value={paymentFilter} onChange={e => { setPaymentFilter(e.target.value); setPage(1); }} className="p-2 text-sm font-semibold bg-white border border-slate-200 rounded-lg">
+            <option value="">All payments</option>
+            {PAYMENT_STATUSES.map(s => <option key={s} value={s}>{s}</option>)}
+          </select>
+        </div>
+      </div>
 
       <div className="flex flex-col gap-4">
-        {orders.map((order: any, index: number) => (
-          <div key={index} className="glass p-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-6 hover:shadow-md transition-shadow">
-            <div className="flex gap-4">
-              <div className="w-12 h-12 rounded-2xl bg-orange-50 text-orange-600 flex items-center justify-center border border-orange-100 flex-shrink-0">
-                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4" />
-                </svg>
-              </div>
-              <div>
-                <p className="font-semibold text-gray-800 mb-1">
-                  Order ID: <span className="font-mono text-gray-500">{order._id.slice(-8).toUpperCase()}</span>
-                </p>
-                <div className="text-sm text-gray-600 space-y-1">
-                  <p className="font-medium text-gray-800">{order.address.firstName} {order.address.lastName}</p>
-                  <p>{order.address.street}</p>
-                  <p>{order.address.city}, {order.address.state} {order.address.zipcode}</p>
-                  <p className="text-gray-500 font-medium pt-1">Items: {order.items.length}</p>
-                </div>
-              </div>
+        {orders.map((order) => (
+          <div key={order._id} className={`glass p-5 flex flex-col md:flex-row justify-between items-start gap-6 ${order.refundDue > 0 ? "ring-2 ring-red-200" : ""}`}>
+            <div className="min-w-0 space-y-1 text-sm text-gray-600">
+              <p className="font-semibold text-gray-800">
+                <span className="font-mono">{shortId(order._id)}</span> · <Store className="inline w-4 h-4 text-gray-500 -mt-0.5" aria-hidden /> {order.store?.storeName || "Deleted shop"}
+                <span className="ml-2 text-xs text-gray-400">{new Date(order.createdAt).toLocaleString("en-GB")}</span>
+              </p>
+              <p><b className="text-gray-800">{order.address.fullName}</b> · {order.address.phone} {order.user?.email ? `· ${order.user.email}` : ""}</p>
+              <p>{formatAddress(order.address)}</p>
+              <p className="text-gray-500">Rider: {order.rider?.name || "shopkeeper / not assigned"}</p>
+              {order.shopNote && <p className="text-gray-500">Shop note: {order.shopNote}</p>}
+              <details>
+                <summary className="cursor-pointer text-orange-600 font-semibold">{order.items.length} item(s) · history</summary>
+                <ul className="mt-2 space-y-0.5">
+                  {order.items.map((item, i) => (
+                    <li key={i} className={item.unavailable ? "line-through text-gray-400" : ""}>{item.name} · {item.quantity} {item.unit} × {money(item.price)} = {money(item.lineTotal)}</li>
+                  ))}
+                </ul>
+                <ul className="mt-2 text-xs text-gray-400 space-y-0.5">
+                  {order.statusHistory.map((h, i) => <li key={i}>{new Date(h.at).toLocaleString("en-GB")} · {h.status}{h.note ? ` — ${h.note}` : ""}</li>)}
+                </ul>
+              </details>
             </div>
 
-            <div className="flex flex-col items-start md:items-end gap-3 w-full md:w-auto mt-4 md:mt-0">
-              <p className="font-bold text-2xl text-gray-800">{currency}{order.amount}</p>
-              <div className="flex items-center gap-3 w-full">
-                <select
-                  onChange={(e) => statusHandler(e, order._id)}
-                  value={order.status}
-                  disabled={statusMutation.isPending}
-                  className="p-2 font-semibold bg-slate-50 border border-slate-200 rounded-lg outline-none w-full md:w-auto text-sm disabled:opacity-50"
-                >
-                  <option value="Order Placed">Order Placed</option>
-                  <option value="Packing">Packing</option>
-                  <option value="Shipped">Shipped</option>
-                  <option value="Out for delivery">Out for delivery</option>
-                  <option value="Delivered">Delivered</option>
-                </select>
-              </div>
+            <div className="flex flex-col items-start md:items-end gap-2 w-full md:w-auto flex-shrink-0">
+              <p className="font-bold text-2xl text-gray-800">{money(order.totalAmount)}</p>
+              <p className="text-xs text-gray-500">
+                {order.paymentMethod === "COD" ? "Cash" : "Online"} · <b>{order.paymentStatus}</b>
+                {order.transactionId ? <span className="block font-mono text-[10px]">{order.transactionId}</span> : null}
+              </p>
+              {order.refundDue > 0 && (
+                <div className="text-right">
+                  <p className="text-sm font-bold text-red-600">Refund due: {money(order.refundDue)}</p>
+                  <button
+                    onClick={async () => { if (await dialog.confirm({ title: "Record refund?", message: `Confirm you have refunded ${money(order.refundDue)} from the SSLCommerz merchant panel. The customer will be told.`, confirmLabel: "Yes, refunded" })) refundMutation.mutate(order._id); }}
+                    className="mt-1 px-3 py-1.5 rounded-lg text-xs font-bold bg-red-600 text-white"
+                  >
+                    Mark refunded
+                  </button>
+                </div>
+              )}
+              <select
+                onChange={(e) => changeStatus(order, e.target.value)}
+                value={order.status}
+                disabled={statusMutation.isPending}
+                className="p-2 font-semibold bg-slate-50 border border-slate-200 rounded-lg outline-none w-full md:w-auto text-sm disabled:opacity-50"
+              >
+                {ORDER_STATUSES.map(s => <option key={s} value={s}>{s}</option>)}
+              </select>
             </div>
           </div>
         ))}
 
-        {orders.length === 0 && (
-          <div className="glass p-12 text-center text-gray-500 flex flex-col items-center">
-            <svg className="w-16 h-16 mb-4 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
-            </svg>
-            <p className="text-lg font-medium text-gray-600">No orders found.</p>
-            <p className="text-sm mt-1">Wait for customers to place some orders!</p>
+        {orders.length === 0 && <div className="glass p-12 text-center text-gray-500">No orders found.</div>}
+
+        {pages > 1 && (
+          <div className="flex items-center justify-center gap-4 mt-4">
+            <button disabled={page <= 1} onClick={() => setPage(page - 1)} className="px-4 py-2 rounded-lg border bg-white disabled:opacity-40">← Prev</button>
+            <span className="text-sm text-gray-500">Page {page} of {pages}</span>
+            <button disabled={page >= pages} onClick={() => setPage(page + 1)} className="px-4 py-2 rounded-lg border bg-white disabled:opacity-40">Next →</button>
           </div>
         )}
       </div>

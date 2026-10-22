@@ -11,7 +11,7 @@ const bountySchema = new mongoose.Schema({
     title: { type: String, required: true },
     description: { type: String, required: true },
     rewardPoints: { type: Number, required: true, min: 1 },
-    status: { type: String, enum: ['Open', 'Fulfilled'], default: 'Open' },
+    status: { type: String, enum: ['Open', 'Fulfilled', 'Cancelled'], default: 'Open' },
     submissions: [submissionSchema]
 }, { timestamps: true });
 

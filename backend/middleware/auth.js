@@ -1,21 +1,62 @@
 import jwt from "jsonwebtoken";
+import mongoose from "mongoose";
+import userModel from "../models/userModel.js";
+import asyncHandler from "../utils/asyncHandler.js";
+import HttpError from "../utils/httpError.js";
 
-const authUser = async (req, res, next) => {
-    const { token } = req.headers;
+// Accepts the token from the `token` header (used by the apps) or a standard Bearer header
+export const getRequestToken = (req) => {
+    if (req.headers.token) return req.headers.token;
+    const auth = req.headers.authorization;
+    return auth?.startsWith('Bearer ') ? auth.slice(7) : null;
+};
 
-    if (!token) {
-        return res.json({ success: false, message: 'Not Authorized Login Again' })
-    }
-
+// Verifies a user token and loads the user, so role changes and deleted accounts take effect immediately
+export const resolveUser = async (token) => {
+    let decoded;
     try {
-        const token_decode = jwt.verify(token, process.env.JWT_SECRET)
-        req.body.userId = token_decode.id
-        req.user = { _id: token_decode.id } // Standard practice
-        next()
-    } catch (error) {
-        console.log(error)
-        res.json({ success: false, message: error.message })
+        decoded = jwt.verify(token, process.env.JWT_SECRET);
+    } catch {
+        return null;
     }
-}
+    if (!decoded?.id || !mongoose.isValidObjectId(decoded.id)) return null;
+
+    const user = await userModel.findById(decoded.id).select('role name emailVerified riderOf');
+    return user ? { _id: user._id, role: user.role, name: user.name, emailVerified: user.emailVerified, riderOf: user.riderOf } : null;
+};
+
+const authUser = asyncHandler(async (req, res, next) => {
+    const token = getRequestToken(req);
+    if (!token) throw new HttpError(401, 'Not authorized, please log in');
+
+    const user = await resolveUser(token);
+    if (!user) throw new HttpError(401, 'Your session has expired, please log in again');
+
+    req.user = user;
+    next();
+});
+
+// Sets req.user when a valid token is present, but lets anonymous requests through
+export const optionalAuth = asyncHandler(async (req, res, next) => {
+    const token = getRequestToken(req);
+    if (token) req.user = (await resolveUser(token)) || undefined;
+    next();
+});
+
+// Must run after authUser
+export const requireRole = (...roles) => (req, res, next) => {
+    if (!req.user || !roles.includes(req.user.role)) {
+        return next(new HttpError(403, 'You do not have permission to do this'));
+    }
+    next();
+};
+
+// Must run after authUser. Ordering, posting and shop actions need a verified email.
+export const requireVerified = (req, res, next) => {
+    if (!req.user?.emailVerified) {
+        return next(new HttpError(403, 'Please verify your email address first'));
+    }
+    next();
+};
 
 export default authUser;

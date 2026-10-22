@@ -1,0 +1,160 @@
+// Shapes of the objects returned by the Khabari API
+
+export type Role = "user" | "shopkeeper" | "delivery";
+
+export type LatLng = { lat: number; lng: number };
+
+export type ProfileAddress = {
+  street: string;
+  area: string;
+  city: string;
+  postcode: string;
+  notes: string;
+  location?: LatLng;
+};
+
+export type User = {
+  _id: string;
+  name: string;
+  email: string;
+  emailVerified: boolean;
+  phone: string;
+  role: Role;
+  points: number;
+  address?: ProfileAddress;
+  preferences?: { dietaryRestrictions: string[]; budget: number; householdSize: number };
+  riderOf?: string | null;
+};
+
+export type ProductUnit = "kg" | "g" | "l" | "ml" | "pcs" | "dozen" | "pack" | "bundle";
+
+export type Product = {
+  _id: string;
+  name: string;
+  nameBn?: string;
+  description: string;
+  price: number; // typical price per unit
+  unit: ProductUnit;
+  image: string[];
+  category: string;
+  subCategory: string;
+  aliases?: string[];
+  bestseller?: boolean;
+  // Present when listed for a specific shop
+  shopPrice?: number;
+  inStock?: boolean;
+};
+
+export type Category = {
+  _id: string;
+  name: string;
+  value: string;
+  subCategories: { name: string; value: string }[];
+};
+
+export type Shop = {
+  _id: string;
+  storeName: string;
+  phone: string;
+  address: { street: string; area: string; city: string };
+  location: LatLng;
+  deliveryRadiusKm: number;
+  deliveryFee: number;
+  minOrder: number;
+  openTime: string;
+  closeTime: string;
+  acceptingOrders: boolean;
+  isOpen: boolean;
+  photos: string[];
+  rating: number;
+  reviewCount: number;
+  distanceKm?: number;
+  productCount?: number;
+  deliversHere?: boolean;
+  reviews?: { name: string; rating: number; comment: string; createdAt: string }[];
+};
+
+export type Ingredient = { name: string; quantity: number; unit: string; optional?: boolean; product?: string | null };
+
+export type Recipe = {
+  _id: string;
+  title: string;
+  description: string;
+  author?: { _id: string; name: string } | string;
+  ingredients: Ingredient[];
+  steps: string[];
+  prepTime?: number;
+  servingSize?: number;
+  images: string[];
+  status: "Pending" | "Approved" | "Rejected";
+  likesCount: number;
+  likedByMe: boolean;
+  savedByMe: boolean;
+  createdAt: string;
+};
+
+export type MealType = "Breakfast" | "Lunch" | "Dinner" | "Snack";
+
+export type MealSlot = {
+  _id?: string;
+  date: string;
+  mealType: MealType;
+  recipe: { _id: string; title: string; prepTime?: number; images?: string[] } | null;
+};
+
+export type MealPlan = { _id: string; startDate: string; endDate: string; schedule: MealSlot[] };
+
+export type GroceryItem = { _id: string; product: string; name: string; quantity: number; unit: ProductUnit; checked: boolean };
+
+export type GroceryQuote = Shop & { total: number; available: string[]; missing: string[]; coverage: number };
+
+export type OrderAddress = {
+  fullName: string;
+  phone: string;
+  street: string;
+  area?: string;
+  city: string;
+  notes?: string;
+  location?: LatLng;
+};
+
+export type OrderStatus = "Pending" | "Accepted" | "Preparing" | "Out for Delivery" | "Delivered" | "Cancelled" | "Rejected";
+export type PaymentStatus = "Unpaid" | "Pending" | "Paid" | "Failed" | "Refund Due" | "Refunded";
+
+export type OrderItem = {
+  product: string;
+  name: string;
+  nameBn?: string;
+  image: string;
+  unit: ProductUnit;
+  quantity: number;
+  price: number;
+  lineTotal: number;
+  unavailable: boolean;
+};
+
+export type Order = {
+  _id: string;
+  user?: { _id: string; name: string } | string;
+  store: { _id: string; storeName: string; phone?: string; address?: { street: string; area: string; city: string } } | string;
+  source: "shop" | "grocery-list";
+  items: OrderItem[];
+  itemsTotal: number;
+  deliveryFee: number;
+  serviceFee: number;
+  pointsUsed: number;
+  pointsDiscount: number;
+  totalAmount: number;
+  address: OrderAddress;
+  status: OrderStatus;
+  statusHistory: { status: OrderStatus; at: string; note: string }[];
+  shopNote: string;
+  paymentMethod: "COD" | "Online";
+  paymentStatus: PaymentStatus;
+  refundDue: number;
+  rider?: { _id: string; name: string; phone?: string } | null;
+  cashSettled?: boolean;
+  createdAt: string;
+};
+
+export type Notification = { _id: string; message: string; type: string; isRead: boolean; createdAt: string };

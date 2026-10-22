@@ -1,0 +1,21 @@
+{
+  "name": "khabari",
+  "private": true,
+  "description": "Khabari: grocery shopping, meal planning and community recipes",
+  "scripts": {
+    "install:all": "npm install && npm install --prefix backend && npm install --prefix frontend && npm install --prefix admin",
+    "dev": "concurrently -n api,web,admin -c blue,green,magenta \"npm run dev --prefix backend\" \"npm run dev --prefix frontend\" \"npm run dev --prefix admin\"",
+    "build": "npm run build --prefix frontend && npm run build --prefix admin",
+    "test": "npm test --prefix backend",
+    "lint": "npm run lint --prefix frontend && npm run lint --prefix admin",
+    "seed:categories": "npm run seed:categories --prefix backend",
+    "seed:demo": "MONGODB_DB=khabari_demo npm run seed:demo --prefix backend",
+    "dev:demo": "MONGODB_DB=khabari_demo npm run dev"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.1"
+  },
+  "engines": {
+    "node": ">=20.9"
+  }
+}

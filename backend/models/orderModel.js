@@ -1,37 +1,70 @@
 import mongoose from "mongoose";
+import { ORDER_STATUSES, PAYMENT_METHODS, PAYMENT_STATUSES } from "../config/constants.js";
 
-const subOrderSchema = new mongoose.Schema({
-    store: { type: mongoose.Schema.Types.ObjectId, ref: 'store', required: true },
-    items: [{
-        name: String,
-        quantity: Number,
-        unit: String,
-        price: Number
-    }],
-    subTotal: { type: Number, required: true },
-    status: { 
-        type: String, 
-        enum: ['Pending', 'Accepted', 'Ready for Pickup', 'Picked Up'], 
-        default: 'Pending' 
-    }
-});
+const orderItemSchema = new mongoose.Schema({
+    product: { type: mongoose.Schema.Types.ObjectId, ref: 'product', required: true },
+    name: { type: String, required: true },
+    nameBn: { type: String, default: '' },
+    image: { type: String, default: '' },
+    unit: { type: String, required: true },
+    quantity: { type: Number, required: true, min: 0 },
+    price: { type: Number, required: true }, // shop's price per unit when ordered
+    lineTotal: { type: Number, required: true },
+    // Set by the shop when accepting an order it can only partly fill
+    unavailable: { type: Boolean, default: false },
+}, { _id: false });
 
+const addressSchema = new mongoose.Schema({
+    fullName: { type: String, required: true },
+    phone: { type: String, required: true },
+    street: { type: String, required: true },
+    area: { type: String, default: '' },
+    city: { type: String, required: true },
+    notes: { type: String, default: '' },
+    location: {
+        lat: { type: Number },
+        lng: { type: Number },
+    },
+}, { _id: false });
+
+// Every order is fulfilled by exactly one shop
 const orderSchema = new mongoose.Schema({
     user: { type: mongoose.Schema.Types.ObjectId, ref: 'user', required: true },
-    subOrders: [subOrderSchema], // Split the order among multiple shopkeepers
-    totalAmount: { type: Number, required: true },
+    store: { type: mongoose.Schema.Types.ObjectId, ref: 'store', required: true },
+    source: { type: String, enum: ['shop', 'grocery-list'], default: 'shop' },
+    items: { type: [orderItemSchema], required: true },
+    itemsTotal: { type: Number, required: true },
     deliveryFee: { type: Number, required: true },
     serviceFee: { type: Number, required: true },
-    address: { type: Object, required: true },
-    overallStatus: { 
-        type: String, 
-        enum: ['Order Received', 'Assigned to Shopkeeper', 'Shopping', 'Out for Delivery', 'Delivered'], 
-        default: 'Order Received' 
-    },
-    paymentMethod: { type: String, required: true },
-    payment: { type: Boolean, required: true, default: false },
-    deliveryPersonnel: { type: mongoose.Schema.Types.ObjectId, ref: 'user' }
+    pointsUsed: { type: Number, default: 0 },
+    pointsDiscount: { type: Number, default: 0 },
+    totalAmount: { type: Number, required: true },
+    address: { type: addressSchema, required: true },
+
+    status: { type: String, enum: ORDER_STATUSES, default: 'Pending' },
+    statusHistory: [{
+        status: { type: String, enum: ORDER_STATUSES },
+        at: { type: Date, default: Date.now },
+        note: { type: String, default: '' },
+    }],
+    shopNote: { type: String, default: '' },
+
+    paymentMethod: { type: String, enum: PAYMENT_METHODS, required: true },
+    paymentStatus: { type: String, enum: PAYMENT_STATUSES, default: 'Unpaid' },
+    transactionId: { type: String },
+    paidAt: { type: Date },
+    // Amount to send back to an online payer (rejection, cancellation, unavailable items)
+    refundDue: { type: Number, default: 0 },
+
+    rider: { type: mongoose.Schema.Types.ObjectId, ref: 'user', default: null },
+    // Cash collected by a rider and handed over to the shopkeeper
+    cashSettled: { type: Boolean, default: false },
 }, { timestamps: true });
+
+orderSchema.index({ user: 1, createdAt: -1 });
+orderSchema.index({ store: 1, status: 1, createdAt: -1 });
+orderSchema.index({ rider: 1, status: 1 });
+orderSchema.index({ transactionId: 1 });
 
 const orderModel = mongoose.models.order || mongoose.model('order', orderSchema);
 export default orderModel;

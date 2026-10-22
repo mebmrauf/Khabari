@@ -1,0 +1,82 @@
+import userModel from '../models/userModel.js';
+import storeModel from '../models/storeModel.js';
+import { notify } from './notify.js';
+import { emails, orderRef } from './mailer.js';
+import { POINTS } from '../config/constants.js';
+
+export const round2 = (n) => Math.round(n * 100) / 100;
+
+export const pushStatus = (order, status, note = '') => {
+    order.status = status;
+    order.statusHistory.push({ status, at: new Date(), note });
+};
+
+// Recomputes totals after items were marked unavailable. The points discount may not exceed
+// its share of the new items total; any excess points go back to the customer.
+export const recalculateTotals = async (order) => {
+    const itemsTotal = round2(order.items.filter(i => !i.unavailable).reduce((sum, i) => sum + i.lineTotal, 0));
+    const maxDiscount = round2(itemsTotal * POINTS.MAX_DISCOUNT_SHARE);
+    if (order.pointsDiscount > maxDiscount) {
+        const keepPoints = Math.floor(maxDiscount / POINTS.VALUE_BDT);
+        const refundPoints = order.pointsUsed - keepPoints;
+        if (refundPoints > 0) await userModel.updateOne({ _id: order.user }, { $inc: { points: refundPoints } });
+        order.pointsUsed = keepPoints;
+        order.pointsDiscount = round2(keepPoints * POINTS.VALUE_BDT);
+    }
+    const previousTotal = order.totalAmount;
+    order.itemsTotal = itemsTotal;
+    order.totalAmount = round2(itemsTotal + order.deliveryFee + order.serviceFee - order.pointsDiscount);
+
+    // Money already paid online for items that won't be delivered must be refunded
+    if (order.paymentStatus === 'Paid' && order.totalAmount < previousTotal) {
+        order.refundDue = round2(order.refundDue + previousTotal - order.totalAmount);
+    }
+};
+
+// Undo the money side of an order that won't be delivered (cancelled or rejected)
+export const releaseOrderFunds = async (order) => {
+    if (order.pointsUsed > 0) {
+        await userModel.updateOne({ _id: order.user }, { $inc: { points: order.pointsUsed } });
+    }
+    if (order.paymentStatus === 'Paid') {
+        order.paymentStatus = 'Refund Due';
+        order.refundDue = order.totalAmount;
+    } else if (order.paymentStatus === 'Pending') {
+        order.paymentStatus = 'Failed';
+    }
+};
+
+// An order becomes visible to the shop once it's cash on delivery or paid online
+export const isVisibleToShop = (order) => order.paymentMethod === 'COD' || ['Paid', 'Refund Due', 'Refunded'].includes(order.paymentStatus);
+
+export const notifyShopOfNewOrder = async (req, order) => {
+    const store = await storeModel.findById(order.store).select('storeName shopkeeper');
+    const shopkeeper = await userModel.findById(store.shopkeeper).select('name email');
+    await notify(req, shopkeeper._id, `New order ${orderRef(order)}: ${order.items.length} item(s), ৳${order.totalAmount}`, 'order');
+    req.app.get('io')?.to(shopkeeper._id.toString()).emit('shopOrder', { orderId: order._id });
+    emails.newOrderForShop(shopkeeper, store, order);
+};
+
+export const notifyCustomer = async (req, order, message, { email = false } = {}) => {
+    await notify(req, order.user, message, 'order');
+    if (email) {
+        const user = await userModel.findById(order.user).select('name email');
+        if (user) emails.orderUpdate(user, order, message);
+    }
+};
+
+// Shared by shop and rider: closes a delivered order and settles the money side
+export const markDelivered = async (req, order) => {
+    pushStatus(order, 'Delivered');
+    if (order.paymentMethod === 'COD') {
+        order.paymentStatus = 'Paid';
+        order.paidAt = new Date();
+        // Cash a rider collected is owed to the shop until settled
+        order.cashSettled = !order.rider;
+    }
+    await order.save();
+    if (order.totalAmount >= POINTS.ORDER_BONUS_MIN_AMOUNT) {
+        await userModel.updateOne({ _id: order.user }, { $inc: { points: POINTS.ORDER_BONUS } });
+    }
+    await notifyCustomer(req, order, `Your order ${orderRef(order)} was delivered. Enjoy!`, { email: true });
+};

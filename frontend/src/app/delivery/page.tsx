@@ -1,120 +1,151 @@
 "use client";
-import { useState, useEffect, useContext } from "react";
-import axios from "axios";
+import { useState, useEffect, useContext, useCallback } from "react";
 import { toast } from "react-toastify";
 import { ShopContext } from "../../context/ShopContext";
+import axiosInstance from "../../utils/axiosInstance";
+import { getErrorMessage } from "../../utils/errors";
+import { formatAddress, formatQuantity, money, shortId } from "../../utils/format";
+import { useT, type TranslationKey } from "../../i18n";
+import { useLocationSharing } from "../../components/useLocationSharing";
+import { useDialog } from "../../components/ui/DialogProvider";
+import { Store, Phone, Navigation, Radio, X, CheckCircle2, Bike, RefreshCw, Wallet } from "lucide-react";
+import EmptyState from "../../components/ui/EmptyState";
+import type { Order } from "../../types";
 
-export default function DeliveryDashboard() {
-  const { backendUrl, token, role } = useContext(ShopContext)!;
-  const [tasks, setTasks] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
+type RiderOrder = Omit<Order, "store"> & { store: { storeName: string; phone: string; address: { street: string; area: string } } };
+
+export default function RiderDashboard() {
+  const { role, authLoading, token, socket } = useContext(ShopContext)!;
+  const t = useT();
+  const dialog = useDialog();
+  const [data, setData] = useState<{ store: { storeName: string } | null; active: RiderOrder[]; recent: RiderOrder[]; cashToHandOver: number } | null>(null);
+  const { sharingOrder, start, stop } = useLocationSharing();
+
+  const load = useCallback(async () => {
+    try {
+      const res = await axiosInstance.get("/api/rider/deliveries");
+      setData(res.data);
+    } catch (err) {
+      toast.error(getErrorMessage(err, "Failed to load deliveries"));
+    }
+  }, []);
 
   useEffect(() => {
-    if (!token) return;
-    const fetchTasks = async () => {
-      try {
-        const res = await axios.get(`${backendUrl}/api/order/delivery-list`, { headers: { token } });
-        if (res.data.success) {
-          setTasks(res.data.orders);
-        }
-      } catch (err) {
-        console.error("Failed to fetch tasks", err);
-      } finally {
-        setLoading(false);
-      }
+    if (!authLoading && token && role === "delivery") load();
+  }, [authLoading, token, role, load]);
+
+  // The shop assigning a new delivery arrives as a notification
+  useEffect(() => {
+    if (!socket) return;
+    const onNotification = (n: { type: string }) => { if (n.type === "order") load(); };
+    socket.on("newNotification", onNotification);
+    return () => {
+      socket.off("newNotification", onNotification);
     };
-    fetchTasks();
-  }, [token, backendUrl]);
+  }, [socket, load]);
 
-  const updateStatus = async (id: string, newStatus: string) => {
+  const updateStatus = async (order: RiderOrder, status: "Out for Delivery" | "Delivered") => {
+    if (status === "Delivered" && order.paymentStatus !== "Paid" && !await dialog.confirm({ title: t("rider.delivered"), message: `${t("rider.collect")} ${money(order.totalAmount)}`, confirmLabel: t("rider.delivered") })) return;
     try {
-      const res = await axios.put(`${backendUrl}/api/order/delivery-status`, { orderId: id, status: newStatus }, { headers: { token } });
-      if (res.data.success) {
-        setTasks(tasks.map(t => t._id === id ? { ...t, overallStatus: newStatus } : t));
-        toast.success(`Task marked as ${newStatus}`);
-      } else {
-        toast.error(res.data.message);
-      }
+      await axiosInstance.put("/api/rider/status", { orderId: order._id, status });
+      if (status === "Out for Delivery") start(order._id);
+      if (status === "Delivered" && sharingOrder === order._id) stop();
+      load();
     } catch (err) {
-      toast.error("Failed to update status");
+      toast.error(getErrorMessage(err));
     }
   };
 
-  const { socket } = useContext(ShopContext)!;
-  const [trackingOrder, setTrackingOrder] = useState<string | null>(null);
-
-  const startTracking = (task: any) => {
-    if (!navigator.geolocation) {
-      toast.error("Geolocation is not supported by your browser");
-      return;
-    }
-
-    setTrackingOrder(task._id);
-    toast.info("Started broadcasting location!");
-
-    navigator.geolocation.watchPosition((position) => {
-      if (socket) {
-        socket.emit("driverLocationUpdate", {
-          orderId: task._id,
-          userId: task.user._id,
-          lat: position.coords.latitude,
-          lng: position.coords.longitude
-        });
-      }
-    }, (error) => {
-      console.error(error);
-      toast.error("Failed to get location");
-    }, {
-      enableHighAccuracy: true,
-      maximumAge: 10000,
-      timeout: 5000
-    });
-  };
-
-  if (role !== "delivery") {
-    return <div className="p-10 text-center">You don't have access to this page.</div>;
-  }
-
-  if (loading) return <div className="p-10 text-center">Loading Tasks...</div>;
+  if (authLoading) return <div className="page page-narrow"><div className="skeleton h-40 rounded-2xl" /></div>;
+  if (role !== "delivery") return <div className="page page-narrow"><EmptyState icon={Bike} title="For delivery riders" description="Accept a shop's invitation from your profile to start delivering." /></div>;
+  if (!data) return <div className="page page-narrow"><div className="skeleton h-40 rounded-2xl" /></div>;
 
   return (
-    <div className="p-8 max-w-4xl mx-auto">
-      <h1 className="text-2xl font-bold text-gray-900 mb-6">Delivery Tasks</h1>
-      
-      <div className="space-y-4">
-        {tasks.map(task => (
-          <div key={task._id} className="bg-white border border-gray-200 rounded-2xl p-6 shadow-sm flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-            <div>
-              <div className="flex items-center gap-3 mb-2">
-                <span className="font-bold text-lg text-gray-900">{task._id}</span>
-                <span className={`px-2 py-1 rounded text-xs font-bold ${task.overallStatus === 'Delivered' ? 'bg-orange-100 text-orange-700' : 'bg-blue-100 text-blue-700'}`}>
-                  {task.overallStatus}
-                </span>
-              </div>
-              <p className="text-sm text-gray-600 font-medium">📍 Deliver to: <span className="text-gray-900">{task.user?.name} ({task.address})</span></p>
-            </div>
-            
-            <div className="flex flex-col gap-2 w-full md:w-auto">
-              {task.overallStatus === 'Order Placed' && (
-                <button onClick={() => updateStatus(task._id, 'Out for Delivery')} className="w-full bg-blue-600 text-white px-4 py-2 rounded-xl font-bold hover:bg-blue-700">
-                  Start Delivery
-                </button>
-              )}
-              {task.overallStatus === 'Out for Delivery' && (
-                <>
-                  <button onClick={() => startTracking(task)} className={`w-full px-4 py-2 rounded-xl font-bold ${trackingOrder === task._id ? 'bg-orange-100 text-orange-700' : 'bg-purple-100 text-purple-700 hover:bg-purple-200'}`}>
-                    {trackingOrder === task._id ? '📡 Broadcasting...' : '📍 Broadcast Location'}
-                  </button>
-                  <button onClick={() => updateStatus(task._id, 'Delivered')} className="w-full bg-orange-600 text-white px-4 py-2 rounded-xl font-bold hover:bg-orange-700">
-                    Mark Delivered
-                  </button>
-                </>
-              )}
-            </div>
-          </div>
-        ))}
-        {tasks.length === 0 && <p className="text-gray-500">No delivery tasks available.</p>}
+    <div className="page page-narrow space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="section-title">{t("rider.title")}</h1>
+          {data.store && <p className="flex items-center gap-1.5 text-gray-500 mt-1"><Store className="w-4 h-4" aria-hidden />{t("rider.for")}: <b className="text-stone-800">{data.store.storeName}</b></p>}
+        </div>
+        <button onClick={load} className="btn-secondary btn-sm"><RefreshCw className="w-4 h-4" aria-hidden />{t("rider.refresh")}</button>
       </div>
+
+      {data.cashToHandOver > 0 && (
+        <div className="rounded-xl bg-amber-50 border border-amber-200 p-4 flex justify-between items-center gap-3">
+          <span className="flex items-center gap-2 text-amber-900"><Wallet className="w-5 h-5" aria-hidden />{t("rider.cash")}</span>
+          <b className="text-xl text-amber-900">{money(data.cashToHandOver)}</b>
+        </div>
+      )}
+
+      <section className="space-y-4">
+        <h2 className="text-lg font-bold text-stone-900">{t("rider.active")}</h2>
+        {data.active.length === 0 && <p className="panel border-dashed p-8 text-center text-gray-500">{t("rider.none")}</p>}
+        {data.active.map(order => {
+          const mapUrl = order.address.location
+            ? `https://www.google.com/maps/dir/?api=1&destination=${order.address.location.lat},${order.address.location.lng}`
+            : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(formatAddress(order.address))}`;
+          return (
+            <article key={order._id} className="panel p-4 sm:p-5 space-y-3">
+              <div className="flex justify-between items-start gap-3">
+                <div>
+                  <p className="font-bold text-stone-900">{shortId(order._id)} · <span className="text-orange-700">{t(`shop.status.${order.status}` as TranslationKey)}</span></p>
+                  <p className="flex items-center gap-1.5 text-sm text-gray-500"><Store className="w-4 h-4" aria-hidden />{order.store.storeName}, {order.store.address.area || order.store.address.street}</p>
+                </div>
+                <div className="text-right">
+                  {order.paymentStatus === "Paid"
+                    ? <span className="badge badge-green">{t("rider.alreadyPaid")}</span>
+                    : <><span className="block text-sm text-gray-500">{t("rider.collect")}</span><b className="text-xl text-stone-900">{money(order.totalAmount)}</b></>}
+                </div>
+              </div>
+
+              <div className="bg-stone-50 rounded-xl p-3">
+                <p className="font-semibold text-stone-900">{order.address.fullName}</p>
+                <p className="text-stone-700">{formatAddress(order.address)}</p>
+                {order.address.notes && <p className="text-gray-500 text-sm mt-1">{order.address.notes}</p>}
+                <div className="grid grid-cols-2 gap-2 mt-3">
+                  <a href={`tel:${order.address.phone}`} className="btn-secondary btn-sm"><Phone className="w-4 h-4" aria-hidden />{t("rider.call")}</a>
+                  <a href={mapUrl} target="_blank" rel="noopener noreferrer" className="btn-secondary btn-sm"><Navigation className="w-4 h-4" aria-hidden />{t("rider.map")}</a>
+                </div>
+              </div>
+
+              <details>
+                <summary className="cursor-pointer font-semibold text-stone-700 py-1">{t("shop.items")} ({order.items.filter(i => !i.unavailable).length})</summary>
+                <ul className="mt-2 space-y-1 text-stone-700">
+                  {order.items.filter(i => !i.unavailable).map(item => <li key={item.product}>{item.name} · {formatQuantity(item.quantity, item.unit)}</li>)}
+                </ul>
+              </details>
+
+              <div className="flex flex-col sm:flex-row gap-2">
+                {["Accepted", "Preparing"].includes(order.status) && (
+                  <button onClick={() => updateStatus(order, "Out for Delivery")} className="btn-primary btn-lg flex-1"><Bike className="w-5 h-5" aria-hidden />{t("rider.start")}</button>
+                )}
+                {order.status === "Out for Delivery" && (
+                  <>
+                    <button onClick={() => sharingOrder === order._id ? stop() : start(order._id)} className="btn-secondary btn-lg flex-1">
+                      {sharingOrder === order._id ? <><X className="w-5 h-5" aria-hidden />{t("shop.stopSharing")}</> : <><Radio className="w-5 h-5" aria-hidden />{t("shop.shareLocation")}</>}
+                    </button>
+                    <button onClick={() => updateStatus(order, "Delivered")} className="btn-primary btn-lg flex-1"><CheckCircle2 className="w-5 h-5" aria-hidden />{t("rider.delivered")}</button>
+                  </>
+                )}
+              </div>
+            </article>
+          );
+        })}
+      </section>
+
+      {data.recent.length > 0 && (
+        <section>
+          <h2 className="text-lg font-bold text-stone-900 mb-3">{t("rider.recent")}</h2>
+          <ul className="panel divide-y divide-stone-100">
+            {data.recent.map(order => (
+              <li key={order._id} className="px-4 py-3 flex justify-between gap-3">
+                <span className="text-stone-800">{shortId(order._id)} · {order.address.area || order.address.city}</span>
+                <span className="text-gray-500">{money(order.totalAmount)}{order.paymentMethod === "COD" ? (order.cashSettled ? " · handed over" : " · cash") : ""}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   );
 }

@@ -4,11 +4,13 @@ import { useContext, useState, useEffect } from "react";
 import { toast } from "react-toastify";
 import axiosInstance from "../../utils/axiosInstance";
 import { ShopContext } from "../../context/ShopContext";
+import { getErrorMessage } from "../../utils/errors";
+import { ShieldCheck } from "lucide-react";
 
 export default function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const { settoken, navigate, token } = useContext(ShopContext)!;
+  const { login, navigate, token } = useContext(ShopContext)!;
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
@@ -21,66 +23,40 @@ export default function Login() {
     try {
       const response = await axiosInstance.post("/api/user/admin", { email, password });
       if (response.data.success) {
-        settoken(response.data.token);
-        localStorage.setItem("token", response.data.token);
-        toast.success("Welcome Admin! 👋");
+        login(response.data.token);
+        toast.success("Signed in");
         navigate.push("/");
       } else {
         toast.error(response.data.message);
       }
-    } catch (error: any) {
-      toast.error(error.response?.data?.message || error.message);
+    } catch (error) {
+      toast.error(getErrorMessage(error, "Login failed"));
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-50 px-4">
-      <div className="w-full max-w-md">
-        <div className="glass overflow-hidden">
-          <div className="bg-orange-600 px-8 py-10 text-center">
-            <div className="w-16 h-16 bg-white/20 rounded-2xl flex items-center justify-center mx-auto mb-4 text-4xl">
-              🛡️
-            </div>
-            <h1 className="text-2xl font-bold text-white">Admin Portal</h1>
-            <p className="text-orange-100 text-sm mt-1">Sign in to manage Khabari</p>
-          </div>
-          <form onSubmit={onSubmitHandler} className="px-8 py-8 space-y-5">
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1.5 uppercase tracking-wide">Email Address</label>
-              <input
-                onChange={(e) => setEmail(e.target.value)}
-                value={email}
-                className="input-field"
-                type="email"
-                placeholder="admin@example.com"
-                required
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1.5 uppercase tracking-wide">Password</label>
-              <input
-                onChange={(e) => setPassword(e.target.value)}
-                value={password}
-                className="input-field"
-                type="password"
-                placeholder="••••••••"
-                required
-              />
-            </div>
-            <button
-              type="submit"
-              disabled={loading}
-              className="btn-primary w-full mt-2 py-3 disabled:opacity-70 disabled:cursor-not-allowed"
-            >
-              {loading ? "Authenticating..." : "Login to Dashboard"}
-            </button>
-          </form>
+    <div className="min-h-screen flex items-center justify-center px-4 py-10">
+      <div className="w-full max-w-sm">
+        <div className="text-center mb-6">
+          <span className="inline-flex w-12 h-12 bg-orange-600 rounded-2xl items-center justify-center text-white"><ShieldCheck className="w-6 h-6" aria-hidden /></span>
+          <h1 className="text-2xl font-bold text-stone-900 mt-4">Khabari Admin</h1>
+          <p className="text-gray-500 mt-1">Sign in to manage shops, orders and the catalogue.</p>
         </div>
-        <p className="text-center text-xs text-slate-400 mt-6">
-          Protected System. Authorized personnel only.
-        </p>
+        <form onSubmit={onSubmitHandler} className="panel p-6 space-y-4">
+          <label className="block">
+            <span className="field-label">Email address</span>
+            <input onChange={(e) => setEmail(e.target.value)} value={email} className="input-field" type="email" autoComplete="username" required />
+          </label>
+          <label className="block">
+            <span className="field-label">Password</span>
+            <input onChange={(e) => setPassword(e.target.value)} value={password} className="input-field" type="password" autoComplete="current-password" required />
+          </label>
+          <button type="submit" disabled={loading} className="btn-primary w-full">
+            {loading ? "Signing in..." : "Sign in"}
+          </button>
+        </form>
       </div>
     </div>
   );

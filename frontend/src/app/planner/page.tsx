@@ -1,228 +1,215 @@
 "use client";
-import { useState, useEffect, useContext } from "react";
-import axios from "axios";
+import { useState, useEffect, useContext, useMemo } from "react";
+import Link from "next/link";
 import { toast } from "react-toastify";
 import { ShopContext } from "../../context/ShopContext";
+import axiosInstance from "../../utils/axiosInstance";
+import { getErrorMessage } from "../../utils/errors";
+import { apiDayKey, formatDay, nextDays, toDayKey } from "../../utils/dates";
+import PlannerSlotModal from "../../components/PlannerSlotModal";
+import { useDialog } from "../../components/ui/DialogProvider";
+import { Sparkles, ClipboardList, Plus, X } from "lucide-react";
+import PageHeader from "../../components/ui/PageHeader";
+import type { MealPlan, MealType } from "../../types";
+
+const MEAL_TYPES: MealType[] = ["Breakfast", "Lunch", "Dinner"];
+
+type AiPlan = { startDate: string; endDate: string; plan: { date: string; mealType: MealType; recipe: string }[] };
 
 export default function Planner() {
-  const { backendUrl, token, navigate } = useContext(ShopContext)!;
-  const days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
-  const mealTypes = ["Breakfast", "Lunch", "Dinner"];
-  
-  const [schedule, setSchedule] = useState<any[]>([]);
-  const [loading, setLoading] = useState(false);
+  const { token, authLoading, navigate } = useContext(ShopContext)!;
+  const dialog = useDialog();
+
+  const [plan, setPlan] = useState<MealPlan | null>(null);
   const [fetching, setFetching] = useState(true);
-  const [planId, setPlanId] = useState<string | null>(null);
-  
+  const [generating, setGenerating] = useState(false);
   const [chatInput, setChatInput] = useState("");
   const [refining, setRefining] = useState(false);
-
-  const [preferences, setPreferences] = useState({});
+  const [buildingList, setBuildingList] = useState(false);
+  const [picker, setPicker] = useState<{ date: string; mealType: MealType } | null>(null);
 
   useEffect(() => {
-    if (!token) return;
-    const fetchPlanAndProfile = async () => {
-      try {
-        const profileRes = await axios.get(`${backendUrl}/api/user/profile`, { headers: { token } });
-        if (profileRes.data.success && profileRes.data.user) {
-          setPreferences(profileRes.data.user.preferences || {});
-        }
-        
-        const res = await axios.get(`${backendUrl}/api/planner/my-plan`, { headers: { token } });
-        if (res.data.success && res.data.plan) {
-          setSchedule(res.data.plan.schedule || []);
-          setPlanId(res.data.plan._id);
-        }
-      } catch (err) {
-        console.error("Failed to fetch data", err);
-      } finally {
-        setFetching(false);
-      }
-    };
-    fetchPlanAndProfile();
-  }, [token, backendUrl]);
+    if (authLoading) return;
+    if (!token) {
+      setFetching(false);
+      return;
+    }
+    axiosInstance.get("/api/planner/my-plan")
+      .then(res => setPlan(res.data.plan))
+      .catch(err => toast.error(getErrorMessage(err, "Failed to load your plan")))
+      .finally(() => setFetching(false));
+  }, [token, authLoading]);
+
+  // Show the saved plan's days if it covers today or later, otherwise the next 7 days
+  const days = useMemo(() => {
+    const today = toDayKey(new Date());
+    if (plan && apiDayKey(plan.endDate) >= today) {
+      const start = apiDayKey(plan.startDate) > today ? apiDayKey(plan.startDate) : today;
+      const end = apiDayKey(plan.endDate);
+      const range = nextDays(14, new Date(`${start}T00:00:00`)).filter(d => d <= end);
+      return range.length >= 7 ? range : nextDays(7, new Date(`${start}T00:00:00`));
+    }
+    return nextDays(7);
+  }, [plan]);
+
+  const slots = useMemo(() => {
+    const map = new Map<string, MealPlan["schedule"][number]>();
+    plan?.schedule.forEach(slot => map.set(`${apiDayKey(slot.date)}_${slot.mealType}`, slot));
+    return map;
+  }, [plan]);
+
+  const requireLogin = () => {
+    if (token) return true;
+    toast.info("Please log in to use the planner");
+    navigate.push("/login");
+    return false;
+  };
+
+  const saveAiPlan = async (aiPlan: AiPlan) => {
+    const res = await axiosInstance.post("/api/planner/create", {
+      startDate: aiPlan.startDate,
+      endDate: aiPlan.endDate,
+      schedule: aiPlan.plan.map(({ date, mealType, recipe }) => ({ date, mealType, recipe })),
+    });
+    setPlan(res.data.plan);
+  };
 
   const handleGenerateAI = async () => {
-    if (!token) {
-      toast.error("Please log in first");
-      return navigate.push("/login");
-    }
-    setLoading(true);
+    if (!requireLogin()) return;
+    if (plan?.schedule.length && !await dialog.confirm({ title: "Replace your plan?", message: "AI will create a new 7-day plan. Your current meals will be replaced.", confirmLabel: "Create new plan" })) return;
+    setGenerating(true);
     try {
-      const response = await axios.post(`${backendUrl}/api/ai/suggest-plan`, {
-        days: 7,
-        mealsPerDay: 3,
-        preferences
-      }, { headers: { token } });
-      
-      if (response.data.success) {
-        toast.success("AI generated a meal plan!");
-        const aiPlan = response.data.plan;
-        
-        // Save to DB
-        const saveRes = await axios.post(`${backendUrl}/api/planner/create`, {
-          startDate: new Date(),
-          endDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
-          schedule: aiPlan
-        }, { headers: { token } });
-
-        if (saveRes.data.success) {
-          setPlanId(saveRes.data.plan._id);
-        }
-
-        // refresh
-        setSchedule(aiPlan);
-      } else {
-        toast.error("AI generation failed");
-      }
+      const response = await axiosInstance.post("/api/ai/suggest-plan", { days: 7, mealsPerDay: 3, startDate: toDayKey(new Date()) });
+      await saveAiPlan(response.data);
+      toast.success("AI generated a meal plan!");
     } catch (err) {
-      toast.error("Failed to call AI");
+      toast.error(getErrorMessage(err, "AI generation failed"));
     } finally {
-      setLoading(false);
+      setGenerating(false);
     }
   };
 
   const handleRefinePlan = async () => {
-    if (!chatInput.trim()) return;
-    if (!token) return navigate.push("/login");
-
+    if (!chatInput.trim() || !requireLogin()) return;
     setRefining(true);
     try {
-      const response = await axios.post(`${backendUrl}/api/ai/refine-plan`, {
-        schedule,
-        prompt: chatInput,
-        preferences
-      }, { headers: { token } });
-
-      if (response.data.success) {
-        toast.success("AI updated your meal plan!");
-        const newSchedule = response.data.plan;
-        
-        // Save to DB
-        if (planId) {
-          await axios.post(`${backendUrl}/api/planner/create`, {
-            startDate: new Date(),
-            endDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
-            schedule: newSchedule
-          }, { headers: { token } });
-        }
-
-        setSchedule(newSchedule);
-        setChatInput("");
-      } else {
-        toast.error("AI refinement failed");
-      }
+      const response = await axiosInstance.post("/api/ai/refine-plan", { prompt: chatInput.trim() });
+      await saveAiPlan(response.data);
+      setChatInput("");
+      toast.success("AI updated your meal plan!");
     } catch (err) {
-      toast.error("Failed to refine plan with AI");
+      toast.error(getErrorMessage(err, "Failed to refine plan with AI"));
     } finally {
       setRefining(false);
     }
   };
 
-  const generateGroceryList = async () => {
-    if (!token) {
-      toast.error("Please log in first");
-      return navigate.push("/login");
-    }
-    if (!planId) {
-      toast.error("No active meal plan found to generate groceries from.");
-      return;
-    }
-    
-    toast.info("Generating grocery list...");
+  const removeSlot = async (date: string, mealType: MealType) => {
     try {
-      const res = await axios.post(`${backendUrl}/api/cart/generate`, { mealPlanId: planId }, { headers: { token } });
-      if (res.data.success) {
-        toast.success("Cart generated!");
-        navigate.push("/cart");
-      } else {
-        toast.error(res.data.message);
-      }
+      const res = await axiosInstance.delete("/api/planner/slot", { data: { date, mealType } });
+      setPlan(res.data.plan);
     } catch (err) {
-      toast.error("Failed to generate cart");
+      toast.error(getErrorMessage(err, "Failed to remove meal"));
     }
   };
 
-  if (fetching) return <div className="p-10 text-center">Loading Planner...</div>;
+  const generateGroceryList = async () => {
+    if (!requireLogin()) return;
+    if (!plan || plan.schedule.length === 0) return toast.error("Add some meals to your plan first.");
+
+    setBuildingList(true);
+    try {
+      await axiosInstance.post("/api/cart/generate", { mealPlanId: plan._id });
+      toast.success("Bazar list ready!");
+      navigate.push("/grocery-list");
+    } catch (err) {
+      toast.error(getErrorMessage(err, "Failed to generate bazar list"));
+    } finally {
+      setBuildingList(false);
+    }
+  };
+
+  if (fetching || authLoading) return <div className="page"><div className="skeleton h-72 rounded-2xl" /></div>;
+
+  const today = toDayKey(new Date());
 
   return (
-    <div className="max-w-6xl mx-auto px-4 py-8 animate-fade-in">
-      <div className="flex flex-col md:flex-row justify-between items-center mb-10 gap-4">
-        <div>
-          <h1 className="text-3xl font-bold text-gray-900 mb-2">Weekly Meal Planner</h1>
-          <p className="text-gray-500 font-medium">Plan your week or let AI do it for you.</p>
-        </div>
-        <div className="flex gap-3">
-          <button 
-            onClick={handleGenerateAI}
-            disabled={loading}
-            className="bg-purple-100 text-purple-700 hover:bg-purple-200 px-5 py-2.5 rounded-full font-bold flex items-center gap-2 transition disabled:opacity-50"
-          >
-            {loading ? "Thinking..." : "✨ Auto-Fill with AI"}
+    <div className="page">
+      <PageHeader
+        eyebrow="Meal planner"
+        title="This week's meals"
+        description="Tap a meal to choose a recipe, or let AI fill the week for you. Then turn it into a bazar list."
+        actions={<>
+          <button onClick={handleGenerateAI} disabled={generating} className="btn-secondary">
+            <Sparkles className="w-5 h-5 text-orange-600" aria-hidden />{generating ? "Planning..." : "Plan with AI"}
           </button>
-          <button 
-            onClick={generateGroceryList}
-            className="bg-orange-600 text-white hover:bg-orange-700 px-5 py-2.5 rounded-full font-bold shadow-md transition"
-          >
-            🛒 Generate Grocery List
+          <button onClick={generateGroceryList} disabled={buildingList} className="btn-primary">
+            <ClipboardList className="w-5 h-5" aria-hidden />{buildingList ? "Building list..." : "Make bazar list"}
           </button>
-        </div>
-      </div>
+        </>}
+      />
 
-      <div className="grid grid-cols-1 md:grid-cols-7 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7 gap-3 sm:gap-4">
         {days.map((day) => (
-          <div key={day} className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
-            <div className="bg-slate-50 py-3 text-center border-b border-slate-200">
-              <h3 className="font-bold text-slate-700">{day}</h3>
+          <section key={day} className={`panel overflow-hidden ${day === today ? "ring-2 ring-orange-600/40" : ""}`} aria-label={formatDay(day, { weekday: "long", day: "numeric", month: "long" })}>
+            <div className="px-4 py-3 border-b border-stone-100 bg-stone-50">
+              <h2 className="font-bold text-stone-900 leading-tight">{formatDay(day, { weekday: "long" })}</h2>
+              <p className={`text-sm leading-tight ${day === today ? "font-semibold text-orange-700" : "text-gray-500"}`}>{day === today ? "Today" : formatDay(day, { day: "numeric", month: "long" })}</p>
             </div>
-            <div className="p-3 space-y-3">
-              {mealTypes.map((meal) => {
-                // VERY BASIC match for demo purposes
-                // Realistically, the AI outputs exact dates, so we'd map dates to days of week.
-                const slotted = schedule.find((s: any) => s.mealType === meal);
+            <ul className="divide-y divide-stone-100">
+              {MEAL_TYPES.map((meal) => {
+                const slot = slots.get(`${day}_${meal}`);
                 return (
-                  <div key={meal} className={`rounded-xl p-3 border transition flex flex-col justify-center items-center h-24 ${slotted ? 'bg-orange-50 border-orange-200' : 'bg-slate-50 border-dashed border-slate-300 hover:border-orange-400 hover:bg-orange-50 cursor-pointer group'}`}>
-                    <span className={`text-xs font-bold mb-1 uppercase tracking-wider ${slotted ? 'text-orange-700' : 'text-slate-400 group-hover:text-orange-500'}`}>{meal}</span>
-                    {slotted ? (
-                      <span className="text-sm font-bold text-orange-900 text-center line-clamp-2">Recipe Loaded</span>
+                  <li key={meal} className="px-4 py-3">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-1">{meal}</p>
+                    {slot?.recipe ? (
+                      <div className="flex items-start justify-between gap-2">
+                        <Link href={`/recipe/${slot.recipe._id}`} className="font-semibold text-stone-900 leading-snug hover:text-orange-700">{slot.recipe.title}</Link>
+                        <button onClick={() => removeSlot(day, meal)} className="p-1 -m-1 rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50" aria-label={`Remove ${meal} on ${formatDay(day)}`}>
+                          <X className="w-4 h-4" aria-hidden />
+                        </button>
+                      </div>
                     ) : (
-                      <span className="text-sm font-medium text-slate-500 group-hover:text-orange-600">+ Add</span>
+                      <button
+                        onClick={() => requireLogin() && setPicker({ date: day, mealType: meal })}
+                        className="inline-flex items-center gap-1.5 text-sm font-semibold text-orange-700 hover:text-orange-800 py-1"
+                      >
+                        <Plus className="w-4 h-4" aria-hidden />Add {meal.toLowerCase()}
+                      </button>
                     )}
-                  </div>
+                  </li>
                 );
               })}
-            </div>
-          </div>
+            </ul>
+          </section>
         ))}
       </div>
 
-      {/* Conversational AI Refinement Interface */}
-      {schedule.length > 0 && (
-        <div className="mt-12 bg-purple-50 border border-purple-100 rounded-3xl p-6 shadow-sm">
-          <h3 className="text-lg font-bold text-purple-900 mb-2 flex items-center gap-2">
-            ✨ Refine with AI
-          </h3>
-          <p className="text-purple-700 text-sm mb-4">Don't like something? Tell the AI what you want to change.</p>
-          <div className="flex gap-3">
-            <input 
-              type="text" 
-              value={chatInput}
-              onChange={(e) => setChatInput(e.target.value)}
-              placeholder="e.g., Make Monday's dinner vegetarian..."
-              className="flex-1 rounded-2xl border border-purple-200 px-5 py-3 focus:outline-none focus:ring-2 focus:ring-purple-500 bg-white"
-              onKeyDown={(e) => e.key === 'Enter' && handleRefinePlan()}
-            />
-            <button 
-              onClick={handleRefinePlan}
-              disabled={refining || !chatInput.trim()}
-              className="bg-purple-600 text-white hover:bg-purple-700 px-6 py-3 rounded-2xl font-bold transition disabled:opacity-50"
-            >
-              {refining ? "Updating..." : "Send"}
+      {/* Conversational AI refinement */}
+      {plan && plan.schedule.length > 0 && (
+        <section className="panel p-4 sm:p-6 mt-8">
+          <h2 className="flex items-center gap-2 text-lg font-bold text-stone-900"><Sparkles className="w-5 h-5 text-orange-600" aria-hidden />Change the plan with AI</h2>
+          <p className="text-gray-500 mt-1 mb-4">Say what you&apos;d like, for example &quot;make Monday&apos;s dinner vegetarian&quot; or &quot;add dal for lunch every day&quot;.</p>
+          <form onSubmit={e => { e.preventDefault(); handleRefinePlan(); }} className="flex flex-col sm:flex-row gap-3">
+            <label className="flex-1">
+              <span className="sr-only">Your request</span>
+              <input type="text" value={chatInput} maxLength={500} onChange={(e) => setChatInput(e.target.value)} placeholder="What should change?" className="input-field" />
+            </label>
+            <button type="submit" disabled={refining || !chatInput.trim()} className="btn-primary">
+              {refining ? "Updating..." : "Update plan"}
             </button>
-          </div>
-        </div>
+          </form>
+        </section>
       )}
 
+      {picker && (
+        <PlannerSlotModal
+          date={picker.date}
+          mealType={picker.mealType}
+          onClose={() => setPicker(null)}
+          onSaved={setPlan}
+        />
+      )}
     </div>
   );
 }

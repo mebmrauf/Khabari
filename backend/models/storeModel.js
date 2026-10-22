@@ -1,32 +1,62 @@
 import mongoose from 'mongoose';
+import { STORE_STATUSES, DELIVERY_FEE } from '../config/constants.js';
 
 const reviewSchema = new mongoose.Schema({
     user: { type: mongoose.Schema.Types.ObjectId, ref: 'user', required: true },
-    comment: { type: String },
+    comment: { type: String, default: '' },
     rating: { type: Number, required: true, min: 1, max: 5 }
 }, { timestamps: true });
 
+// A catalogue product this shop sells, at the shop's own price per product unit
 const inventoryItemSchema = new mongoose.Schema({
-    name: { type: String, required: true }, // e.g., "Basmati Rice"
-    price: { type: Number, required: true }, // Price per unit
-    unit: { type: String, required: true }, // e.g., "kg", "pcs", "liter"
-    inStock: { type: Boolean, default: true }
-});
+    product: { type: mongoose.Schema.Types.ObjectId, ref: 'product', required: true },
+    price: { type: Number, required: true, min: 0 },
+    inStock: { type: Boolean, default: true },
+}, { timestamps: true });
 
 const storeSchema = new mongoose.Schema({
-    shopkeeper: { type: mongoose.Schema.Types.ObjectId, ref: 'user', required: true },
+    shopkeeper: { type: mongoose.Schema.Types.ObjectId, ref: 'user', required: true, unique: true },
     storeName: { type: String, required: true },
-    address: { type: String, required: true },
-    identityVerified: { type: Boolean, default: false },
-    status: { 
-        type: String, 
-        enum: ['Active', 'Suspended', 'Banned'], 
-        default: 'Active' 
+    phone: { type: String, required: true },
+    address: {
+        street: { type: String, required: true },
+        area: { type: String, default: '' },
+        city: { type: String, required: true },
     },
+    // GeoJSON point: coordinates are [longitude, latitude]
+    location: {
+        type: { type: String, enum: ['Point'], default: 'Point' },
+        coordinates: { type: [Number], required: true },
+    },
+    deliveryRadiusKm: { type: Number, default: 3, min: 0.5, max: 15 },
+    deliveryFee: { type: Number, default: DELIVERY_FEE, min: 0 },
+    minOrder: { type: Number, default: 0, min: 0 },
+    // "HH:MM" in Bangladesh time; closeTime earlier than openTime means open past midnight
+    openTime: { type: String, default: '08:00' },
+    closeTime: { type: String, default: '22:00' },
+    // Lets the shopkeeper pause orders without changing hours
+    acceptingOrders: { type: Boolean, default: true },
+    photos: [{ type: String }],
+
+    // Verification details submitted with the application (seen only by the shopkeeper and admin)
+    nidNumber: { type: String, required: true },
+    tradeLicense: { type: String, default: '' },
+    status: { type: String, enum: STORE_STATUSES, default: 'Pending' },
+    rejectReason: { type: String, default: '' },
+    approvedAt: { type: Date },
+
     inventory: [inventoryItemSchema],
+    riders: [{ type: mongoose.Schema.Types.ObjectId, ref: 'user' }],
+    riderInvites: [{
+        user: { type: mongoose.Schema.Types.ObjectId, ref: 'user', required: true },
+        invitedAt: { type: Date, default: Date.now },
+    }],
     rating: { type: Number, default: 0 },
     reviews: [reviewSchema]
 }, { timestamps: true });
+
+storeSchema.index({ location: '2dsphere' });
+storeSchema.index({ status: 1 });
 
 const storeModel = mongoose.models.store || mongoose.model('store', storeSchema);
 export default storeModel;

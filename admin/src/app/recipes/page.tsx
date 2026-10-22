@@ -1,87 +1,111 @@
 "use client";
-import { useState, useEffect } from "react";
-import axios from "axios";
+import { useState } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "react-toastify";
+import axiosInstance from "../../utils/axiosInstance";
+import { getErrorMessage } from "../../utils/errors";
+
+type Recipe = {
+  _id: string;
+  title: string;
+  description: string;
+  status: "Pending" | "Approved" | "Rejected";
+  author?: { name: string; email: string } | null;
+  ingredients: { name: string; quantity: number; unit: string }[];
+  steps: string[];
+  images: string[];
+  prepTime?: number;
+  createdAt: string;
+};
+
+const STATUS_STYLE = {
+  Approved: "bg-green-100 text-green-700",
+  Pending: "bg-yellow-100 text-yellow-700",
+  Rejected: "bg-red-100 text-red-700",
+};
 
 export default function Recipes() {
-  const backendUrl = process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:5005";
-  const [recipes, setRecipes] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [token, setToken] = useState("");
+  const queryClient = useQueryClient();
+  const [filter, setFilter] = useState<"" | Recipe["status"]>("Pending");
 
-  useEffect(() => {
-    const t = localStorage.getItem("token");
-    if (t) setToken(t);
-  }, []);
+  const { data: recipes = [], isLoading, isError, error } = useQuery({
+    queryKey: ["adminRecipes", filter],
+    queryFn: async () => (await axiosInstance.get("/api/admin/recipes", { params: { status: filter || undefined, limit: 200 } })).data.recipes as Recipe[],
+  });
 
-  useEffect(() => {
-    if (!token) return;
-    const fetchRecipes = async () => {
-      try {
-        const res = await axios.get(`${backendUrl}/api/admin/recipes`, { headers: { token } });
-        if (res.data.success) {
-          setRecipes(res.data.recipes);
-        }
-      } catch (err) {
-        toast.error("Failed to load recipes");
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchRecipes();
-  }, [token, backendUrl]);
-
-  const updateStatus = async (id: string, newStatus: string) => {
-    try {
-      const res = await axios.put(`${backendUrl}/api/admin/recipe/status`, { recipeId: id, status: newStatus }, { headers: { token } });
-      if (res.data.success) {
-        toast.success(`Recipe ${newStatus}!`);
-        setRecipes(recipes.map(r => r._id === id ? { ...r, status: newStatus } : r));
-      } else {
-        toast.error(res.data.message);
-      }
-    } catch (err) {
-      toast.error("Failed to update status");
-    }
-  };
-
-  if (loading) return <div className="p-10 text-center">Loading recipes...</div>;
+  const updateStatus = useMutation({
+    mutationFn: async ({ recipeId, status }: { recipeId: string; status: string }) =>
+      (await axiosInstance.put("/api/admin/recipe/status", { recipeId, status })).data,
+    onSuccess: (data) => {
+      toast.success(data.message);
+      queryClient.invalidateQueries({ queryKey: ["adminRecipes"] });
+    },
+    onError: (err) => toast.error(getErrorMessage(err)),
+  });
 
   return (
-    <div className="p-8">
-      <h1 className="text-2xl font-bold text-gray-900 mb-6">Recipe Moderation</h1>
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {recipes.map((recipe) => (
-          <div key={recipe._id} className="bg-white p-6 rounded-2xl border border-gray-200 shadow-sm">
-            <div className="flex justify-between items-start mb-4">
-              <div>
-                <h2 className="text-xl font-bold text-gray-900">{recipe.title}</h2>
-                <p className="text-sm text-gray-500">By {recipe.author?.name || 'Unknown'}</p>
-              </div>
-              <span className={`px-3 py-1 rounded-full text-xs font-bold ${recipe.status === 'Approved' ? 'bg-orange-100 text-orange-700' : 'bg-yellow-100 text-yellow-700'}`}>
-                {recipe.status}
-              </span>
-            </div>
-            
-            {recipe.status === 'Pending' && (
-              <div className="flex gap-3 mt-6">
-                <button 
-                  onClick={() => updateStatus(recipe._id, 'Approved')}
-                  className="flex-1 bg-orange-600 text-white py-2 rounded-xl font-bold hover:bg-orange-700 transition"
-                >
-                  Approve
-                </button>
-                <button 
-                  onClick={() => updateStatus(recipe._id, 'Rejected')}
-                  className="flex-1 bg-red-100 text-red-700 py-2 rounded-xl font-bold hover:bg-red-200 transition"
-                >
-                  Reject
-                </button>
-              </div>
-            )}
-          </div>
-        ))}
+    <div>
+      <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
+        <h1 className="text-2xl font-bold text-gray-900">Recipe Moderation</h1>
+        <div className="flex gap-2">
+          {(["Pending", "Approved", "Rejected", ""] as const).map(s => (
+            <button key={s || "all"} onClick={() => setFilter(s)} className={`px-3 py-1.5 rounded-lg text-sm font-semibold ${filter === s ? "bg-orange-600 text-white" : "bg-white border border-gray-200 text-gray-600"}`}>
+              {s || "All"}
+            </button>
+          ))}
+        </div>
       </div>
+
+      {isLoading ? <p className="text-gray-500">Loading recipes...</p> : isError ? <p className="text-red-500">Error: {getErrorMessage(error)}</p> : (
+        <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+          {recipes.map((recipe) => (
+            <div key={recipe._id} className="bg-white p-6 rounded-2xl border border-gray-200 shadow-sm">
+              <div className="flex justify-between items-start gap-4 mb-3">
+                <div className="flex gap-3">
+                  {recipe.images[0] && <img src={recipe.images[0]} alt="" className="w-16 h-16 rounded-xl object-cover" />}
+                  <div>
+                    <h2 className="text-xl font-bold text-gray-900">{recipe.title}</h2>
+                    <p className="text-sm text-gray-500">By {recipe.author?.name || 'Unknown'} · {new Date(recipe.createdAt).toLocaleDateString("en-GB")}{recipe.prepTime ? ` · ${recipe.prepTime} min` : ""}</p>
+                  </div>
+                </div>
+                <span className={`px-3 py-1 rounded-full text-xs font-bold ${STATUS_STYLE[recipe.status]}`}>{recipe.status}</span>
+              </div>
+              <p className="text-sm text-gray-700 mb-3">{recipe.description}</p>
+              <details className="text-sm">
+                <summary className="cursor-pointer font-semibold text-orange-600">Ingredients & steps</summary>
+                <ul className="mt-2 list-disc pl-5 text-gray-600">
+                  {recipe.ingredients.map((ing, i) => <li key={i}>{ing.name} — {ing.quantity} {ing.unit}</li>)}
+                </ul>
+                <ol className="mt-2 list-decimal pl-5 text-gray-600 space-y-1">
+                  {recipe.steps.map((step, i) => <li key={i}>{step}</li>)}
+                </ol>
+              </details>
+
+              <div className="flex gap-3 mt-5">
+                {recipe.status !== 'Approved' && (
+                  <button
+                    onClick={() => updateStatus.mutate({ recipeId: recipe._id, status: 'Approved' })}
+                    disabled={updateStatus.isPending}
+                    className="flex-1 bg-orange-600 text-white py-2 rounded-xl font-bold hover:bg-orange-700 transition disabled:opacity-50"
+                  >
+                    Approve
+                  </button>
+                )}
+                {recipe.status !== 'Rejected' && (
+                  <button
+                    onClick={() => updateStatus.mutate({ recipeId: recipe._id, status: 'Rejected' })}
+                    disabled={updateStatus.isPending}
+                    className="flex-1 bg-red-100 text-red-700 py-2 rounded-xl font-bold hover:bg-red-200 transition disabled:opacity-50"
+                  >
+                    Reject
+                  </button>
+                )}
+              </div>
+            </div>
+          ))}
+          {recipes.length === 0 && <p className="text-gray-500">No {filter.toLowerCase() || ""} recipes.</p>}
+        </div>
+      )}
     </div>
   );
 }

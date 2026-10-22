@@ -1,178 +1,123 @@
 "use client";
-import { useContext, useEffect, useState } from "react";
+import { Suspense, useContext, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import { Search, X } from "lucide-react";
 import { ShopContext } from "../../context/ShopContext";
-import ProductItem from "../../components/ProductItem";
-
+import ProductItem, { ProductSkeleton } from "../../components/ProductItem";
+import PageHeader from "../../components/ui/PageHeader";
+import EmptyState from "../../components/ui/EmptyState";
 
 const SORT_OPTIONS = [
   { label: "Newest", value: "newest" },
-  { label: "Price: Low → High", value: "price_asc" },
-  { label: "Price: High → Low", value: "price_desc" },
-  { label: "A–Z", value: "name_asc" },
+  { label: "Price: low to high", value: "price_asc" },
+  { label: "Price: high to low", value: "price_desc" },
+  { label: "Name: A to Z", value: "name_asc" },
 ];
 
-export default function Collection() {
-  const { products, categories, search, showSearch } = useContext(ShopContext)!;
+const chip = (active: boolean) =>
+  `btn-sm whitespace-nowrap rounded-full border px-4 font-semibold ${active ? "bg-orange-600 border-orange-600 text-white" : "bg-white border-stone-300 text-stone-700 hover:border-orange-300"}`;
+
+function Catalogue() {
+  const { products, categories, search, setSearch, isLoading } = useContext(ShopContext)!;
   const searchParams = useSearchParams();
-
-  const [showFilter, setShowFilter] = useState(true);
-  const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
-  const [selectedSubCategories, setSelectedSubCategories] = useState<string[]>([]);
+  const [category, setCategory] = useState("");
+  const [subCategory, setSubCategory] = useState("");
   const [sortBy, setSortBy] = useState("newest");
-  const [filtered, setFiltered] = useState<any[]>([]);
 
-  // Pre-select category from URL ?category=...
+  // Pre-select a category from ?category=...
   useEffect(() => {
-    const cat = searchParams.get("category");
-    if (cat) setSelectedCategories([cat]);
+    setCategory(searchParams.get("category") || "");
+    setSubCategory("");
   }, [searchParams]);
 
-  const toggleCategory = (value: string) => {
-    setSelectedCategories(prev =>
-      prev.includes(value) ? prev.filter(v => v !== value) : [...prev, value]
+  const subCategories = categories.find(c => c.value === category)?.subCategories || [];
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const list = products.filter(p =>
+      (!q || `${p.name} ${p.nameBn || ""} ${(p.aliases || []).join(" ")}`.toLowerCase().includes(q)) &&
+      (!category || p.category === category) &&
+      (!subCategory || p.subCategory === subCategory)
     );
-    setSelectedSubCategories([]);
-  };
-
-  const toggleSubCategory = (value: string) => {
-    setSelectedSubCategories(prev =>
-      prev.includes(value) ? prev.filter(v => v !== value) : [...prev, value]
-    );
-  };
-
-  const availableSubCategories = (
-    selectedCategories.length > 0
-      ? (categories || []).filter((c: any) => selectedCategories.includes(c.value))
-      : (categories || [])
-  )
-    .flatMap((c: any) => c.subCategories || [])
-    .filter((v: any, i: number, a: any[]) => a.findIndex((t: any) => t.value === v.value) === i);
-
-  useEffect(() => {
-    let list = [...products];
-    if (showSearch && search) {
-      list = list.filter(p => p.name.toLowerCase().includes(search.toLowerCase()));
-    }
-    if (selectedCategories.length > 0) {
-      list = list.filter(p => selectedCategories.includes(p.category));
-    }
-    if (selectedSubCategories.length > 0) {
-      list = list.filter(p => selectedSubCategories.includes(p.subCategory));
-    }
     if (sortBy === "price_asc") list.sort((a, b) => a.price - b.price);
     else if (sortBy === "price_desc") list.sort((a, b) => b.price - a.price);
     else if (sortBy === "name_asc") list.sort((a, b) => a.name.localeCompare(b.name));
-    setFiltered(list);
-  }, [selectedCategories, selectedSubCategories, search, showSearch, products, sortBy]);
+    return list;
+  }, [products, search, category, subCategory, sortBy]);
+
+  const hasFilters = Boolean(search || category || subCategory);
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-      {/* Header */}
-      <div className="mb-8">
-        <p className="section-subtitle">Browse</p>
-        <h1 className="section-title">All Products</h1>
-        <p className="text-sm text-gray-500 mt-1">{filtered.length} products found</p>
-      </div>
+    <div className="page">
+      <PageHeader eyebrow="Catalogue" title="All products" description="Prices shown are typical. Open a product to compare prices at shops near you." />
 
-      <div className="flex flex-col lg:flex-row gap-8">
-        {/* Sidebar */}
-        <aside className="lg:w-64 flex-shrink-0">
-          {/* Mobile toggle */}
-          <button
-            onClick={() => setShowFilter(!showFilter)}
-            className="lg:hidden flex items-center gap-2 w-full py-2.5 px-4 mb-4 bg-white border border-gray-200 rounded-xl text-sm font-medium text-gray-700"
-          >
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2a1 1 0 01-.293.707L13 13.414V19a1 1 0 01-.553.894l-4 2A1 1 0 017 21v-7.586L3.293 6.707A1 1 0 013 6V4z" /></svg>
-            {showFilter ? "Hide Filters" : "Show Filters"}
-          </button>
-
-          <div className={`${showFilter ? "block" : "hidden"} lg:block space-y-5`}>
-            {/* Clear */}
-            {(selectedCategories.length > 0 || selectedSubCategories.length > 0) && (
-              <button
-                onClick={() => { setSelectedCategories([]); setSelectedSubCategories([]); }}
-                className="text-xs font-semibold text-red-500 hover:text-red-700 transition-colors"
-              >
-                ✕ Clear all filters
+      <div className="space-y-3 mb-6">
+        <div className="flex flex-col sm:flex-row gap-3">
+          <label className="relative flex-1">
+            <span className="sr-only">Search products</span>
+            <Search className="w-5 h-5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" aria-hidden />
+            <input
+              className="input-field !pl-10 !pr-10"
+              placeholder="Search rice, ডিম, dal..."
+              value={search}
+              onChange={e => setSearch(e.target.value)}
+              type="search"
+            />
+            {search && (
+              <button onClick={() => setSearch("")} className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-gray-500 hover:bg-stone-100" aria-label="Clear search">
+                <X className="w-4 h-4" aria-hidden />
               </button>
             )}
-
-            {/* Category filter */}
-            <div className="bg-white border border-gray-100 rounded-2xl p-5">
-              <h3 className="font-semibold text-sm text-gray-800 mb-4">Category</h3>
-              <div className="space-y-2.5">
-                {(categories || []).map((cat: any, i: number) => (
-                  <label key={i} className="flex items-center gap-3 cursor-pointer group">
-                    <input
-                      type="checkbox"
-                      checked={selectedCategories.includes(cat.value)}
-                      onChange={() => toggleCategory(cat.value)}
-                      className="w-4 h-4 rounded accent-orange-600 cursor-pointer"
-                    />
-                    <span className="text-sm text-gray-600 group-hover:text-gray-900 transition-colors">{cat.name}</span>
-                  </label>
-                ))}
-              </div>
-            </div>
-
-            {/* Sub-category filter */}
-            {availableSubCategories.length > 0 && (
-              <div className="bg-white border border-gray-100 rounded-2xl p-5">
-                <h3 className="font-semibold text-sm text-gray-800 mb-4">Type</h3>
-                <div className="space-y-2.5">
-                  {availableSubCategories.map((sub: any, i: number) => (
-                    <label key={i} className="flex items-center gap-3 cursor-pointer group">
-                      <input
-                        type="checkbox"
-                        checked={selectedSubCategories.includes(sub.value)}
-                        onChange={() => toggleSubCategory(sub.value)}
-                        className="w-4 h-4 rounded accent-orange-600 cursor-pointer"
-                      />
-                      <span className="text-sm text-gray-600 group-hover:text-gray-900 transition-colors">{sub.name}</span>
-                    </label>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-        </aside>
-
-        {/* Products grid */}
-        <div className="flex-1 min-w-0">
-          {/* Sort + count bar */}
-          <div className="flex items-center justify-between mb-5 gap-4 flex-wrap">
-            <p className="text-sm text-gray-500">
-              Showing <span className="font-semibold text-gray-800">{filtered.length}</span> results
-            </p>
-            <select
-              value={sortBy}
-              onChange={e => setSortBy(e.target.value)}
-              className="text-sm border border-gray-200 rounded-xl px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-orange-500 cursor-pointer"
-            >
-              {SORT_OPTIONS.map(opt => (
-                <option key={opt.value} value={opt.value}>{opt.label}</option>
-              ))}
+          </label>
+          <label className="sm:w-56">
+            <span className="sr-only">Sort products</span>
+            <select value={sortBy} onChange={e => setSortBy(e.target.value)} className="input-field">
+              {SORT_OPTIONS.map(opt => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
             </select>
-          </div>
+          </label>
+        </div>
 
-          {filtered.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-20 text-center">
-              <span className="text-5xl mb-4">🔍</span>
-              <h3 className="font-semibold text-gray-900 text-lg mb-2">No products found</h3>
-              <p className="text-sm text-gray-500">Try adjusting your filters or search term.</p>
-            </div>
-          ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-4">
-              {filtered.map((item: any, i: number) => (
-                <div key={item._id || i} className="animate-fade-in" style={{ animationDelay: `${(i % 12) * 0.03}s` }}>
-                  <ProductItem id={item._id} image={item.image} name={item.name} price={item.price} />
-                </div>
-              ))}
-            </div>
+        <div className="flex gap-2 overflow-x-auto pb-1 -mx-4 px-4 sm:mx-0 sm:px-0" aria-label="Categories">
+          <button onClick={() => { setCategory(""); setSubCategory(""); }} className={chip(!category)} aria-pressed={!category}>All</button>
+          {categories.map(c => (
+            <button key={c._id} onClick={() => { setCategory(c.value); setSubCategory(""); }} className={chip(category === c.value)} aria-pressed={category === c.value}>{c.name}</button>
+          ))}
+        </div>
+
+        {subCategories.length > 0 && (
+          <div className="flex gap-2 overflow-x-auto pb-1 -mx-4 px-4 sm:mx-0 sm:px-0" aria-label="Types">
+            {subCategories.map(s => (
+              <button key={s.value} onClick={() => setSubCategory(subCategory === s.value ? "" : s.value)} className={`${chip(subCategory === s.value)} !min-h-9`} aria-pressed={subCategory === s.value}>{s.name}</button>
+            ))}
+          </div>
+        )}
+
+        <div className="flex items-center justify-between text-sm text-gray-500">
+          <span>{isLoading ? "Loading..." : `${filtered.length} ${filtered.length === 1 ? "product" : "products"}`}</span>
+          {hasFilters && (
+            <button onClick={() => { setSearch(""); setCategory(""); setSubCategory(""); }} className="font-semibold text-orange-700 hover:underline">Clear filters</button>
           )}
         </div>
       </div>
+
+      {isLoading ? (
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 sm:gap-4">{Array.from({ length: 10 }, (_, i) => <ProductSkeleton key={i} />)}</div>
+      ) : filtered.length === 0 ? (
+        <EmptyState icon={Search} title="No products found" description="Try a different word, or clear the filters." />
+      ) : (
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 sm:gap-4">
+          {filtered.map(item => <ProductItem key={item._id} id={item._id} image={item.image} name={item.name} price={item.price} />)}
+        </div>
+      )}
     </div>
+  );
+}
+
+// useSearchParams needs a Suspense boundary
+export default function Collection() {
+  return (
+    <Suspense fallback={<div className="page"><div className="skeleton h-40 rounded-2xl" /></div>}>
+      <Catalogue />
+    </Suspense>
   );
 }

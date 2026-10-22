@@ -1,75 +1,133 @@
 import cartModel from "../models/cartModel.js";
 import mealPlanModel from "../models/mealPlanModel.js";
-import storeModel from "../models/storeModel.js";
+import productModel from "../models/productModel.js";
+import userModel from "../models/userModel.js";
 import asyncHandler from "../utils/asyncHandler.js";
+import HttpError from "../utils/httpError.js";
+import { convertQuantity, nameVariants, normalizeName } from "../utils/units.js";
+import { findDeliveringStores, publicStore } from "../utils/shops.js";
+import { parseLocation } from "./productController.js";
+import { round2 } from "../utils/orders.js";
+import { WHOLE_NUMBER_UNITS } from "../config/constants.js";
 
-const generateCart = asyncHandler(async (req, res) => {
-    const { mealPlanId } = req.body;
-
-    const plan = await mealPlanModel.findById(mealPlanId).populate({
-        path: 'schedule.recipe',
-        select: 'ingredients'
-    });
-
-    if (!plan) return res.status(404).json({ success: false, message: "Meal plan not found" });
-
-    // Consolidate ingredients
-    const ingredientMap = new Map();
-    plan.schedule.forEach(slot => {
-        if (slot.recipe && slot.recipe.ingredients) {
-            slot.recipe.ingredients.forEach(ing => {
-                const key = `${ing.name.toLowerCase()}_${ing.unit}`;
-                if (ingredientMap.has(key)) {
-                    ingredientMap.get(key).totalQuantity += ing.quantity;
-                } else {
-                    ingredientMap.set(key, { name: ing.name, totalQuantity: ing.quantity, unit: ing.unit });
-                }
-            });
+// Index of catalogue products by every name they can be referred to by
+const buildProductIndex = (products) => {
+    const index = new Map();
+    for (const product of products) {
+        for (const name of [product.name, product.nameBn, ...(product.aliases || [])].filter(Boolean)) {
+            const key = normalizeName(name);
+            if (!index.has(key)) index.set(key, product);
         }
+    }
+    return index;
+};
+
+const findProduct = (ingredient, productsById, index) => {
+    if (ingredient.product) return productsById.get(ingredient.product.toString());
+    for (const variant of nameVariants(ingredient.name)) {
+        if (index.has(variant)) return index.get(variant);
+    }
+    return null;
+};
+
+// Builds the grocery list for the user's own meal plan, matching ingredients to catalogue products
+const generateCart = asyncHandler(async (req, res) => {
+    const plan = await mealPlanModel.findOne({ _id: req.body.mealPlanId, user: req.user._id }).populate({
+        path: 'schedule.recipe',
+        select: 'ingredients',
     });
+    if (!plan) throw new HttpError(404, "Meal plan not found");
 
-    const consolidatedItems = Array.from(ingredientMap.values());
+    const products = await productModel.find({}).select('name nameBn aliases unit');
+    const productsById = new Map(products.map(p => [p._id.toString(), p]));
+    const index = buildProductIndex(products);
 
-    // Basic mapping: find a store that has the item (simplistic MVP logic)
-    // In reality, this would search across stores or let users choose a store.
-    const defaultStore = await storeModel.findOne({ status: 'Active' });
-    
-    if (defaultStore) {
-        consolidatedItems.forEach(item => {
-            // Find in store inventory
-            const storeItem = defaultStore.inventory.find(i => i.name.toLowerCase() === item.name.toLowerCase());
-            if (storeItem) {
-                item.shopkeeperId = defaultStore._id;
-                item.priceEstimate = storeItem.price * item.totalQuantity;
+    const items = new Map();
+    const unmatched = new Map();
+    for (const slot of plan.schedule) {
+        for (const ing of slot.recipe?.ingredients || []) {
+            if (ing.optional) continue;
+            const product = findProduct(ing, productsById, index);
+            if (!product) {
+                const key = `${normalizeName(ing.name)}_${ing.unit}`;
+                const entry = unmatched.get(key) || { name: ing.name, quantity: 0, unit: ing.unit };
+                entry.quantity += ing.quantity;
+                unmatched.set(key, entry);
+                continue;
             }
-        });
+            // Amounts in units that can't be converted (e.g. "2 tbsp" of oil sold per litre) count as one unit
+            const quantity = convertQuantity(ing.quantity, ing.unit, product.unit) ?? 1;
+            const entry = items.get(product._id.toString()) || { product: product._id, name: product.name, unit: product.unit, quantity: 0 };
+            entry.quantity += quantity;
+            items.set(product._id.toString(), entry);
+        }
     }
 
-    const totalEstimate = consolidatedItems.reduce((acc, curr) => acc + (curr.priceEstimate || 0), 0);
+    const groceryItems = [...items.values()].map(item => ({
+        ...item,
+        quantity: WHOLE_NUMBER_UNITS.includes(item.unit) ? Math.ceil(item.quantity) : Math.max(round2(item.quantity), 0.01),
+    }));
 
-    const cart = new cartModel({
-        user: req.user._id,
-        items: consolidatedItems,
-        totalEstimatedPrice: totalEstimate
-    });
+    const cart = await cartModel.findOneAndUpdate(
+        { user: req.user._id },
+        { user: req.user._id, mealPlan: plan._id, items: groceryItems, unmatched: [...unmatched.values()] },
+        { new: true, upsert: true, sort: { createdAt: -1 } }
+    );
+    await cartModel.deleteMany({ user: req.user._id, _id: { $ne: cart._id } });
 
-    await cart.save();
-    res.json({ success: true, message: "Cart generated successfully", cart });
+    res.json({ success: true, message: "Grocery list ready", cart });
 });
 
-const updateCart = asyncHandler(async (req, res) => {
-    const { cartId, items } = req.body;
-    
-    // Recalculate total estimate
-    const totalEstimate = items.reduce((acc, curr) => acc + (curr.priceEstimate || 0), 0);
+// Prices the unchecked items at every shop that delivers to the user, best coverage first
+const quoteShops = async (cart, location) => {
+    const wanted = cart.items.filter(i => !i.checked);
+    const nearby = await findDeliveringStores(location);
 
-    const cart = await cartModel.findByIdAndUpdate(cartId, { items, totalEstimatedPrice: totalEstimate }, { new: true });
-    
-    res.json({ success: true, cart });
-});
+    return nearby.map(({ store, distanceKm }) => {
+        const inventory = new Map(store.inventory.filter(i => i.inStock).map(i => [i.product.toString(), i.price]));
+        let total = 0;
+        const available = [];
+        const missing = [];
+        for (const item of wanted) {
+            const price = inventory.get(item.product.toString());
+            if (price === undefined) {
+                missing.push(item.name);
+            } else {
+                total += price * item.quantity;
+                available.push(item.product);
+            }
+        }
+        return publicStore(store, { distanceKm, total: round2(total), available, missing, coverage: wanted.length ? available.length / wanted.length : 0 });
+    }).sort((a, b) => b.coverage - a.coverage || a.total - b.total);
+};
 
+// The grocery list plus shop quotes for ?lat&lng (or the address saved on the profile)
 const getCart = asyncHandler(async (req, res) => {
     const cart = await cartModel.findOne({ user: req.user._id }).sort({ createdAt: -1 });
+    if (!cart) return res.json({ success: true, cart: null, quotes: [] });
+
+    let location = parseLocation(req.query);
+    if (!location) {
+        const user = await userModel.findById(req.user._id).select('address.location');
+        const saved = user.address?.location;
+        if (saved?.lat !== undefined && saved?.lng !== undefined) location = { lat: saved.lat, lng: saved.lng };
+    }
+
+    const quotes = location ? await quoteShops(cart, location) : [];
+    res.json({ success: true, cart, quotes, hasLocation: Boolean(location) });
+});
+
+// Only the "already have it" checkbox can be changed by the client
+const updateCart = asyncHandler(async (req, res) => {
+    const cart = await cartModel.findOne({ user: req.user._id }).sort({ createdAt: -1 });
+    if (!cart) throw new HttpError(404, "Grocery list not found");
+
+    const checkedById = new Map(req.body.items.map(i => [i._id, i.checked]));
+    cart.items.forEach(item => {
+        if (checkedById.has(item._id.toString())) item.checked = checkedById.get(item._id.toString());
+    });
+    await cart.save();
+
     res.json({ success: true, cart });
 });
 

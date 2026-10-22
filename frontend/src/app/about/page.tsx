@@ -1,70 +1,48 @@
-export const revalidate = 0;
+import Link from "next/link";
+import { Store, CalendarDays, Wallet, Handshake } from "lucide-react";
+import PageHeader from "../../components/ui/PageHeader";
+
+const VALUES = [
+  { icon: Store, title: "Local shops first", desc: "Your neighbourhood mudi dokan knows you. We help them reach more families instead of replacing them." },
+  { icon: CalendarDays, title: "Plan, then shop", desc: "Deciding what to cook comes first. Your bazar list follows from your meal plan, so less is wasted." },
+  { icon: Wallet, title: "Fair, clear prices", desc: "You see each shop's own price before you order, and only pay for what is delivered." },
+  { icon: Handshake, title: "Trust both ways", desc: "Shops are verified before they go live, and customers rate every delivery." },
+];
 
 export default function About() {
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
-      {/* Hero */}
-      <div className="text-center max-w-2xl mx-auto mb-16">
-        <p className="section-subtitle">Our Story</p>
-        <h1 className="section-title mb-4">About Khabari</h1>
-        <p className="text-gray-500 leading-relaxed">
-          We're passionate about bringing fresh, quality groceries directly to your door. 
-          Founded in Dhaka, we believe everyone deserves access to the finest produce at fair prices.
-        </p>
-      </div>
+    <div className="page page-medium">
+      <PageHeader
+        eyebrow="About us"
+        title="Making daily bazar easier for every family"
+        description="Khabari is a Dhaka-made platform that connects households with the trusted grocery shops around them."
+      />
 
-      {/* Image + Mission */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-16 items-center mb-20">
-        <div className="rounded-3xl overflow-hidden shadow-xl aspect-[4/3] bg-gray-100">
-          <img
-            src="https://images.unsplash.com/photo-1488459716781-31db52582fe9?w=800&q=80"
-            alt="Fresh produce"
-            className="w-full h-full object-cover"
-          />
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 lg:gap-10 items-center mb-10">
+        <div className="rounded-2xl overflow-hidden aspect-[4/3] bg-stone-100">
+          <img src="https://images.unsplash.com/photo-1488459716781-31db52582fe9?w=900&q=80" alt="Fresh vegetables at a local market" className="w-full h-full object-cover" />
         </div>
-        <div>
-          <h2 className="text-2xl font-bold text-gray-900 mb-4">Our Mission</h2>
-          <p className="text-gray-600 leading-relaxed mb-6">
-            Delivering fresh, high-quality groceries with exceptional service — making everyday shopping 
-            convenient, affordable, and enjoyable for our community.
-          </p>
-          <p className="text-gray-600 leading-relaxed">
-            We work directly with local farmers and suppliers to ensure that everything you receive 
-            is as fresh as possible. From field to your table, quality is our top priority.
-          </p>
-          <div className="mt-8 grid grid-cols-2 gap-6">
-            {[
-              { value: "2019", label: "Founded" },
-              { value: "10K+", label: "Happy Customers" },
-              { value: "500+", label: "Products" },
-              { value: "2hrs", label: "Avg Delivery" },
-            ].map(stat => (
-              <div key={stat.label} className="bg-orange-50 rounded-2xl p-4">
-                <p className="text-2xl font-extrabold text-orange-600">{stat.value}</p>
-                <p className="text-xs text-gray-500 mt-1">{stat.label}</p>
-              </div>
-            ))}
-          </div>
+        <div className="space-y-4 text-stone-700">
+          <h2 className="text-xl font-bold text-stone-900">Why we built Khabari</h2>
+          <p>Every day, millions of families ask the same question: what should we cook today, and what do we need to buy? Prices keep rising, and the trips to the bazar add up.</p>
+          <p>Khabari helps you plan the week&apos;s meals around your budget, turns them into one bazar list, and shows which nearby shops have everything and at what price. The shop delivers, and you pay in cash or online.</p>
+          <p>For shopkeepers, Khabari is a simple way to take orders from their phone, manage prices and keep their baki khata digital.</p>
+          <Link href="/partner" className="btn-secondary">Partner with us</Link>
         </div>
       </div>
 
-      {/* Values */}
-      <div className="bg-gradient-to-br from-orange-50 to-emerald-50 rounded-3xl p-10">
-        <h2 className="text-2xl font-bold text-gray-900 text-center mb-10">Our Values</h2>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
-          {[
-            { icon: "🌿", title: "Freshness First", desc: "We source only the freshest products and quality-check every item before delivery." },
-            { icon: "🤝", title: "Community", desc: "We support local farmers and suppliers, keeping money in the community." },
-            { icon: "♻️", title: "Sustainability", desc: "Eco-friendly packaging and zero food waste policies guide everything we do." },
-          ].map(v => (
-            <div key={v.title} className="text-center">
-              <div className="text-4xl mb-4">{v.icon}</div>
-              <h3 className="font-bold text-gray-900 mb-2">{v.title}</h3>
-              <p className="text-sm text-gray-600 leading-relaxed">{v.desc}</p>
+      <h2 className="text-xl font-bold text-stone-900 mb-4">What we care about</h2>
+      <ul className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        {VALUES.map(({ icon: Icon, title, desc }) => (
+          <li key={title} className="panel p-5 flex gap-4">
+            <span className="w-11 h-11 rounded-xl bg-orange-50 text-orange-600 flex items-center justify-center flex-shrink-0"><Icon className="w-6 h-6" aria-hidden /></span>
+            <div>
+              <h3 className="font-bold text-stone-900">{title}</h3>
+              <p className="text-gray-500 mt-1">{desc}</p>
             </div>
-          ))}
-        </div>
-      </div>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

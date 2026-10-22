@@ -5,6 +5,14 @@ import nextTs from "eslint-config-next/typescript";
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
+  {
+    rules: {
+      // Restoring state from localStorage and fetch-then-set flows legitimately set state in effects
+      "react-hooks/set-state-in-effect": "warn",
+      // Plain <img> is used for Cloudinary/remote images that are already optimised
+      "@next/next/no-img-element": "off",
+    },
+  },
   // Override default ignores of eslint-config-next.
   globalIgnores([
     // Default ignores of eslint-config-next:

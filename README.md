@@ -1,0 +1,104 @@
+# Khabari
+
+Khabari helps Bangladeshi households plan the week's meals on a budget, turns the plan into a priced *bazar* (grocery) list, and gets it delivered by trusted neighbourhood shops nearby. Shops get a digital storefront, an order inbox, their own riders and a digital *baki khata* (credit ledger).
+
+| App | Path | Stack | Dev URL |
+| --- | --- | --- | --- |
+| API | `backend/` | Express, MongoDB (Mongoose), Socket.io, Zod, Groq (AI), Cloudinary (images), Resend (email), SSLCommerz (payments) | http://localhost:5005 |
+| Customer, shop and rider site | `frontend/` | Next.js 16, React 19, Tailwind 4, TanStack Query, Leaflet | http://localhost:3000 |
+| Admin panel | `admin/` | Next.js 16, React 19, Tailwind 3, TanStack Query | http://localhost:5174 |
+
+## Prerequisites
+
+- Node.js 20.9 or newer
+- MongoDB (local `mongod` or MongoDB Atlas). Shop search uses a geospatial index, which Mongoose creates on start.
+- [Resend](https://resend.com) account with a verified domain, for verification and order emails (optional in development: codes are printed in the API console)
+- [SSLCommerz](https://developer.sslcommerz.com/registration/) sandbox or live store, for online payments (optional: without it, only cash on delivery is offered)
+- [Cloudinary](https://cloudinary.com) account for product, recipe and shop photos (optional)
+- [Groq](https://console.groq.com/keys) API key for the AI meal planner (optional)
+
+## Setup
+
+```bash
+# 1. Install dependencies for all three apps
+npm run install:all
+
+# 2. Create the environment files, then fill them in
+cp backend/.env.example backend/.env
+cp frontend/.env.example frontend/.env
+cp admin/.env.example admin/.env
+
+# 3. (Optional) Seed the default grocery categories
+npm run seed:categories
+
+# 4. Start the API, customer site and admin panel together
+npm run dev
+```
+
+At minimum `backend/.env` needs `MONGODB_URI`, `JWT_SECRET`, `ADMIN_EMAIL` and `ADMIN_PASSWORD`. Every variable is documented in the `.env.example` files.
+
+### Email
+
+Emails are sent through Resend's HTTPS API (not SMTP), so they work on hosts that block SMTP ports. Set `RESEND_API_KEY` (a "sending access" key is enough) and `EMAIL_FROM` using your verified domain.
+
+### Online payments (SSLCommerz)
+
+Set `SSLCOMMERZ_STORE_ID`, `SSLCOMMERZ_STORE_PASSWORD` and keep `SSLCOMMERZ_IS_LIVE=false` for the sandbox. `BACKEND_URL` must be reachable by SSLCommerz in production (it calls `/api/payment/ipn`), and `FRONTEND_URL` is where customers return after paying. Every payment is checked with SSLCommerz's validation API before an order is marked paid.
+
+Refunds (for rejected or cancelled orders that were paid online, or items a shop couldn't supply) are listed in the admin panel. Send the money from the SSLCommerz merchant panel, then click **Mark refunded**.
+
+## Roles
+
+| Role | How to get it | What they can do |
+| --- | --- | --- |
+| **Customer** | Sign up with email (verified by a 6-digit code). Phone number and address are optional and editable on the profile. | Browse shops near them, order (cash or online), plan meals, get bazar lists, share recipes, post bounties, rate shops, see their *baki* with shops |
+| **Shopkeeper** | A verified customer applies at **/partner** (shop details, map pin, NID, optional trade licence, photos). The admin approves it in **Shops & Applications**. | Set prices for catalogue products, accept or reject orders (or accept without missing items), assign riders or deliver themselves, collect riders' cash, track sales, keep a *baki khata* |
+| **Rider** | Invited by a shopkeeper by email; accepts the invitation from their profile. Riders deliver for one shop. | See assigned deliveries, update status, share live location, see cash to hand over |
+| **Admin** | The single account in `ADMIN_EMAIL` / `ADMIN_PASSWORD` | Review shop applications, suspend shops, manage the catalogue and categories, moderate recipes, view all orders, record refunds, read contact messages |
+
+The shopkeeper and rider screens and the main navigation can be switched to Bangla with the language button in the header.
+
+## How the main flows work
+
+- **One shop per order.** Customers set a delivery location (map pin on their profile, or a guest location). They only see shops whose delivery radius covers them and that are open. Prices come from that shop's inventory; the server recalculates every total.
+- **Catalogue.** The admin manages one product catalogue (with Bangla names and aliases such as *chal* for rice). Shops pick the products they sell and set their own price per unit and stock.
+- **Meal plan → bazar list → order.** Recipe ingredients are matched to catalogue products (by link or by name/alias), amounts are added up in each product's unit, and nearby shops are compared by how much of the list they stock and what it costs. "Order from this shop" fills the cart.
+- **Order lifecycle.** Pending → Accepted (optionally without unavailable items, which lowers the total) → Preparing → Out for Delivery → Delivered. Customers can cancel while Pending or Accepted. Online orders reach the shop only after payment succeeds.
+- **Reward points.** 50 points per approved recipe (once per recipe), 5 points for delivered orders of ৳1000 or more. Points can pay for up to 20% of an order's items (`POINT_VALUE_BDT` each) and are returned if the order is cancelled or rejected. Bounty rewards are held from the requester's balance until a submission is accepted.
+- **Live updates.** The browser opens an authenticated Socket.io connection. Notifications, new-order alerts for shops and the rider's live location only reach the people they belong to.
+
+## Testing
+
+```bash
+npm test          # backend API and unit tests (no database needed)
+npm run lint      # lint the frontend and admin apps
+npm run build     # production builds of the frontend and admin apps
+```
+
+## API overview
+
+All routes are under `/api`. Authenticated routes expect the login token in a `token` header (or `Authorization: Bearer <token>`). Ordering, posting recipes and bounties, and applying for a shop require a verified email.
+
+| Area | Routes |
+| --- | --- |
+| Account | `POST /user/register`, `/login`, `/verify-email`, `/resend-verification`, `/forgot-password`, `/reset-password`; `GET/PUT /user/profile`, `PUT /user/email`, `PUT /user/password`, `GET /user/notifications`, `PUT /user/notifications/read`, `GET /user/khata`, `GET /user/rider-invites` |
+| Shops (public) | `GET /stores/nearby?lat&lng`, `GET /stores/:id` |
+| Catalogue | `GET /product/list` (`?storeId` for a shop's prices, `?q` search), `GET /product/:id`, `GET /product/:id/offers?lat&lng`; admin: `POST /product/add`, `/update`, `/remove` |
+| Categories | `GET /category/list`; admin: `POST /category/add`, `/update`, `/remove` |
+| Orders | `GET /order/fees`, `POST /order/place`, `GET /order/my`, `POST /order/cancel` |
+| Payments | `POST /payment/init`; SSLCommerz callbacks `POST /payment/success`, `/fail`, `/cancel`, `/ipn` |
+| Partner shops | `POST /shopkeeper/apply`, `GET /shopkeeper/application`, `POST /shopkeeper/review` |
+| Shop dashboard | `GET/PUT /shopkeeper/store`, `PUT /shopkeeper/inventory`, `PUT/DELETE /shopkeeper/inventory/item`, `POST/DELETE /shopkeeper/riders/invite`, `DELETE /shopkeeper/riders`, `GET /shopkeeper/orders`, `PUT /shopkeeper/orders/accept`, `/reject`, `/assign`, `/status`, `GET /shopkeeper/cash`, `POST /shopkeeper/cash/settle`, `GET /shopkeeper/stats`, `GET /shopkeeper/khata`, `POST /shopkeeper/khata/customer`, `GET /shopkeeper/khata/:customerId`, `POST /shopkeeper/khata/entry` |
+| Riders | `POST /rider/accept`, `POST /rider/decline`, `GET /rider/deliveries`, `PUT /rider/status` |
+| Recipes | `GET /recipe/feed`, `GET /recipe/:id`, `POST /recipe/upload`, `GET /recipe/mine`, `GET /recipe/saved`, `POST /recipe/:id/like`, `POST /recipe/:id/save` |
+| Planner & bazar list | `GET /planner/my-plan`, `POST /planner/create`, `PUT/DELETE /planner/slot`, `POST /cart/generate`, `GET /cart/my-cart`, `PUT /cart/update` |
+| AI | `POST /ai/suggest-plan`, `POST /ai/refine-plan`, `POST /ai/suggest-variety` |
+| Bounties | `GET /bounty`, `POST /bounty/create`, `/submit`, `/accept`, `/cancel` |
+| Admin | `POST /user/admin` (login); `GET /admin/dashboard`, `/users`, `/recipes`, `/stores`, `/orders`, `/messages`; `PUT /admin/recipe/status`, `/store`, `/order/status`, `/order/refunded`, `/message/read` |
+| Contact | `POST /contact` |
+
+## Not included yet
+
+- Phone number verification (needs a paid SMS provider)
+- Automatic refunds through the SSLCommerz refund API (refunds are recorded manually after sending them)
+- A shared "mess" mode for splitting bazar costs between flatmates
