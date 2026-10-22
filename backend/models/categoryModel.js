@@ -2,9 +2,12 @@ import mongoose from "mongoose";
 
 const categorySchema = new mongoose.Schema({
     name: { type: String, required: true, unique: true },
+    // Shown when the customer reads the site in Bangla
+    nameBn: { type: String, default: "" },
     value: { type: String, required: true, unique: true },
     subCategories: [{
         name: { type: String, required: true },
+        nameBn: { type: String, default: "" },
         value: { type: String, required: true }
     }]
 })

@@ -9,6 +9,7 @@ import { money } from "../../utils/format";
 import LocationPicker from "../../components/LocationPicker";
 import { BadgeCheck, Star, Store, Bike, Handshake, ChevronRight } from "lucide-react";
 import type { ProfileAddress, Recipe } from "../../types";
+import { useT } from "../../i18n";
 
 const STATUS_STYLE: Record<string, string> = {
   Approved: "badge-green",
@@ -45,6 +46,7 @@ export default function UserProfile() {
   const [emailForm, setEmailForm] = useState({ newEmail: "", password: "" });
   const [passwords, setPasswords] = useState({ currentPassword: "", newPassword: "" });
   const [saving, setSaving] = useState(false);
+  const t = useT();
 
   const [myRecipes, setMyRecipes] = useState<Recipe[]>([]);
   const [savedRecipes, setSavedRecipes] = useState<Recipe[]>([]);
@@ -86,9 +88,9 @@ export default function UserProfile() {
         preferences: { dietaryRestrictions, budget, householdSize },
       });
       setUser(res.data.user);
-      toast.success("Profile saved!");
+      toast.success(t("profile.saved"));
     } catch (err) {
-      toast.error(getErrorMessage(err, "Failed to save profile"));
+      toast.error(getErrorMessage(err, t("profile.saveFailed")));
     } finally {
       setSaving(false);
     }
@@ -103,7 +105,7 @@ export default function UserProfile() {
       toast.success(res.data.message);
       navigate.push("/verify-email");
     } catch (err) {
-      toast.error(getErrorMessage(err, "Failed to change email"));
+      toast.error(getErrorMessage(err, t("profile.emailFailed")));
     }
   };
 
@@ -112,9 +114,9 @@ export default function UserProfile() {
     try {
       await axiosInstance.put("/api/user/password", passwords);
       setPasswords({ currentPassword: "", newPassword: "" });
-      toast.success("Password changed");
+      toast.success(t("profile.passwordChanged"));
     } catch (err) {
-      toast.error(getErrorMessage(err, "Failed to change password"));
+      toast.error(getErrorMessage(err, t("profile.passwordFailed")));
     }
   };
 
@@ -153,22 +155,22 @@ export default function UserProfile() {
           <p className="flex flex-wrap items-center gap-x-2 text-gray-500">
             <span className="truncate">{user.email}</span>
             {user.emailVerified
-              ? <span className="inline-flex items-center gap-1 text-green-700 font-semibold"><BadgeCheck className="w-4 h-4" aria-hidden />Verified</span>
-              : <Link href="/verify-email" className="text-amber-800 font-semibold underline">Verify now</Link>}
+              ? <span className="inline-flex items-center gap-1 text-green-700 font-semibold"><BadgeCheck className="w-4 h-4" aria-hidden />{t("profile.verified")}</span>
+              : <Link href="/verify-email" className="text-amber-800 font-semibold underline">{t("profile.verifyNow")}</Link>}
           </p>
-          <p className="inline-flex items-center gap-1.5 font-semibold text-orange-700 mt-1"><Star className="w-4 h-4" aria-hidden />{user.points} reward points{user.role !== "user" ? ` · ${user.role === "delivery" ? "Rider" : "Shopkeeper"}` : ""}</p>
+          <p className="inline-flex items-center gap-1.5 font-semibold text-orange-700 mt-1"><Star className="w-4 h-4" aria-hidden />{t("profile.points", { points: user.points })}{user.role !== "user" ? ` · ${t(user.role === "delivery" ? "profile.role.delivery" : "profile.role.shopkeeper")}` : ""}</p>
         </div>
       </div>
 
       {invites.length > 0 && (
-        <Section title="Delivery invitations">
+        <Section title={t("profile.invites")}>
           <div className="space-y-3">
             {invites.map(invite => (
               <div key={invite._id} className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-xl bg-orange-50 border border-orange-200">
-                <p className="flex items-center gap-2"><Bike className="w-5 h-5 text-orange-600 flex-shrink-0" aria-hidden /><span><b>{invite.storeName}</b> ({invite.address.area || invite.address.city}) wants you to deliver their orders.</span></p>
+                <p className="flex items-center gap-2"><Bike className="w-5 h-5 text-orange-600 flex-shrink-0" aria-hidden /><span>{t("profile.inviteText", { shop: invite.storeName, place: invite.address.area || invite.address.city })}</span></p>
                 <div className="flex gap-2">
-                  <button onClick={() => respondToInvite(invite._id, true)} className="btn-primary btn-sm">Accept</button>
-                  <button onClick={() => respondToInvite(invite._id, false)} className="btn-secondary btn-sm">Decline</button>
+                  <button onClick={() => respondToInvite(invite._id, true)} className="btn-primary btn-sm">{t("profile.accept")}</button>
+                  <button onClick={() => respondToInvite(invite._id, false)} className="btn-secondary btn-sm">{t("profile.decline")}</button>
                 </div>
               </div>
             ))}
@@ -177,105 +179,105 @@ export default function UserProfile() {
       )}
 
       <form onSubmit={saveProfile} className="space-y-8">
-        <Section title="Personal details" description="Used for deliveries. Your phone number is optional.">
+        <Section title={t("profile.personal")} description={t("profile.personalHint")}>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <Label>Name</Label>
+              <Label>{t("profile.name")}</Label>
               <input required value={name} maxLength={60} onChange={e => setName(e.target.value)} className="input-field" />
             </div>
             <div>
-              <Label>Mobile number (optional)</Label>
+              <Label>{t("profile.phone")}</Label>
               <input type="tel" value={phone} onChange={e => setPhone(e.target.value)} className="input-field" placeholder="01XXXXXXXXX" />
             </div>
           </div>
         </Section>
 
-        <Section title="Delivery address" description="Pin your home so we can show shops that deliver to you.">
+        <Section title={t("profile.address")} description={t("profile.addressHint")}>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="sm:col-span-2">
-              <Label>House, road</Label>
-              <input value={address.street} maxLength={200} onChange={e => setAddress({ ...address, street: e.target.value })} className="input-field" placeholder="House 12, Road 5" />
+              <Label>{t("profile.street")}</Label>
+              <input value={address.street} maxLength={200} onChange={e => setAddress({ ...address, street: e.target.value })} className="input-field" placeholder={t("profile.streetPlaceholder")} />
             </div>
             <div>
-              <Label>Area</Label>
-              <input value={address.area} maxLength={80} onChange={e => setAddress({ ...address, area: e.target.value })} className="input-field" placeholder="e.g. Badda" />
+              <Label>{t("profile.area")}</Label>
+              <input value={address.area} maxLength={80} onChange={e => setAddress({ ...address, area: e.target.value })} className="input-field" placeholder={t("profile.areaPlaceholder")} />
             </div>
             <div>
-              <Label>City</Label>
+              <Label>{t("profile.city")}</Label>
               <input value={address.city} maxLength={60} onChange={e => setAddress({ ...address, city: e.target.value })} className="input-field" />
             </div>
             <div>
-              <Label>Postcode</Label>
+              <Label>{t("profile.postcode")}</Label>
               <input value={address.postcode} maxLength={10} onChange={e => setAddress({ ...address, postcode: e.target.value })} className="input-field" />
             </div>
             <div>
-              <Label>Delivery notes</Label>
-              <input value={address.notes} maxLength={300} onChange={e => setAddress({ ...address, notes: e.target.value })} className="input-field" placeholder="Landmark, floor..." />
+              <Label>{t("profile.notes")}</Label>
+              <input value={address.notes} maxLength={300} onChange={e => setAddress({ ...address, notes: e.target.value })} className="input-field" placeholder={t("profile.notesPlaceholder")} />
             </div>
             <div className="sm:col-span-2">
-              <Label>Pin your home on the map</Label>
+              <Label>{t("profile.pin")}</Label>
               <LocationPicker value={address.location || null} onChange={location => setAddress({ ...address, location })} />
             </div>
           </div>
         </Section>
 
-        <Section title="Household and meal planning" description="Helps the AI planner suggest the right amounts and recipes.">
+        <Section title={t("profile.household")} description={t("profile.householdHint")}>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <Label>People in your household</Label>
+              <Label>{t("profile.people")}</Label>
               <input type="number" min={1} max={30} value={householdSize} onChange={e => setHouseholdSize(Math.max(1, Number(e.target.value)))} className="input-field" />
             </div>
             <div>
-              <Label>Weekly food budget (৳, 0 = no limit)</Label>
+              <Label>{t("profile.budget")}</Label>
               <input type="number" min={0} value={budget} onChange={e => setBudget(Math.max(0, Number(e.target.value)))} className="input-field" />
             </div>
             <div className="sm:col-span-2">
-              <Label>Dietary restrictions (type and press Enter)</Label>
+              <Label>{t("profile.diet")}</Label>
               <div className="border border-gray-300 rounded-xl p-3 flex flex-wrap gap-2 focus-within:border-orange-500">
                 {dietaryRestrictions.map(tag => (
                   <span key={tag} className="bg-gray-100 text-gray-700 px-3 py-1 rounded-full text-sm font-medium flex items-center gap-2">
                     {tag}
-                    <button type="button" onClick={() => setDietaryRestrictions(dietaryRestrictions.filter(t => t !== tag))} className="text-gray-400 hover:text-red-500" aria-label={`Remove ${tag}`}>×</button>
+                    <button type="button" onClick={() => setDietaryRestrictions(dietaryRestrictions.filter(t => t !== tag))} className="text-gray-400 hover:text-red-500" aria-label={t("profile.removeTag", { tag })}>×</button>
                   </span>
                 ))}
-                <input value={dietaryInput} maxLength={40} onChange={e => setDietaryInput(e.target.value)} onKeyDown={addTag} placeholder="e.g. No beef" className="flex-1 outline-none min-w-[120px] bg-transparent" />
+                <input value={dietaryInput} maxLength={40} onChange={e => setDietaryInput(e.target.value)} onKeyDown={addTag} placeholder={t("profile.dietPlaceholder")} className="flex-1 outline-none min-w-[120px] bg-transparent" />
               </div>
             </div>
           </div>
         </Section>
 
-        <button type="submit" disabled={saving} className="btn-primary btn-lg btn-block">{saving ? "Saving..." : "Save changes"}</button>
+        <button type="submit" disabled={saving} className="btn-primary btn-lg btn-block">{saving ? t("profile.saving") : t("profile.save")}</button>
       </form>
 
-      <Section title="Shop partnership">
+      <Section title={t("profile.partnership")}>
         {application ? (
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="flex items-center gap-2 text-stone-700"><Store className="w-5 h-5 text-orange-600" aria-hidden /><span>
-              <b>{application.storeName}</b> — {application.status === "Active" ? "approved and live" : application.status === "Pending" ? "under review" : application.status.toLowerCase()}
+              <b>{application.storeName}</b> · {t(`profile.app.${application.status as "Active"}`)}
               {application.rejectReason ? `: ${application.rejectReason}` : ""}
             </span></p>
             <Link href={application.status === "Active" ? "/shopkeeper" : "/partner"} className="btn-secondary btn-sm">
-              {application.status === "Active" ? "Open my shop" : "View application"}<ChevronRight className="w-4 h-4" aria-hidden />
+              {application.status === "Active" ? t("profile.openShop") : t("profile.viewApplication")}<ChevronRight className="w-4 h-4" aria-hidden />
             </Link>
           </div>
         ) : user.role === "delivery" ? (
-          <Link href="/delivery" className="btn-secondary"><Bike className="w-5 h-5" aria-hidden />Open my deliveries</Link>
+          <Link href="/delivery" className="btn-secondary"><Bike className="w-5 h-5" aria-hidden />{t("profile.openDeliveries")}</Link>
         ) : (
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-gray-500">Run a grocery shop? Get orders from families nearby.</p>
-            <Link href="/partner" className="btn-secondary btn-sm"><Handshake className="w-4 h-4" aria-hidden />Become a partner</Link>
+            <p className="text-gray-500">{t("profile.runShop")}</p>
+            <Link href="/partner" className="btn-secondary btn-sm"><Handshake className="w-4 h-4" aria-hidden />{t("profile.becomePartner")}</Link>
           </div>
         )}
       </Section>
 
       {khata.length > 0 && (
-        <Section title="My baki (credit) with shops">
+        <Section title={t("profile.khata")}>
           <ul className="divide-y divide-gray-100">
             {khata.map(account => (
               <li key={account._id} className="py-3 flex justify-between text-sm">
-                <span>{account.store?.storeName || "Shop"}</span>
+                <span>{account.store?.storeName || t("profile.shop")}</span>
                 <span className={account.balance > 0 ? "font-bold text-red-600" : "text-gray-500"}>
-                  {account.balance > 0 ? `You owe ${money(account.balance)}` : account.balance < 0 ? `Advance ${money(-account.balance)}` : "Settled"}
+                  {account.balance > 0 ? t("profile.youOwe", { amount: money(account.balance) }) : account.balance < 0 ? t("profile.advance", { amount: money(-account.balance) }) : t("profile.settled")}
                 </span>
               </li>
             ))}
@@ -283,30 +285,31 @@ export default function UserProfile() {
         </Section>
       )}
 
-      <Section title="Email">
+      <Section title={t("profile.email")}>
         <form onSubmit={changeEmail} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <input type="email" required placeholder="New email" className="input-field" value={emailForm.newEmail} onChange={e => setEmailForm({ ...emailForm, newEmail: e.target.value })} autoComplete="email" />
-          <input type="password" required placeholder="Your password" className="input-field" value={emailForm.password} onChange={e => setEmailForm({ ...emailForm, password: e.target.value })} autoComplete="current-password" />
-          <button type="submit" className="btn-secondary sm:col-span-2">Change email</button>
-          <p className="text-xs text-gray-500 sm:col-span-2">We&apos;ll send a code to the new address to verify it.</p>
+          <input type="email" required placeholder={t("profile.newEmail")} className="input-field" value={emailForm.newEmail} onChange={e => setEmailForm({ ...emailForm, newEmail: e.target.value })} autoComplete="email" />
+          <input type="password" required placeholder={t("profile.yourPassword")} className="input-field" value={emailForm.password} onChange={e => setEmailForm({ ...emailForm, password: e.target.value })} autoComplete="current-password" />
+          <button type="submit" className="btn-secondary sm:col-span-2">{t("profile.changeEmail")}</button>
+          <p className="text-xs text-gray-500 sm:col-span-2">{t("profile.emailHint")}</p>
         </form>
       </Section>
 
-      <Section title="Change password">
+      <Section title={t("profile.password")}>
         <form onSubmit={changePassword} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <input type="password" required autoComplete="current-password" placeholder="Current password" className="input-field" value={passwords.currentPassword} onChange={e => setPasswords({ ...passwords, currentPassword: e.target.value })} />
-          <input type="password" required minLength={8} autoComplete="new-password" placeholder="New password (min 8)" className="input-field" value={passwords.newPassword} onChange={e => setPasswords({ ...passwords, newPassword: e.target.value })} />
-          <button type="submit" className="btn-secondary sm:col-span-2">Update password</button>
+          <input type="password" required autoComplete="current-password" placeholder={t("profile.currentPassword")} className="input-field" value={passwords.currentPassword} onChange={e => setPasswords({ ...passwords, currentPassword: e.target.value })} />
+          <input type="password" required minLength={8} autoComplete="new-password" placeholder={t("profile.newPassword")} className="input-field" value={passwords.newPassword} onChange={e => setPasswords({ ...passwords, newPassword: e.target.value })} />
+          <button type="submit" className="btn-secondary sm:col-span-2">{t("profile.updatePassword")}</button>
         </form>
       </Section>
 
-      <RecipeList title="My recipes" recipes={myRecipes} showStatus empty={<>You haven&apos;t shared a recipe yet. <Link href="/recipe/upload" className="text-orange-700 font-semibold hover:underline">Share one</Link></>} />
-      <RecipeList title="Saved recipes" recipes={savedRecipes} empty={<>Save recipes from the <Link href="/recipes" className="text-orange-700 font-semibold hover:underline">recipe feed</Link> to find them here.</>} />
+      <RecipeList title={t("profile.myRecipes")} recipes={myRecipes} showStatus empty={<>{t("profile.noRecipes")} <Link href="/recipe/upload" className="text-orange-700 font-semibold hover:underline">{t("profile.shareOne")}</Link></>} />
+      <RecipeList title={t("profile.savedRecipes")} recipes={savedRecipes} empty={<>{t("profile.noSavedStart")} <Link href="/recipes" className="text-orange-700 font-semibold hover:underline">{t("profile.recipeFeed")}</Link> {t("profile.noSavedEnd")}</>} />
     </div>
   );
 }
 
 function RecipeList({ title, recipes, showStatus, empty }: { title: string; recipes: Recipe[]; showStatus?: boolean; empty: React.ReactNode }) {
+  const t = useT();
   return (
     <Section title={title}>
       {recipes.length === 0 ? (
@@ -316,7 +319,7 @@ function RecipeList({ title, recipes, showStatus, empty }: { title: string; reci
           {recipes.map(r => (
             <li key={r._id} className="py-3 flex items-center justify-between gap-3">
               <Link href={`/recipe/${r._id}`} className="font-semibold text-stone-800 hover:text-orange-700 truncate">{r.title}</Link>
-              {showStatus && <span className={`badge ${STATUS_STYLE[r.status]}`}>{r.status}</span>}
+              {showStatus && <span className={`badge ${STATUS_STYLE[r.status]}`}>{t(`profile.status.${r.status}`)}</span>}
             </li>
           ))}
         </ul>

@@ -45,10 +45,10 @@ export default function InventoryTab({ store, onChange }: { store: MyShop; onCha
     const value = await dialog.prompt({ title: `${t("shop.add")}: ${product.name}`, label: `${t("shop.yourPrice")} (৳ ${t("shop.per")} ${product.unit})`, defaultValue: String(product.price), inputType: "number", required: true, confirmLabel: t("shop.add") });
     if (value === null) return;
     const price = Number(value);
-    if (!(price > 0)) return toast.error("Price must be greater than 0");
+    if (!(price > 0)) return toast.error(t("shop.priceInvalid"));
     try {
       await axiosInstance.put("/api/shopkeeper/inventory/item", { productId: product._id, price, inStock: true });
-      toast.success(`${product.name} added`);
+      toast.success(t("shop.productAdded", { name: product.name }));
       setQuery("");
       onChange();
     } catch (err) {
@@ -58,13 +58,13 @@ export default function InventoryTab({ store, onChange }: { store: MyShop; onCha
 
   const saveAll = async () => {
     const invalid = changed.find(i => !(Number(rows[i.product._id].price) > 0));
-    if (invalid) return toast.error(`Check the price of ${invalid.product.name}`);
+    if (invalid) return toast.error(t("shop.checkPrice", { name: invalid.product.name }));
     setSaving(true);
     try {
       await axiosInstance.put("/api/shopkeeper/inventory", {
         items: changed.map(i => ({ productId: i.product._id, price: Number(rows[i.product._id].price), inStock: rows[i.product._id].inStock })),
       });
-      toast.success("Prices saved");
+      toast.success(t("shop.pricesSaved"));
       onChange();
     } catch (err) {
       toast.error(getErrorMessage(err));

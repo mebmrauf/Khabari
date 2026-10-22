@@ -5,7 +5,8 @@ import { toast } from "react-toastify";
 import { ShopContext } from "../../context/ShopContext";
 import axiosInstance from "../../utils/axiosInstance";
 import { getErrorMessage } from "../../utils/errors";
-import { apiDayKey, formatDay, nextDays, toDayKey } from "../../utils/dates";
+import { apiDayKey, nextDays, toDayKey } from "../../utils/dates";
+import { useT, useDates, useTranslatorRef } from "../../i18n";
 import PlannerSlotModal from "../../components/PlannerSlotModal";
 import { useDialog } from "../../components/ui/DialogProvider";
 import { Sparkles, ClipboardList, Plus, X } from "lucide-react";
@@ -27,6 +28,10 @@ export default function Planner() {
   const [refining, setRefining] = useState(false);
   const [buildingList, setBuildingList] = useState(false);
   const [picker, setPicker] = useState<{ date: string; mealType: MealType } | null>(null);
+  const t = useT();
+  const translateRef = useTranslatorRef();
+  const dates = useDates();
+  const formatDay = dates.day;
 
   useEffect(() => {
     if (authLoading) return;
@@ -36,9 +41,9 @@ export default function Planner() {
     }
     axiosInstance.get("/api/planner/my-plan")
       .then(res => setPlan(res.data.plan))
-      .catch(err => toast.error(getErrorMessage(err, "Failed to load your plan")))
+      .catch(err => toast.error(getErrorMessage(err, translateRef.current("planner.loadFailed"))))
       .finally(() => setFetching(false));
-  }, [token, authLoading]);
+  }, [token, authLoading, translateRef]);
 
   // Show the saved plan's days if it covers today or later, otherwise the next 7 days
   const days = useMemo(() => {
@@ -60,7 +65,7 @@ export default function Planner() {
 
   const requireLogin = () => {
     if (token) return true;
-    toast.info("Please log in to use the planner");
+    toast.info(t("planner.loginFirst"));
     navigate.push("/login");
     return false;
   };
@@ -76,14 +81,14 @@ export default function Planner() {
 
   const handleGenerateAI = async () => {
     if (!requireLogin()) return;
-    if (plan?.schedule.length && !await dialog.confirm({ title: "Replace your plan?", message: "AI will create a new 7-day plan. Your current meals will be replaced.", confirmLabel: "Create new plan" })) return;
+    if (plan?.schedule.length && !await dialog.confirm({ title: t("planner.replaceTitle"), message: t("planner.replaceText"), confirmLabel: t("planner.replaceConfirm") })) return;
     setGenerating(true);
     try {
       const response = await axiosInstance.post("/api/ai/suggest-plan", { days: 7, mealsPerDay: 3, startDate: toDayKey(new Date()) });
       await saveAiPlan(response.data);
-      toast.success("AI generated a meal plan!");
+      toast.success(t("planner.generated"));
     } catch (err) {
-      toast.error(getErrorMessage(err, "AI generation failed"));
+      toast.error(getErrorMessage(err, t("planner.generateFailed")));
     } finally {
       setGenerating(false);
     }
@@ -96,9 +101,9 @@ export default function Planner() {
       const response = await axiosInstance.post("/api/ai/refine-plan", { prompt: chatInput.trim() });
       await saveAiPlan(response.data);
       setChatInput("");
-      toast.success("AI updated your meal plan!");
+      toast.success(t("planner.refined"));
     } catch (err) {
-      toast.error(getErrorMessage(err, "Failed to refine plan with AI"));
+      toast.error(getErrorMessage(err, t("planner.refineFailed")));
     } finally {
       setRefining(false);
     }
@@ -109,21 +114,21 @@ export default function Planner() {
       const res = await axiosInstance.delete("/api/planner/slot", { data: { date, mealType } });
       setPlan(res.data.plan);
     } catch (err) {
-      toast.error(getErrorMessage(err, "Failed to remove meal"));
+      toast.error(getErrorMessage(err, t("planner.removeFailed")));
     }
   };
 
   const generateGroceryList = async () => {
     if (!requireLogin()) return;
-    if (!plan || plan.schedule.length === 0) return toast.error("Add some meals to your plan first.");
+    if (!plan || plan.schedule.length === 0) return toast.error(t("planner.addMealsFirst"));
 
     setBuildingList(true);
     try {
       await axiosInstance.post("/api/cart/generate", { mealPlanId: plan._id });
-      toast.success("Bazar list ready!");
+      toast.success(t("planner.listReady"));
       navigate.push("/grocery-list");
     } catch (err) {
-      toast.error(getErrorMessage(err, "Failed to generate bazar list"));
+      toast.error(getErrorMessage(err, t("planner.listFailed")));
     } finally {
       setBuildingList(false);
     }
@@ -136,15 +141,15 @@ export default function Planner() {
   return (
     <div className="page">
       <PageHeader
-        eyebrow="Meal planner"
-        title="This week's meals"
-        description="Tap a meal to choose a recipe, or let AI fill the week for you. Then turn it into a bazar list."
+        eyebrow={t("planner.eyebrow")}
+        title={t("planner.title")}
+        description={t("planner.intro")}
         actions={<>
           <button onClick={handleGenerateAI} disabled={generating} className="btn-secondary">
-            <Sparkles className="w-5 h-5 text-orange-600" aria-hidden />{generating ? "Planning..." : "Plan with AI"}
+            <Sparkles className="w-5 h-5 text-orange-600" aria-hidden />{generating ? t("planner.planning") : t("planner.ai")}
           </button>
           <button onClick={generateGroceryList} disabled={buildingList} className="btn-primary">
-            <ClipboardList className="w-5 h-5" aria-hidden />{buildingList ? "Building list..." : "Make bazar list"}
+            <ClipboardList className="w-5 h-5" aria-hidden />{buildingList ? t("planner.building") : t("planner.makeList")}
           </button>
         </>}
       />
@@ -154,18 +159,18 @@ export default function Planner() {
           <section key={day} className={`panel overflow-hidden ${day === today ? "ring-2 ring-orange-600/40" : ""}`} aria-label={formatDay(day, { weekday: "long", day: "numeric", month: "long" })}>
             <div className="px-4 py-3 border-b border-stone-100 bg-stone-50">
               <h2 className="font-bold text-stone-900 leading-tight">{formatDay(day, { weekday: "long" })}</h2>
-              <p className={`text-sm leading-tight ${day === today ? "font-semibold text-orange-700" : "text-gray-500"}`}>{day === today ? "Today" : formatDay(day, { day: "numeric", month: "long" })}</p>
+              <p className={`text-sm leading-tight ${day === today ? "font-semibold text-orange-700" : "text-gray-500"}`}>{day === today ? t("planner.today") : formatDay(day, { day: "numeric", month: "long" })}</p>
             </div>
             <ul className="divide-y divide-stone-100">
               {MEAL_TYPES.map((meal) => {
                 const slot = slots.get(`${day}_${meal}`);
                 return (
                   <li key={meal} className="px-4 py-3">
-                    <p className="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-1">{meal}</p>
+                    <p className="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-1">{t(`meal.${meal}`)}</p>
                     {slot?.recipe ? (
                       <div className="flex items-start justify-between gap-2">
                         <Link href={`/recipe/${slot.recipe._id}`} className="font-semibold text-stone-900 leading-snug hover:text-orange-700">{slot.recipe.title}</Link>
-                        <button onClick={() => removeSlot(day, meal)} className="p-1 -m-1 rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50" aria-label={`Remove ${meal} on ${formatDay(day)}`}>
+                        <button onClick={() => removeSlot(day, meal)} className="p-1 -m-1 rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50" aria-label={t("planner.remove", { meal: t(`meal.${meal}`), day: formatDay(day) })}>
                           <X className="w-4 h-4" aria-hidden />
                         </button>
                       </div>
@@ -174,7 +179,7 @@ export default function Planner() {
                         onClick={() => requireLogin() && setPicker({ date: day, mealType: meal })}
                         className="inline-flex items-center gap-1.5 text-sm font-semibold text-orange-700 hover:text-orange-800 py-1"
                       >
-                        <Plus className="w-4 h-4" aria-hidden />Add {meal.toLowerCase()}
+                        <Plus className="w-4 h-4" aria-hidden />{t("planner.add", { meal: t(`meal.${meal}`) })}
                       </button>
                     )}
                   </li>
@@ -188,15 +193,15 @@ export default function Planner() {
       {/* Conversational AI refinement */}
       {plan && plan.schedule.length > 0 && (
         <section className="panel p-4 sm:p-6 mt-8">
-          <h2 className="flex items-center gap-2 text-lg font-bold text-stone-900"><Sparkles className="w-5 h-5 text-orange-600" aria-hidden />Change the plan with AI</h2>
-          <p className="text-gray-500 mt-1 mb-4">Say what you&apos;d like, for example &quot;make Monday&apos;s dinner vegetarian&quot; or &quot;add dal for lunch every day&quot;.</p>
+          <h2 className="flex items-center gap-2 text-lg font-bold text-stone-900"><Sparkles className="w-5 h-5 text-orange-600" aria-hidden />{t("planner.refineTitle")}</h2>
+          <p className="text-gray-500 mt-1 mb-4">{t("planner.refineHint")}</p>
           <form onSubmit={e => { e.preventDefault(); handleRefinePlan(); }} className="flex flex-col sm:flex-row gap-3">
             <label className="flex-1">
-              <span className="sr-only">Your request</span>
-              <input type="text" value={chatInput} maxLength={500} onChange={(e) => setChatInput(e.target.value)} placeholder="What should change?" className="input-field" />
+              <span className="sr-only">{t("planner.request")}</span>
+              <input type="text" value={chatInput} maxLength={500} onChange={(e) => setChatInput(e.target.value)} placeholder={t("planner.requestPlaceholder")} className="input-field" />
             </label>
             <button type="submit" disabled={refining || !chatInput.trim()} className="btn-primary">
-              {refining ? "Updating..." : "Update plan"}
+              {refining ? t("planner.updating") : t("planner.update")}
             </button>
           </form>
         </section>

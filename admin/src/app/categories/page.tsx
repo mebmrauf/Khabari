@@ -7,8 +7,8 @@ import { getErrorMessage } from "../../utils/errors";
 import type { Category } from "../../types";
 import { useDialog } from "../../components/ui/DialogProvider";
 
-type SubCategory = { name: string; value: string };
-type FormState = { id?: string; name: string; value: string; subCategories: SubCategory[] };
+type SubCategory = { name: string; nameBn?: string; value: string };
+type FormState = { id?: string; name: string; nameBn: string; value: string; subCategories: SubCategory[] };
 
 // "Tea & Coffee" -> "tea_coffee"
 const toValue = (name: string) => name.toLowerCase().replace(/&/g, " ").replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
@@ -39,14 +39,14 @@ export default function Categories() {
 
   const updateSub = (index: number, name: string) => {
     if (!form) return;
-    setForm({ ...form, subCategories: form.subCategories.map((s, i) => i === index ? { name, value: toValue(name) } : s) });
+    setForm({ ...form, subCategories: form.subCategories.map((s, i) => i === index ? { ...s, name, value: toValue(name) } : s) });
   };
 
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
         <h1 className="text-2xl font-bold text-gray-900">Categories</h1>
-        <button onClick={() => setForm({ name: "", value: "", subCategories: [] })} className="btn-primary">+ Add Category</button>
+        <button onClick={() => setForm({ name: "", nameBn: "", value: "", subCategories: [] })} className="btn-primary">+ Add Category</button>
       </div>
 
       {isLoading ? <p className="text-gray-500">Loading...</p> : (
@@ -55,11 +55,11 @@ export default function Categories() {
             <div key={cat._id} className="bg-white rounded-2xl border border-gray-200 p-5">
               <div className="flex justify-between items-start mb-3">
                 <div>
-                  <p className="font-bold text-gray-900">{cat.name}</p>
+                  <p className="font-bold text-gray-900">{cat.name}{cat.nameBn && <span className="font-normal text-gray-500"> · {cat.nameBn}</span>}</p>
                   <p className="text-xs text-gray-400 font-mono">{cat.value}</p>
                 </div>
                 <div className="space-x-3 text-sm">
-                  <button onClick={() => setForm({ id: cat._id, name: cat.name, value: cat.value, subCategories: cat.subCategories.map(({ name, value }) => ({ name, value })) })} className="text-blue-600 font-bold hover:underline">Edit</button>
+                  <button onClick={() => setForm({ id: cat._id, name: cat.name, nameBn: cat.nameBn || "", value: cat.value, subCategories: cat.subCategories.map(({ name, nameBn, value }) => ({ name, nameBn: nameBn || "", value })) })} className="text-blue-600 font-bold hover:underline">Edit</button>
                   <button onClick={async () => { if (await dialog.confirm({ title: `Delete ${cat.name}?`, confirmLabel: "Delete", danger: true })) remove.mutate(cat._id); }} className="btn-ghost btn-sm text-red-700">Delete</button>
                 </div>
               </div>
@@ -88,18 +88,23 @@ export default function Categories() {
               <input required maxLength={60} className="input-field" value={form.name} onChange={e => setForm({ ...form, name: e.target.value, value: form.id ? form.value : toValue(e.target.value) })} />
             </div>
             <div>
+              <label className="block text-xs font-semibold text-gray-600 mb-1.5">Bangla name (optional)</label>
+              <input maxLength={60} lang="bn" className="input-field" value={form.nameBn} onChange={e => setForm({ ...form, nameBn: e.target.value })} />
+            </div>
+            <div>
               <label className="block text-xs font-semibold text-gray-600 mb-1.5">Value (used in URLs and products)</label>
               <input required pattern="[a-z0-9_]+" maxLength={60} className="input-field font-mono" value={form.value} onChange={e => setForm({ ...form, value: e.target.value })} />
             </div>
             <div>
               <div className="flex justify-between items-center mb-2">
                 <label className="text-xs font-semibold text-gray-600">Sub-categories</label>
-                <button type="button" onClick={() => setForm({ ...form, subCategories: [...form.subCategories, { name: "", value: "" }] })} className="text-sm font-bold text-orange-600 hover:underline">+ Add</button>
+                <button type="button" onClick={() => setForm({ ...form, subCategories: [...form.subCategories, { name: "", nameBn: "", value: "" }] })} className="text-sm font-bold text-orange-600 hover:underline">+ Add</button>
               </div>
               <div className="space-y-2">
                 {form.subCategories.map((sub, i) => (
                   <div key={i} className="flex gap-2 items-center">
                     <input className="input-field" placeholder="Name" value={sub.name} onChange={e => updateSub(i, e.target.value)} />
+                    <input className="input-field" lang="bn" placeholder="বাংলা নাম" aria-label="Bangla name" value={sub.nameBn || ""} onChange={e => setForm({ ...form, subCategories: form.subCategories.map((s, j) => j === i ? { ...s, nameBn: e.target.value } : s) })} />
                     <span className="text-xs text-gray-400 font-mono w-32 truncate">{sub.value}</span>
                     <button type="button" onClick={() => setForm({ ...form, subCategories: form.subCategories.filter((_, j) => j !== i) })} className="text-gray-400 hover:text-red-500 px-2">×</button>
                   </div>

@@ -17,10 +17,10 @@ const PASSWORD = 'demo12345';
 const img = (id) => `https://images.unsplash.com/${id}?w=600&q=80`;
 
 const CATEGORIES = [
-    { name: "Fresh Produce", value: "fresh_produce", subCategories: [{ name: "Vegetables", value: "vegetables" }, { name: "Fruits", value: "fruits" }] },
-    { name: "Pantry Staples", value: "pantry_staples", subCategories: [{ name: "Rice", value: "rice" }, { name: "Lentils", value: "lentils" }, { name: "Oils", value: "oils" }, { name: "Spices", value: "spices" }] },
-    { name: "Dairy & Eggs", value: "dairy_eggs", subCategories: [{ name: "Eggs", value: "eggs" }, { name: "Milk", value: "milk" }] },
-    { name: "Meat & Fish", value: "meat_fish", subCategories: [{ name: "Chicken", value: "chicken" }, { name: "Fish", value: "fish" }] },
+    { name: "Fresh Produce", nameBn: "তাজা সবজি ও ফল", value: "fresh_produce", subCategories: [{ name: "Vegetables", nameBn: "সবজি", value: "vegetables" }, { name: "Fruits", nameBn: "ফল", value: "fruits" }] },
+    { name: "Pantry Staples", nameBn: "নিত্যপ্রয়োজনীয়", value: "pantry_staples", subCategories: [{ name: "Rice", nameBn: "চাল", value: "rice" }, { name: "Lentils", nameBn: "ডাল", value: "lentils" }, { name: "Oils", nameBn: "তেল", value: "oils" }, { name: "Spices", nameBn: "মসলা", value: "spices" }] },
+    { name: "Dairy & Eggs", nameBn: "দুধ ও ডিম", value: "dairy_eggs", subCategories: [{ name: "Eggs", nameBn: "ডিম", value: "eggs" }, { name: "Milk", nameBn: "দুধ", value: "milk" }] },
+    { name: "Meat & Fish", nameBn: "মাছ ও মাংস", value: "meat_fish", subCategories: [{ name: "Chicken", nameBn: "মুরগি", value: "chicken" }, { name: "Fish", nameBn: "মাছ", value: "fish" }] },
 ];
 
 const PRODUCTS = [

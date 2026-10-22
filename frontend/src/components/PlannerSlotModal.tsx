@@ -4,7 +4,8 @@ import { toast } from "react-toastify";
 import { Search, Sparkles, Clock, Check } from "lucide-react";
 import axiosInstance from "../utils/axiosInstance";
 import { getErrorMessage } from "../utils/errors";
-import { formatDay, nextDays } from "../utils/dates";
+import { nextDays } from "../utils/dates";
+import { useT, useDates } from "../i18n";
 import Modal from "./ui/Modal";
 import type { MealPlan, MealType } from "../types";
 
@@ -29,6 +30,9 @@ export default function PlannerSlotModal({ recipe, date, mealType, onClose, onSa
   const [options, setOptions] = useState<RecipeOption[]>([]);
   const [ideas, setIdeas] = useState<RecipeOption[]>([]);
   const [saving, setSaving] = useState(false);
+  const t = useT();
+  const formatDay = useDates().day;
+  const mealName = (m: MealType) => t(`meal.${m}`);
 
   const choosingRecipe = !recipe;
 
@@ -46,22 +50,22 @@ export default function PlannerSlotModal({ recipe, date, mealType, onClose, onSa
     try {
       const res = await axiosInstance.post("/api/ai/suggest-variety", { mealType: meal, limit: 5 });
       setIdeas(res.data.recipes);
-      if (res.data.recipes.length === 0) toast.info("You're already using every available recipe");
+      if (res.data.recipes.length === 0) toast.info(t("slot.allUsed"));
     } catch (err) {
-      toast.error(getErrorMessage(err, "Couldn't load suggestions"));
+      toast.error(getErrorMessage(err, t("slot.suggestFailed")));
     }
   };
 
   const save = async () => {
-    if (!recipeId) return toast.error("Choose a recipe");
+    if (!recipeId) return toast.error(t("slot.chooseRecipe"));
     setSaving(true);
     try {
       const res = await axiosInstance.put("/api/planner/slot", { date: day, mealType: meal, recipeId });
-      toast.success(`Added to ${meal.toLowerCase()} on ${formatDay(day)}`);
+      toast.success(t("slot.added", { meal: mealName(meal), day: formatDay(day) }));
       onSaved?.(res.data.plan);
       onClose();
     } catch (err) {
-      toast.error(getErrorMessage(err, "Failed to add to planner"));
+      toast.error(getErrorMessage(err, t("slot.addFailed")));
     } finally {
       setSaving(false);
     }
@@ -79,7 +83,7 @@ export default function PlannerSlotModal({ recipe, date, mealType, onClose, onSa
       >
         <span className="font-medium text-stone-900">{r.title}</span>
         <span className="flex items-center gap-2 text-sm text-gray-500 flex-shrink-0">
-          {r.prepTime ? <><Clock className="w-4 h-4" aria-hidden />{r.prepTime} min</> : null}
+          {r.prepTime ? <><Clock className="w-4 h-4" aria-hidden />{t("slot.minutes", { n: r.prepTime })}</> : null}
           {selected && <Check className="w-5 h-5 text-orange-600" aria-hidden />}
         </span>
       </button>
@@ -88,26 +92,26 @@ export default function PlannerSlotModal({ recipe, date, mealType, onClose, onSa
 
   return (
     <Modal
-      title={recipe ? "Add to your meal plan" : `Choose ${meal.toLowerCase()}`}
+      title={recipe ? t("slot.addTitle") : t("slot.chooseTitle", { meal: mealName(meal) })}
       description={recipe ? recipe.title : formatDay(day, { weekday: "long", day: "numeric", month: "long" })}
       onClose={onClose}
       footer={<>
-        <button onClick={onClose} className="btn-secondary">Cancel</button>
-        <button onClick={save} disabled={saving || !recipeId} className="btn-primary">{saving ? "Saving..." : "Add to plan"}</button>
+        <button onClick={onClose} className="btn-secondary">{t("common.cancel")}</button>
+        <button onClick={save} disabled={saving || !recipeId} className="btn-primary">{saving ? t("common.saving") : t("slot.save")}</button>
       </>}
     >
       <div className="space-y-4">
         <div className="grid grid-cols-2 gap-3">
           <label>
-            <span className="field-label">Day</span>
+            <span className="field-label">{t("slot.day")}</span>
             <select className="input-field" value={day} onChange={e => setDay(e.target.value)} disabled={Boolean(date)}>
               {[...new Set([day, ...nextDays(14)])].map(d => <option key={d} value={d}>{formatDay(d)}</option>)}
             </select>
           </label>
           <label>
-            <span className="field-label">Meal</span>
+            <span className="field-label">{t("slot.meal")}</span>
             <select className="input-field" value={meal} onChange={e => setMeal(e.target.value as MealType)} disabled={Boolean(mealType)}>
-              {MEAL_TYPES.map(m => <option key={m} value={m}>{m}</option>)}
+              {MEAL_TYPES.map(m => <option key={m} value={m}>{mealName(m)}</option>)}
             </select>
           </label>
         </div>
@@ -115,15 +119,15 @@ export default function PlannerSlotModal({ recipe, date, mealType, onClose, onSa
         {choosingRecipe && (
           <>
             <label className="relative block">
-              <span className="sr-only">Search recipes</span>
+              <span className="sr-only">{t("slot.search")}</span>
               <Search className="w-5 h-5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" aria-hidden />
-              <input className="input-field !pl-10" placeholder="Search recipes" value={query} onChange={e => setQuery(e.target.value)} />
+              <input className="input-field !pl-10" placeholder={t("slot.search")} value={query} onChange={e => setQuery(e.target.value)} />
             </label>
             <div className="space-y-2 max-h-64 overflow-y-auto">
-              {options.length === 0 ? <p className="text-gray-500 text-center py-4">No recipes found.</p> : options.map(recipeButton)}
+              {options.length === 0 ? <p className="text-gray-500 text-center py-4">{t("slot.none")}</p> : options.map(recipeButton)}
             </div>
             <button type="button" onClick={loadIdeas} className="btn-ghost btn-sm !px-2 text-orange-700">
-              <Sparkles className="w-4 h-4" aria-hidden />Suggest something I haven&apos;t planned
+              <Sparkles className="w-4 h-4" aria-hidden />{t("slot.suggest")}
             </button>
             {ideas.length > 0 && <div className="space-y-2">{ideas.map(recipeButton)}</div>}
           </>

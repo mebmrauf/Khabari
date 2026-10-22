@@ -2,10 +2,10 @@
 import { useContext, useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Bell, ChevronDown, MapPin, Search, ShoppingCart, UserRound, LogOut, Package, Store, Bike, Handshake } from "lucide-react";
+import { Bell, ChevronDown, MapPin, Search, ShoppingCart, UserRound, LogOut, Package, Store, Bike, Handshake, UsersRound } from "lucide-react";
 import { ShopContext } from "../context/ShopContext";
 import axiosInstance from "../utils/axiosInstance";
-import { useT, type TranslationKey } from "../i18n";
+import { useT, useDates, type TranslationKey } from "../i18n";
 import LocationModal from "./LocationModal";
 import type { Notification } from "../types";
 
@@ -39,6 +39,7 @@ const useDismiss = (open: boolean, close: () => void) => {
 export default function Navbar() {
   const { getCartCount, navigate, token, logout, socket, role, user, lang, setLang, locationLabel, deliveryLocation } = useContext(ShopContext)!;
   const t = useT();
+  const dates = useDates();
   const pathname = usePathname();
   const [scrolled, setScrolled] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
@@ -109,7 +110,7 @@ export default function Navbar() {
         <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
           <div className="flex items-center h-16 gap-2 sm:gap-4">
             {/* Logo */}
-            <Link href="/" className="flex items-center gap-2 flex-shrink-0" aria-label="Khabari home">
+            <Link href="/" className="flex items-center gap-2 flex-shrink-0" aria-label={t("common.homeLink")}>
               <span className="w-9 h-9 bg-orange-600 rounded-xl flex items-center justify-center text-white font-black">K</span>
               <span className="font-bold text-xl text-stone-900 tracking-tight hidden sm:inline">
                 Kha<span className="text-orange-600">bari</span>
@@ -132,7 +133,7 @@ export default function Navbar() {
             </button>
 
             {/* Desktop navigation */}
-            <nav aria-label="Main" className="hidden lg:flex items-center gap-6 ml-2">
+            <nav aria-label={t("nav.main")} className="hidden lg:flex items-center gap-6 ml-2">
               {NAV_LINKS.map(link => {
                 const active = pathname.startsWith(link.href);
                 return (
@@ -155,14 +156,14 @@ export default function Navbar() {
               <button
                 onClick={() => setLang(lang === "en" ? "bn" : "en")}
                 className="h-9 px-2.5 rounded-lg text-sm font-semibold text-stone-700 border border-stone-200 hover:border-orange-300 hover:text-orange-700"
-                aria-label={lang === "en" ? "Switch to Bangla" : "Switch to English"}
+                aria-label={lang === "en" ? t("nav.switchToBn") : t("nav.switchToEn")}
               >
                 {lang === "en" ? "বাংলা" : "EN"}
               </button>
 
               {token && (
                 <div className="relative" ref={notifRef}>
-                  <button onClick={toggleNotif} className={`${iconButton} inline-flex`} aria-label={`${t("nav.notifications")}${unreadCount ? ` (${unreadCount} new)` : ""}`} aria-expanded={notifOpen}>
+                  <button onClick={toggleNotif} className={`${iconButton} inline-flex`} aria-label={`${t("nav.notifications")}${unreadCount ? ` (${t("nav.newCount", { count: unreadCount })})` : ""}`} aria-expanded={notifOpen}>
                     <Bell className="w-5 h-5" aria-hidden />
                     {unreadCount > 0 && (
                       <span className="absolute top-1.5 right-1.5 min-w-4 h-4 px-1 rounded-full bg-red-600 text-white text-[10px] font-bold flex items-center justify-center">
@@ -182,7 +183,7 @@ export default function Navbar() {
                           notifications.map((notif) => (
                             <div key={notif._id} className={`px-4 py-3 border-b border-stone-100 last:border-0 ${!notif.isRead ? "bg-orange-50/60" : ""}`}>
                               <p className="text-sm text-stone-800">{notif.message}</p>
-                              <span className="text-xs text-gray-500 mt-1 block">{new Date(notif.createdAt).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</span>
+                              <span className="text-xs text-gray-500 mt-1 block">{dates.dateTime(notif.createdAt)}</span>
                             </div>
                           ))
                         )}
@@ -204,12 +205,12 @@ export default function Navbar() {
 
               <div className="relative hidden lg:block" ref={profileRef}>
                 {token ? (
-                  <button onClick={() => { setProfileOpen(!profileOpen); setNotifOpen(false); }} className="flex items-center gap-2 h-11 pl-1.5 pr-2.5 rounded-xl hover:bg-stone-100" aria-expanded={profileOpen} aria-label="Account menu">
+                  <button onClick={() => { setProfileOpen(!profileOpen); setNotifOpen(false); }} className="flex items-center gap-2 h-11 pl-1.5 pr-2.5 rounded-xl hover:bg-stone-100" aria-expanded={profileOpen} aria-label={t("nav.accountMenu")}>
                     <span className="w-8 h-8 rounded-full bg-orange-100 text-orange-700 font-bold flex items-center justify-center">{user?.name?.charAt(0).toUpperCase() || "?"}</span>
                     <ChevronDown className="w-4 h-4 text-gray-500" aria-hidden />
                   </button>
                 ) : (
-                  <Link href="/login" className="btn-primary btn-sm ml-1">Log in</Link>
+                  <Link href="/login" className="btn-primary btn-sm ml-1">{t("nav.login")}</Link>
                 )}
                 {profileOpen && token && (
                   <div className="absolute right-0 top-13 w-64 bg-white rounded-2xl shadow-xl border border-stone-200 py-2 animate-slide-down">
@@ -217,11 +218,12 @@ export default function Navbar() {
                       <div className="px-4 pt-1 pb-3 border-b border-stone-100 mb-1">
                         <p className="font-semibold text-stone-900 truncate">{user.name}</p>
                         <p className="text-sm text-gray-500 truncate">{user.email}</p>
-                        <p className="text-sm text-orange-700 font-semibold mt-0.5">{user.points} reward points</p>
+                        <p className="text-sm text-orange-700 font-semibold mt-0.5">{t("nav.points", { points: user.points })}</p>
                       </div>
                     )}
                     {[
                       { href: "/orders", key: "nav.orders" as const, icon: Package },
+                      { href: "/mess", key: "mess.nav" as const, icon: UsersRound },
                       { href: "/profile", key: "nav.profile" as const, icon: UserRound },
                       ...roleLinks,
                     ].map(({ href, key, icon: Icon }) => (

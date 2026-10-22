@@ -96,3 +96,10 @@ describe('Authentication', () => {
         expect(res.statusCode).toBe(403);
     });
 });
+
+describe('Mess', () => {
+    it('requires login', async () => {
+        const res = await request(app).get('/api/mess');
+        expect(res.statusCode).toBe(401);
+    });
+});

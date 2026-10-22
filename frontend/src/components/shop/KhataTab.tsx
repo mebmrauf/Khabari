@@ -4,7 +4,7 @@ import { toast } from "react-toastify";
 import axiosInstance from "../../utils/axiosInstance";
 import { getErrorMessage } from "../../utils/errors";
 import { money } from "../../utils/format";
-import { useT } from "../../i18n";
+import { useT, useDates } from "../../i18n";
 import { Search, NotebookPen } from "lucide-react";
 
 type Customer = { _id: string; name: string; phone: string; user: string | null; balance: number };
@@ -12,6 +12,7 @@ type Entry = { _id: string; type: "credit" | "payment"; amount: number; note: st
 
 export default function KhataTab() {
   const t = useT();
+  const dates = useDates();
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [totalDue, setTotalDue] = useState(0);
   const [newCustomer, setNewCustomer] = useState({ name: "", phone: "", email: "" });
@@ -78,7 +79,7 @@ export default function KhataTab() {
         </form>
         <div className="panel p-3">
           <label className="relative block mb-2">
-            <span className="sr-only">Search customers</span>
+            <span className="sr-only">{t("shop.searchCustomers")}</span>
             <Search className="w-5 h-5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" aria-hidden />
             <input value={query} onChange={e => setQuery(e.target.value)} className="input-field !pl-10" />
           </label>
@@ -118,7 +119,7 @@ export default function KhataTab() {
             <ul className="divide-y divide-gray-50">
               {entries.map(en => (
                 <li key={en._id} className="py-2 flex justify-between text-sm">
-                  <span>{new Date(en.createdAt).toLocaleDateString("en-GB")} · {en.type === "credit" ? t("shop.credit") : t("shop.paymentReceived")}{en.note ? ` · ${en.note}` : ""}</span>
+                  <span>{dates.date(en.createdAt)} · {en.type === "credit" ? t("shop.credit") : t("shop.paymentReceived")}{en.note ? ` · ${en.note}` : ""}</span>
                   <span className={en.type === "credit" ? "text-red-600 font-semibold" : "text-green-600 font-semibold"}>{en.type === "credit" ? "+" : "−"}{money(en.amount)}</span>
                 </li>
               ))}

@@ -20,6 +20,7 @@ import contactRouter from "./routes/contactRoute.js";
 import storeRouter from "./routes/storeRoute.js";
 import riderRouter from "./routes/riderRoute.js";
 import paymentRouter from "./routes/paymentRoute.js";
+import messRouter from "./routes/messRoute.js";
 
 const app = express();
 
@@ -51,6 +52,7 @@ app.use('/api/contact', contactRouter);
 app.use('/api/stores', storeRouter);
 app.use('/api/rider', riderRouter);
 app.use('/api/payment', paymentRouter);
+app.use('/api/mess', messRouter);
 
 app.get('/', (req, res) => {
     res.send("API Working")

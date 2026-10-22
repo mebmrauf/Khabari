@@ -49,8 +49,9 @@ export type Product = {
 export type Category = {
   _id: string;
   name: string;
+  nameBn?: string;
   value: string;
-  subCategories: { name: string; value: string }[];
+  subCategories: { name: string; nameBn?: string; value: string }[];
 };
 
 export const formatAddress = (address: Partial<OrderAddress> | undefined) =>

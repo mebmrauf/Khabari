@@ -9,6 +9,7 @@ import LocationPicker from "../../components/LocationPicker";
 import PageHeader from "../../components/ui/PageHeader";
 import { ShoppingCart, NotebookPen, Bike, Wallet, CheckCircle2, Clock, AlertTriangle } from "lucide-react";
 import type { LatLng } from "../../types";
+import { useT } from "../../i18n";
 
 type Application = {
   storeName: string;
@@ -27,11 +28,11 @@ type Application = {
 };
 
 const BENEFITS = [
-  { icon: ShoppingCart, title: "New customers", text: "Families nearby find your shop when they plan their week's meals." },
-  { icon: NotebookPen, title: "Digital baki khata", text: "Track what regular customers owe you. No more lost notebooks." },
-  { icon: Bike, title: "Your own riders", text: "Invite your delivery staff, or deliver yourself. Cash or online payments." },
-  { icon: Wallet, title: "No stock risk", text: "Sell what you already stock, at your own prices." },
-];
+  { icon: ShoppingCart, n: 1 },
+  { icon: NotebookPen, n: 2 },
+  { icon: Bike, n: 3 },
+  { icon: Wallet, n: 4 },
+] as const;
 
 export default function Partner() {
   const { token, user, authLoading, navigate, refreshUser } = useContext(ShopContext)!;
@@ -40,6 +41,7 @@ export default function Partner() {
   const [submitting, setSubmitting] = useState(false);
   const [location, setLocation] = useState<LatLng | null>(null);
   const [photos, setPhotos] = useState<File[]>([]);
+  const t = useT();
   const [form, setForm] = useState({
     storeName: "", phone: "", street: "", area: "", city: "Dhaka", nidNumber: "", tradeLicense: "",
     deliveryRadiusKm: "3", deliveryFee: "60", minOrder: "0", openTime: "08:00", closeTime: "22:00",
@@ -78,7 +80,7 @@ export default function Partner() {
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!location) return toast.error("Pin your shop on the map");
+    if (!location) return toast.error(t("partner.needPin"));
     setSubmitting(true);
     try {
       const data = new FormData();
@@ -91,7 +93,7 @@ export default function Partner() {
       toast.success(res.data.message);
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (err) {
-      toast.error(getErrorMessage(err, "Couldn't send your application"));
+      toast.error(getErrorMessage(err, t("partner.failed")));
     } finally {
       setSubmitting(false);
     }
@@ -103,15 +105,15 @@ export default function Partner() {
 
   return (
     <div className="page page-medium space-y-6">
-      <PageHeader eyebrow="For shop owners" title="Grow your mudi dokan with Khabari" description="Get orders from families in your area, manage prices from your phone and keep your baki khata digital. Free to join." />
+      <PageHeader eyebrow={t("partner.eyebrow")} title={t("partner.title")} description={t("partner.intro")} />
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        {BENEFITS.map(({ icon: Icon, title, text }) => (
-          <div key={title} className="panel p-5 flex gap-4">
+        {BENEFITS.map(({ icon: Icon, n }) => (
+          <div key={n} className="panel p-5 flex gap-4">
             <span className="w-11 h-11 rounded-xl bg-orange-50 text-orange-600 flex items-center justify-center flex-shrink-0"><Icon className="w-6 h-6" aria-hidden /></span>
             <div>
-              <p className="font-bold text-stone-900">{title}</p>
-              <p className="text-gray-500">{text}</p>
+              <p className="font-bold text-stone-900">{t(`partner.${n}.title`)}</p>
+              <p className="text-gray-500">{t(`partner.${n}.text`)}</p>
             </div>
           </div>
         ))}
@@ -122,62 +124,62 @@ export default function Partner() {
           {application.status === "Active" ? <CheckCircle2 className="w-7 h-7 text-green-700 flex-shrink-0" aria-hidden /> : application.status === "Suspended" ? <AlertTriangle className="w-7 h-7 text-red-700 flex-shrink-0" aria-hidden /> : <Clock className="w-7 h-7 text-amber-700 flex-shrink-0" aria-hidden />}
           <div>
             <h2 className="text-lg font-bold text-stone-900">{application.storeName}</h2>
-            {application.status === "Pending" && <p className="text-amber-900 mt-1">Your application is being reviewed. We&apos;ll email you once it&apos;s checked, usually within 2 working days.</p>}
-            {application.status === "Active" && <><p className="text-green-900 mt-1">Your shop is approved and live.</p><Link href="/shopkeeper" className="btn-primary btn-sm mt-3">Open my shop dashboard</Link></>}
-            {application.status === "Suspended" && <p className="text-red-800 mt-1">Your shop is suspended{application.rejectReason ? `: ${application.rejectReason}` : ""}. Contact us to resolve it.</p>}
+            {application.status === "Pending" && <p className="text-amber-900 mt-1">{t("partner.reviewing")}</p>}
+            {application.status === "Active" && <><p className="text-green-900 mt-1">{t("partner.approved")}</p><Link href="/shopkeeper" className="btn-primary btn-sm mt-3">{t("partner.openDashboard")}</Link></>}
+            {application.status === "Suspended" && <p className="text-red-800 mt-1">{t("partner.suspended", { reason: application.rejectReason ? `: ${application.rejectReason}` : "" })}</p>}
           </div>
         </div>
       ) : !token ? (
         <div className="text-center panel p-8">
-          <p className="text-stone-700 mb-4">Create a Khabari account first, then come back here to apply.</p>
-          <Link href="/login" className="btn-primary">Sign up / Log in</Link>
+          <p className="text-stone-700 mb-4">{t("partner.accountFirst")}</p>
+          <Link href="/login" className="btn-primary">{t("partner.signup")}</Link>
         </div>
       ) : !user?.emailVerified ? (
         <div className="text-center panel p-8">
-          <p className="text-stone-700 mb-4">Verify your email before applying.</p>
-          <Link href="/verify-email" className="btn-primary">Verify email</Link>
+          <p className="text-stone-700 mb-4">{t("partner.verifyFirst")}</p>
+          <Link href="/verify-email" className="btn-primary">{t("partner.verify")}</Link>
         </div>
       ) : user.role !== "user" ? (
-        <p className="text-center text-gray-500">Riders can&apos;t open a shop with the same account.</p>
+        <p className="text-center text-gray-500">{t("partner.ridersCant")}</p>
       ) : null}
 
       {canApply && (
         <form onSubmit={submit} className="panel p-5 sm:p-8 space-y-6">
           <div>
-            <h2 className="text-xl font-bold text-stone-900">{application ? "Update and apply again" : "Apply as a partner shop"}</h2>
-            {application?.rejectReason && <p className="mt-2 flex items-start gap-2 text-red-800 bg-red-50 border border-red-200 rounded-xl px-3 py-2"><AlertTriangle className="w-5 h-5 flex-shrink-0" aria-hidden />What to fix: {application.rejectReason}</p>}
+            <h2 className="text-xl font-bold text-stone-900">{application ? t("partner.applyAgain") : t("partner.apply")}</h2>
+            {application?.rejectReason && <p className="mt-2 flex items-start gap-2 text-red-800 bg-red-50 border border-red-200 rounded-xl px-3 py-2"><AlertTriangle className="w-5 h-5 flex-shrink-0" aria-hidden />{t("partner.fix", { reason: application.rejectReason })}</p>}
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <Field label="Shop name *"><input required maxLength={80} className="input-field" {...field("storeName")} /></Field>
-            <Field label="Shop mobile *"><input required type="tel" placeholder="01XXXXXXXXX" className="input-field" {...field("phone")} /></Field>
-            <Field label="Street address *" wide><input required maxLength={200} className="input-field" placeholder="Shop no, road" {...field("street")} /></Field>
-            <Field label="Area"><input maxLength={80} className="input-field" placeholder="e.g. Merul Badda" {...field("area")} /></Field>
-            <Field label="City *"><input required maxLength={60} className="input-field" {...field("city")} /></Field>
-            <Field label="Shop location on the map *" wide plain>
+            <Field label={t("partner.shopName")}><input required maxLength={80} className="input-field" {...field("storeName")} /></Field>
+            <Field label={t("partner.shopPhone")}><input required type="tel" placeholder="01XXXXXXXXX" className="input-field" {...field("phone")} /></Field>
+            <Field label={t("partner.street")} wide><input required maxLength={200} className="input-field" placeholder={t("partner.streetPlaceholder")} {...field("street")} /></Field>
+            <Field label={t("partner.area")}><input maxLength={80} className="input-field" placeholder={t("partner.areaPlaceholder")} {...field("area")} /></Field>
+            <Field label={t("partner.city")}><input required maxLength={60} className="input-field" {...field("city")} /></Field>
+            <Field label={t("partner.map")} wide plain>
               <LocationPicker value={location} onChange={setLocation} radiusKm={Number(form.deliveryRadiusKm) || undefined} />
             </Field>
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-4">
-            <Field label="Opens"><input type="time" required className="input-field" {...field("openTime")} /></Field>
-            <Field label="Closes"><input type="time" required className="input-field" {...field("closeTime")} /></Field>
-            <Field label="Delivery radius (km)"><input type="number" min={0.5} max={15} step={0.5} required className="input-field" {...field("deliveryRadiusKm")} /></Field>
-            <Field label="Delivery fee (৳)"><input type="number" min={0} max={1000} required className="input-field" {...field("deliveryFee")} /></Field>
-            <Field label="Minimum order (৳)"><input type="number" min={0} required className="input-field" {...field("minOrder")} /></Field>
+            <Field label={t("partner.opens")}><input type="time" required className="input-field" {...field("openTime")} /></Field>
+            <Field label={t("partner.closes")}><input type="time" required className="input-field" {...field("closeTime")} /></Field>
+            <Field label={t("partner.radius")}><input type="number" min={0.5} max={15} step={0.5} required className="input-field" {...field("deliveryRadiusKm")} /></Field>
+            <Field label={t("partner.fee")}><input type="number" min={0} max={1000} required className="input-field" {...field("deliveryFee")} /></Field>
+            <Field label={t("partner.min")}><input type="number" min={0} required className="input-field" {...field("minOrder")} /></Field>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <Field label="Owner's NID number *"><input required inputMode="numeric" pattern="\d{10}|\d{13}|\d{17}" title="10, 13 or 17 digits" className="input-field" {...field("nidNumber")} /></Field>
-            <Field label="Trade licence number (if any)"><input maxLength={40} className="input-field" {...field("tradeLicense")} /></Field>
-            <Field label="Shop photos (up to 3)" wide>
+            <Field label={t("partner.nid")}><input required inputMode="numeric" pattern="\d{10}|\d{13}|\d{17}" title={t("partner.nidTitle")} className="input-field" {...field("nidNumber")} /></Field>
+            <Field label={t("partner.licence")}><input maxLength={40} className="input-field" {...field("tradeLicense")} /></Field>
+            <Field label={t("partner.photos")} wide>
               <input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={e => setPhotos(Array.from(e.target.files || []).slice(0, 3))} className="block w-full text-sm file:mr-3 file:btn-secondary file:!min-h-10 file:cursor-pointer" />
-              <p className="field-hint">A clear photo of the shop front helps us verify you faster.</p>
+              <p className="field-hint">{t("partner.photosHint")}</p>
             </Field>
           </div>
 
-          <p className="text-sm text-gray-500">Your NID and trade licence are only seen by the Khabari team for verification.</p>
-          <button type="submit" disabled={submitting} className="btn-primary btn-lg btn-block">{submitting ? "Sending..." : "Send application"}</button>
+          <p className="text-sm text-gray-500">{t("partner.private")}</p>
+          <button type="submit" disabled={submitting} className="btn-primary btn-lg btn-block">{submitting ? t("partner.sending") : t("partner.send")}</button>
         </form>
       )}
     </div>

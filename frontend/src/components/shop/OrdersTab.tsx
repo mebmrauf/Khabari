@@ -4,7 +4,7 @@ import { toast } from "react-toastify";
 import axiosInstance from "../../utils/axiosInstance";
 import { getErrorMessage } from "../../utils/errors";
 import { formatAddress, formatQuantity, money, shortId } from "../../utils/format";
-import { useT, type TranslationKey } from "../../i18n";
+import { useT, useDates, type TranslationKey } from "../../i18n";
 import { useLocationSharing } from "../useLocationSharing";
 import { useDialog } from "../ui/DialogProvider";
 import { MapPin, Phone, Radio, X } from "lucide-react";
@@ -19,6 +19,7 @@ const NEXT_STEP: Partial<Record<Order["status"], { status: Order["status"]; key:
 
 export default function OrdersTab({ store, refreshKey }: { store: MyShop; refreshKey: number }) {
   const t = useT();
+  const dates = useDates();
   const dialog = useDialog();
   const [filter, setFilter] = useState<"active" | "all">("active");
   const [orders, setOrders] = useState<Order[]>([]);
@@ -84,7 +85,7 @@ export default function OrdersTab({ store, refreshKey }: { store: MyShop; refres
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <p className="font-bold text-gray-900">{shortId(order._id)} · <span className="text-orange-700">{t(`shop.status.${order.status}` as TranslationKey)}</span></p>
-                <p className="text-xs text-gray-500">{new Date(order.createdAt).toLocaleString("en-GB")}</p>
+                <p className="text-xs text-gray-500">{dates.dateTime(order.createdAt)}</p>
               </div>
               <div className="text-right">
                 <p className="text-xl font-bold text-gray-900">{money(order.totalAmount)}</p>

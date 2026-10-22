@@ -5,12 +5,14 @@ import { ShopContext } from "../../context/ShopContext";
 import axiosInstance from "../../utils/axiosInstance";
 import { getErrorMessage } from "../../utils/errors";
 import { MailCheck } from "lucide-react";
+import { useT } from "../../i18n";
 
 export default function VerifyEmail() {
   const { user, token, authLoading, navigate, setUser } = useContext(ShopContext)!;
   const [code, setCode] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [cooldown, setCooldown] = useState(60);
+  const t = useT();
 
   useEffect(() => {
     if (authLoading) return;
@@ -31,10 +33,10 @@ export default function VerifyEmail() {
     try {
       const res = await axiosInstance.post("/api/user/verify-email", { code });
       setUser(res.data.user);
-      toast.success("Email verified. You can now place orders.");
+      toast.success(t("verify.done"));
       navigate.push("/");
     } catch (err) {
-      toast.error(getErrorMessage(err, "Verification failed"));
+      toast.error(getErrorMessage(err, t("verify.failed")));
     } finally {
       setSubmitting(false);
     }
@@ -46,7 +48,7 @@ export default function VerifyEmail() {
       toast.success(res.data.message);
       setCooldown(60);
     } catch (err) {
-      toast.error(getErrorMessage(err, "Couldn't send a new code"));
+      toast.error(getErrorMessage(err, t("verify.resendFailed")));
     }
   };
 
@@ -57,10 +59,10 @@ export default function VerifyEmail() {
       <form onSubmit={verify} className="panel p-6 sm:p-8 space-y-5 text-center">
         <span className="inline-flex w-14 h-14 rounded-2xl bg-orange-50 text-orange-600 items-center justify-center"><MailCheck className="w-7 h-7" aria-hidden /></span>
         <div>
-          <h1 className="text-2xl font-bold text-stone-900">Check your email</h1>
-          <p className="text-gray-500 mt-1">We sent a 6-digit code to <b className="text-stone-800">{user.email}</b>. It expires in 15 minutes.</p>
+          <h1 className="text-2xl font-bold text-stone-900">{t("verify.title")}</h1>
+          <p className="text-gray-500 mt-1">{t("verify.sent", { email: user.email })}</p>
         </div>
-        <label htmlFor="code" className="sr-only">Verification code</label>
+        <label htmlFor="code" className="sr-only">{t("verify.code")}</label>
         <input
           id="code"
           value={code}
@@ -72,15 +74,15 @@ export default function VerifyEmail() {
           autoFocus
         />
         <button type="submit" disabled={submitting || code.length !== 6} className="btn-primary btn-lg btn-block">
-          {submitting ? "Verifying..." : "Verify email"}
+          {submitting ? t("verify.verifying") : t("verify.verify")}
         </button>
         <p className="text-gray-500">
-          Didn&apos;t get it? Check your spam folder, or{" "}
+          {t("verify.noCode")}{" "}
           <button type="button" onClick={resend} disabled={cooldown > 0} className="font-semibold text-orange-700 hover:underline disabled:text-gray-400 disabled:no-underline">
-            {cooldown > 0 ? `send a new code in ${cooldown}s` : "send a new code"}
+            {cooldown > 0 ? t("verify.resendIn", { s: cooldown }) : t("verify.resend")}
           </button>
         </p>
-        <p className="text-sm text-gray-500">Wrong email? You can change it on your <a href="/profile" className="text-orange-700 hover:underline">profile page</a>.</p>
+        <p className="text-sm text-gray-500">{t("verify.wrongEmail")} <a href="/profile" className="text-orange-700 hover:underline">{t("verify.profile")}</a>.</p>
       </form>
     </div>
   );

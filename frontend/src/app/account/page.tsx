@@ -3,10 +3,10 @@ import { useContext } from "react";
 import Link from "next/link";
 import {
   Package, UserRound, ClipboardList, BookOpen, Store, Bike, Handshake, Trophy, Languages,
-  LifeBuoy, Info, FileText, LogOut, ChevronRight, Star, type LucideIcon,
+  LifeBuoy, Info, FileText, LogOut, ChevronRight, Star, UsersRound, type LucideIcon,
 } from "lucide-react";
 import { ShopContext } from "../../context/ShopContext";
-import { useT, type TranslationKey } from "../../i18n";
+import { useT } from "../../i18n";
 
 type Item = { href?: string; onClick?: () => void; icon: LucideIcon; label: string; hint?: string; tone?: "danger" };
 
@@ -42,19 +42,19 @@ const Group = ({ title, items }: { title?: string; items: Item[] }) => (
 export default function Account() {
   const { user, token, authLoading, role, logout, lang, setLang } = useContext(ShopContext)!;
   const t = useT();
-  const label = (key: TranslationKey) => t(key);
 
   const languageItem: Item = {
     onClick: () => setLang(lang === "en" ? "bn" : "en"),
     icon: Languages,
-    label: lang === "en" ? "ভাষা: বাংলা করুন" : "Language: switch to English",
-    hint: lang === "en" ? "Show menus in Bangla" : "মেনু ইংরেজিতে দেখান",
+    // Written in the language it switches to, so it can be found either way
+    label: t("account.toBangla"),
+    hint: t("account.toBanglaHint"),
   };
 
   const helpItems: Item[] = [
-    { href: "/contact", icon: LifeBuoy, label: label("nav.contact") },
-    { href: "/about", icon: Info, label: label("nav.about") },
-    { href: "/terms", icon: FileText, label: "Terms & privacy" },
+    { href: "/contact", icon: LifeBuoy, label: t("nav.contact") },
+    { href: "/about", icon: Info, label: t("nav.about") },
+    { href: "/terms", icon: FileText, label: t("account.terms") },
   ];
 
   if (authLoading) return <div className="page page-narrow"><div className="skeleton h-64 rounded-2xl" /></div>;
@@ -66,20 +66,20 @@ export default function Account() {
           <div className="w-14 h-14 mx-auto rounded-2xl bg-orange-50 text-orange-600 flex items-center justify-center mb-3">
             <UserRound className="w-7 h-7" aria-hidden />
           </div>
-          <h1 className="text-xl font-bold text-stone-900">Welcome to Khabari</h1>
-          <p className="text-gray-500 mt-1">Log in to order from shops near you, plan meals and track deliveries.</p>
-          <Link href="/login" className="btn-primary btn-block mt-5">Log in or sign up</Link>
+          <h1 className="text-xl font-bold text-stone-900">{t("account.welcome")}</h1>
+          <p className="text-gray-500 mt-1">{t("account.welcomeText")}</p>
+          <Link href="/login" className="btn-primary btn-block mt-5">{t("account.login")}</Link>
         </div>
         <Group items={[languageItem]} />
-        <Group title="Help" items={helpItems} />
+        <Group title={t("account.help")} items={helpItems} />
       </div>
     );
   }
 
   const roleItems: Item[] = [
-    ...(role === "shopkeeper" ? [{ href: "/shopkeeper", icon: Store, label: label("nav.myShop"), hint: "Orders, prices, riders and baki khata" }] : []),
-    ...(role === "delivery" ? [{ href: "/delivery", icon: Bike, label: label("nav.deliveries"), hint: "Your assigned deliveries" }] : []),
-    ...(role === "user" ? [{ href: "/partner", icon: Handshake, label: label("nav.partner"), hint: "Get orders from families nearby" }] : []),
+    ...(role === "shopkeeper" ? [{ href: "/shopkeeper", icon: Store, label: t("nav.myShop"), hint: t("account.shopHint") }] : []),
+    ...(role === "delivery" ? [{ href: "/delivery", icon: Bike, label: t("nav.deliveries"), hint: t("account.deliveriesHint") }] : []),
+    ...(role === "user" ? [{ href: "/partner", icon: Handshake, label: t("nav.partner"), hint: t("account.partnerHint") }] : []),
   ];
 
   return (
@@ -92,28 +92,29 @@ export default function Account() {
           <span className="block text-lg font-bold text-stone-900 truncate">{user.name}</span>
           <span className="block text-sm text-gray-500 truncate">{user.email}</span>
           <span className="inline-flex items-center gap-1 text-sm font-semibold text-orange-700 mt-0.5">
-            <Star className="w-4 h-4" aria-hidden /> {user.points} reward points
+            <Star className="w-4 h-4" aria-hidden /> {t("account.points", { points: user.points })}
           </span>
         </span>
         <ChevronRight className="w-5 h-5 text-gray-400" aria-hidden />
       </Link>
 
       <Group items={[
-        { href: "/orders", icon: Package, label: label("nav.orders"), hint: "Track, pay and reorder" },
-        { href: "/grocery-list", icon: ClipboardList, label: "My bazar list", hint: "From your meal plan" },
-        { href: "/profile", icon: UserRound, label: label("nav.profile"), hint: "Name, phone, address, password" },
+        { href: "/orders", icon: Package, label: t("nav.orders"), hint: t("account.ordersHint") },
+        { href: "/grocery-list", icon: ClipboardList, label: t("account.list"), hint: t("account.listHint") },
+        { href: "/mess", icon: UsersRound, label: t("mess.nav"), hint: t("mess.navHint") },
+        { href: "/profile", icon: UserRound, label: t("nav.profile"), hint: t("account.profileHint") },
       ]} />
 
       {roleItems.length > 0 && <Group items={roleItems} />}
 
-      <Group title="Explore" items={[
-        { href: "/recipes", icon: BookOpen, label: label("nav.recipes") },
-        { href: "/bounties", icon: Trophy, label: label("nav.bounties") },
+      <Group title={t("account.explore")} items={[
+        { href: "/recipes", icon: BookOpen, label: t("nav.recipes") },
+        { href: "/bounties", icon: Trophy, label: t("nav.bounties") },
       ]} />
 
       <Group items={[languageItem]} />
-      <Group title="Help" items={helpItems} />
-      <Group items={[{ onClick: logout, icon: LogOut, label: label("nav.logout"), tone: "danger" }]} />
+      <Group title={t("account.help")} items={helpItems} />
+      <Group items={[{ onClick: logout, icon: LogOut, label: t("nav.logout"), tone: "danger" }]} />
     </div>
   );
 }

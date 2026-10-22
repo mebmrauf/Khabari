@@ -15,6 +15,7 @@ import SafeImage from "../../components/ui/SafeImage";
 import EmptyState from "../../components/ui/EmptyState";
 import PageHeader from "../../components/ui/PageHeader";
 import type { OrderAddress, Product, Shop } from "../../types";
+import { useT, useCatalogue, type TranslationKey } from "../../i18n";
 
 const Step = ({ number, title, children }: { number: number; title: string; children: React.ReactNode }) => (
   <section className="panel p-4 sm:p-6">
@@ -26,10 +27,10 @@ const Step = ({ number, title, children }: { number: number; title: string; chil
   </section>
 );
 
-const PAYMENT_OPTIONS = [
-  { value: "COD", icon: Banknote, label: "Cash on delivery", hint: "Pay the rider when your bazar arrives" },
-  { value: "Online", icon: CreditCard, label: "Pay online", hint: "bKash, Nagad, cards and more, through SSLCommerz" },
-] as const;
+const PAYMENT_OPTIONS: { value: "COD" | "Online"; icon: typeof Banknote; label: TranslationKey; hint: TranslationKey }[] = [
+  { value: "COD", icon: Banknote, label: "cart.cod", hint: "cart.codHint" },
+  { value: "Online", icon: CreditCard, label: "cart.online", hint: "cart.onlineHint" },
+];
 
 export default function CartPage() {
   const router = useRouter();
@@ -42,6 +43,8 @@ export default function CartPage() {
   const [paymentMethod, setPaymentMethod] = useState<"COD" | "Online">("COD");
   const [usePoints, setUsePoints] = useState(false);
   const [placing, setPlacing] = useState(false);
+  const t = useT();
+  const catalogue = useCatalogue();
 
   // Prefill the address once the profile is known
   useEffect(() => {
@@ -77,18 +80,18 @@ export default function CartPage() {
 
   const checkout = async () => {
     if (!token) {
-      toast.info("Please log in to place your order");
+      toast.info(t("cart.loginFirst"));
       return router.push("/login");
     }
     if (!user?.emailVerified) {
-      toast.info("Please verify your email first");
+      toast.info(t("cart.verifyFirst"));
       return router.push("/verify-email");
     }
     if (!cart || !shop) return;
-    if (unavailable.length) return toast.error("Remove the items that are no longer available");
+    if (unavailable.length) return toast.error(t("cart.removeUnavailable"));
     if (!isAddressComplete(address)) {
       document.getElementById("delivery-step")?.scrollIntoView({ behavior: "smooth", block: "start" });
-      return toast.error("Please fill in your address and pin it on the map");
+      return toast.error(t("cart.needAddress"));
     }
 
     setPlacing(true);
@@ -115,10 +118,10 @@ export default function CartPage() {
         window.location.assign(payment.data.url);
         return;
       }
-      toast.success("Order placed. You'll pay cash on delivery.");
+      toast.success(t("cart.placedCod"));
       router.push("/orders");
     } catch (err) {
-      toast.error(getErrorMessage(err, "Failed to place order"));
+      toast.error(getErrorMessage(err, t("cart.placeFailed")));
       // An online order that couldn't start payment can be paid from My Orders
       if (paymentMethod === "Online") router.push("/orders");
     } finally {
@@ -131,11 +134,11 @@ export default function CartPage() {
       <div className="page page-narrow">
         <EmptyState
           icon={ShoppingCart}
-          title="Your cart is empty"
-          description="Order from a shop near you, or turn your meal plan into a bazar list."
+          title={t("cart.emptyTitle")}
+          description={t("cart.emptyText")}
           action={<>
-            <Link href="/shops" className="btn-primary"><Store className="w-5 h-5" aria-hidden />Browse shops</Link>
-            <Link href="/grocery-list" className="btn-secondary"><ClipboardList className="w-5 h-5" aria-hidden />My bazar list</Link>
+            <Link href="/shops" className="btn-primary"><Store className="w-5 h-5" aria-hidden />{t("cart.browseShops")}</Link>
+            <Link href="/grocery-list" className="btn-secondary"><ClipboardList className="w-5 h-5" aria-hidden />{t("cart.bazarList")}</Link>
           </>}
         />
       </div>
@@ -143,39 +146,39 @@ export default function CartPage() {
   }
 
   // The total is already shown beside the button, so the label stays short
-  const placeLabel = placing ? "Placing order..." : paymentMethod === "Online" ? "Pay now" : "Place order";
+  const placeLabel = placing ? t("cart.placing") : paymentMethod === "Online" ? t("cart.payNow") : t("cart.place");
 
   return (
     <div className="page page-medium pb-32 lg:pb-12">
       <PageHeader
-        title="Checkout"
-        description={<span className="flex flex-wrap items-center gap-2">From <Link href={`/shop/${cart.storeId}`} className="font-semibold text-orange-700 hover:underline">{cart.storeName}</Link>{shop && <ShopStatus shop={shop} />}</span>}
+        title={t("cart.title")}
+        description={<span className="flex flex-wrap items-center gap-2">{t("cart.from")} <Link href={`/shop/${cart.storeId}`} className="font-semibold text-orange-700 hover:underline">{cart.storeName}</Link>{shop && <ShopStatus shop={shop} />}</span>}
       />
 
       {shop?.deliversHere === false && (
         <div className="flex items-start gap-2 mb-5 rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-red-800">
           <AlertTriangle className="w-5 h-5 flex-shrink-0 mt-0.5" aria-hidden />
-          <span>{shop.storeName} doesn&apos;t deliver to the pinned address. Move the pin or choose a <Link href="/shops" className="font-semibold underline">nearer shop</Link>.</span>
+          <span>{t("cart.noDelivery", { shop: shop.storeName })} <Link href="/shops" className="font-semibold underline">{t("cart.nearerShop")}</Link></span>
         </div>
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 lg:gap-8 items-start">
         <div className="lg:col-span-2 space-y-5">
-          <Step number={1} title={`Items (${lines.length})`}>
+          <Step number={1} title={t("cart.items", { count: lines.length })}>
             <ul className="divide-y divide-stone-100 -my-2">
               {lines.map(({ productId, quantity, product, lineTotal }) => (
                 <li key={productId} className="py-3 flex flex-wrap items-center gap-3 sm:gap-4">
                   <SafeImage src={product?.image?.[0]} className="w-16 h-16 rounded-xl object-cover flex-shrink-0" />
                   <div className="flex-1 min-w-[9rem]">
-                    <p className="font-semibold text-stone-900">{product?.name || "Loading..."}</p>
+                    <p className="font-semibold text-stone-900">{product ? catalogue.name(product) : t("cart.loadingItem")}</p>
                     {product && (product.inStock
-                      ? <p className="text-sm text-gray-500">{money(product.shopPrice ?? 0)} per {product.unit}</p>
-                      : <p className="text-sm font-semibold text-red-700">No longer available</p>)}
+                      ? <p className="text-sm text-gray-500">{t("cart.perUnit", { price: money(product.shopPrice ?? 0), unit: catalogue.unit(product.unit) })}</p>
+                      : <p className="text-sm font-semibold text-red-700">{t("cart.unavailable")}</p>)}
                   </div>
                   <div className="flex items-center gap-3 w-full sm:w-auto justify-between">
-                    {product && <QuantityInput value={quantity} unit={product.unit} label={product.name} onChange={v => setCartQuantity(productId, v)} />}
+                    {product && <QuantityInput value={quantity} unit={product.unit} label={catalogue.name(product)} onChange={v => setCartQuantity(productId, v)} />}
                     <p className="w-20 text-right font-bold text-stone-900">{money(lineTotal)}</p>
-                    <button onClick={() => setCartQuantity(productId, 0)} className="btn-ghost !p-2 !min-h-0" aria-label={`Remove ${product?.name || "item"}`}>
+                    <button onClick={() => setCartQuantity(productId, 0)} className="btn-ghost !p-2 !min-h-0" aria-label={t("cart.removeItem", { name: product ? catalogue.name(product) : t("cart.item") })}>
                       <Trash2 className="w-5 h-5" aria-hidden />
                     </button>
                   </div>
@@ -185,25 +188,25 @@ export default function CartPage() {
           </Step>
 
           <div id="delivery-step" className="scroll-mt-24">
-            <Step number={2} title="Delivery address">
+            <Step number={2} title={t("cart.address")}>
               <AddressForm value={address} onChange={setAddress} />
               {token && (
                 <label className="flex items-center gap-3 mt-4 text-stone-700 cursor-pointer">
                   <input type="checkbox" checked={saveAddress} onChange={e => setSaveAddress(e.target.checked)} className="w-5 h-5 accent-orange-600" />
-                  Save this as my address
+                  {t("cart.saveAddress")}
                 </label>
               )}
             </Step>
           </div>
 
-          <Step number={3} title="Payment">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3" role="radiogroup" aria-label="Payment method">
+          <Step number={3} title={t("cart.payment")}>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3" role="radiogroup" aria-label={t("cart.paymentMethod")}>
               {PAYMENT_OPTIONS.map(({ value, icon: Icon, label, hint }) => (
                 <label key={value} className={`flex items-start gap-3 p-4 rounded-xl border-2 cursor-pointer transition-colors ${paymentMethod === value ? "border-orange-600 bg-orange-50" : "border-stone-200 hover:border-stone-300"}`}>
                   <input type="radio" name="payment" checked={paymentMethod === value} onChange={() => setPaymentMethod(value)} className="mt-1 w-5 h-5 accent-orange-600" />
                   <span>
-                    <span className="flex items-center gap-2 font-semibold text-stone-900"><Icon className="w-5 h-5 text-orange-600" aria-hidden />{label}</span>
-                    <span className="block text-sm text-gray-500 mt-0.5">{hint}</span>
+                    <span className="flex items-center gap-2 font-semibold text-stone-900"><Icon className="w-5 h-5 text-orange-600" aria-hidden />{t(label)}</span>
+                    <span className="block text-sm text-gray-500 mt-0.5">{t(hint)}</span>
                   </span>
                 </label>
               ))}
@@ -212,8 +215,8 @@ export default function CartPage() {
               <label className="flex items-start gap-3 mt-4 p-4 rounded-xl bg-amber-50 border border-amber-200 cursor-pointer">
                 <input type="checkbox" checked={usePoints} onChange={e => setUsePoints(e.target.checked)} className="mt-0.5 w-5 h-5 accent-orange-600" />
                 <span className="text-stone-800">
-                  <span className="flex items-center gap-1.5 font-semibold"><Star className="w-4 h-4 fill-amber-400 text-amber-500" aria-hidden />Use {Math.min(user.points, maxPoints)} reward points</span>
-                  <span className="text-sm text-gray-500">Save {money(Math.round(Math.min(user.points, maxPoints) * fees.pointValue * 100) / 100)} (you have {user.points} points)</span>
+                  <span className="flex items-center gap-1.5 font-semibold"><Star className="w-4 h-4 fill-amber-400 text-amber-500" aria-hidden />{t("cart.usePoints", { points: Math.min(user.points, maxPoints) })}</span>
+                  <span className="text-sm text-gray-500">{t("cart.pointsSave", { amount: money(Math.round(Math.min(user.points, maxPoints) * fees.pointValue * 100) / 100), points: user.points })}</span>
                 </span>
               </label>
             )}
@@ -222,24 +225,24 @@ export default function CartPage() {
 
         {/* Summary: a side card on desktop */}
         <aside className="panel p-5 sm:p-6 space-y-4 lg:sticky lg:top-24">
-          <h2 className="text-lg font-bold text-stone-900">Order summary</h2>
+          <h2 className="text-lg font-bold text-stone-900">{t("cart.summary")}</h2>
           <dl className="space-y-2.5 text-stone-700">
-            <Row label="Items" value={money(itemsTotal)} />
-            <Row label="Delivery fee" value={money(itemsTotal > 0 ? deliveryFee : 0)} />
-            <Row label="Service fee" value={money(itemsTotal > 0 ? fees.serviceFee : 0)} />
-            {pointsDiscount > 0 && <Row label="Points discount" value={`−${money(pointsDiscount)}`} />}
+            <Row label={t("cart.itemsTotal")} value={money(itemsTotal)} />
+            <Row label={t("cart.deliveryFee")} value={money(itemsTotal > 0 ? deliveryFee : 0)} />
+            <Row label={t("cart.serviceFee")} value={money(itemsTotal > 0 ? fees.serviceFee : 0)} />
+            {pointsDiscount > 0 && <Row label={t("cart.pointsDiscount")} value={`−${money(pointsDiscount)}`} />}
             <div className="flex justify-between text-lg font-bold text-stone-900 pt-3 border-t border-stone-200">
-              <dt>Total</dt>
+              <dt>{t("cart.total")}</dt>
               <dd>{money(total)}</dd>
             </div>
           </dl>
-          {belowMinimum && shop && <p className="text-sm text-red-700">{cart.storeName} needs a minimum order of {money(shop.minOrder)} (add {money(Math.round((shop.minOrder - itemsTotal) * 100) / 100)} more).</p>}
-          {shop && !shop.isOpen && <p className="text-sm text-gray-500">The shop is closed now. It opens at {shop.openTime}.</p>}
+          {belowMinimum && shop && <p className="text-sm text-red-700">{t("cart.minOrder", { shop: cart.storeName, min: money(shop.minOrder), more: money(Math.round((shop.minOrder - itemsTotal) * 100) / 100) })}</p>}
+          {shop && !shop.isOpen && <p className="text-sm text-gray-500">{t("cart.closed", { time: shop.openTime })}</p>}
           {/* Desktop only: phones and tablets use the sticky bar below. The wrapper hides it because .btn-primary sets its own display */}
           <div className="hidden lg:block">
             <button onClick={checkout} disabled={cannotOrder} className="btn-primary btn-lg btn-block">{placeLabel}</button>
           </div>
-          <p className="flex items-center gap-1.5 text-sm text-gray-500"><Lock className="w-4 h-4" aria-hidden />Prices are confirmed by the shop when you order.</p>
+          <p className="flex items-center gap-1.5 text-sm text-gray-500"><Lock className="w-4 h-4" aria-hidden />{t("cart.pricesConfirmed")}</p>
         </aside>
       </div>
 
@@ -247,7 +250,7 @@ export default function CartPage() {
       <div className="lg:hidden fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-40 bg-white border-t border-stone-200 px-4 py-3">
         <div className="max-w-3xl mx-auto flex items-center gap-4">
           <div className="flex-shrink-0">
-            <p className="text-sm text-gray-500 leading-tight">Total</p>
+            <p className="text-sm text-gray-500 leading-tight">{t("cart.total")}</p>
             <p className="text-xl font-bold text-stone-900 leading-tight">{money(total)}</p>
           </div>
           <button onClick={checkout} disabled={cannotOrder} className="btn-primary btn-lg flex-1">{placeLabel}</button>
