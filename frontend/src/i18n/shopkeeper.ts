@@ -1,33 +1,5 @@
-"use client";
-import { useContext } from "react";
-import { ShopContext } from "./context/ShopContext";
-
-// English / Bangla strings for navigation and the shopkeeper and rider screens.
-// Add a key to both languages; missing Bangla falls back to English.
-const en = {
-  "nav.home": "Home",
-  "nav.cart": "Cart",
-  "nav.account": "Account",
-  "nav.notifications": "Notifications",
-  "nav.noNotifications": "No notifications yet.",
-  "nav.search": "Search products",
-  "nav.language": "বাংলা",
-  "nav.shops": "Shops",
-  "nav.catalogue": "Products",
-  "nav.recipes": "Recipes",
-  "nav.planner": "Planner",
-  "nav.bounties": "Bounties",
-  "nav.about": "About",
-  "nav.contact": "Contact",
-  "nav.profile": "My Profile",
-  "nav.orders": "My Orders",
-  "nav.partner": "Become a partner shop",
-  "nav.myShop": "My Shop",
-  "nav.deliveries": "Deliveries",
-  "nav.logout": "Logout",
-  "nav.deliverTo": "Deliver to",
-  "nav.setLocation": "Set location",
-
+// Shopkeeper dashboard and rider screens
+export const en = {
   "shop.title": "My Shop",
   "shop.tab.overview": "Overview",
   "shop.tab.orders": "Orders",
@@ -134,34 +106,27 @@ const en = {
   "rider.start": "Picked up, start delivery",
   "rider.delivered": "Delivered",
   "rider.refresh": "Refresh",
+  "shop.loadFailed": "Failed to load your shop",
+  "shop.newOrder": "New order received",
+  "shop.onlyPartners": "This page is for approved partner shops.",
+  "shop.applyPartner": "Apply to become a partner",
+  "shop.priceInvalid": "Price must be greater than 0",
+  "shop.productAdded": "{name} added",
+  "shop.checkPrice": "Check the price of {name}",
+  "shop.pricesSaved": "Prices saved",
+  "shop.searchCustomers": "Search customers",
+  "shop.saved": "Saved",
+  "shop.opens": "Opens",
+  "shop.closes": "Closes",
+  "rider.loadFailed": "Failed to load deliveries",
+  "rider.forRiders": "For delivery riders",
+  "rider.forRidersText": "Accept a shop's invitation from your profile to start delivering.",
+  "rider.noGeo": "Location isn't supported on this device",
+  "rider.noLive": "Live connection not available, please refresh",
+  "rider.geoFailed": "Couldn't get your location",
 } as const;
 
-export type TranslationKey = keyof typeof en;
-
-const bn: Partial<Record<TranslationKey, string>> = {
-  "nav.home": "হোম",
-  "nav.cart": "কার্ট",
-  "nav.account": "অ্যাকাউন্ট",
-  "nav.notifications": "নোটিফিকেশন",
-  "nav.noNotifications": "এখনো কোনো নোটিফিকেশন নেই।",
-  "nav.search": "পণ্য খুঁজুন",
-  "nav.language": "English",
-  "nav.shops": "দোকান",
-  "nav.catalogue": "পণ্য",
-  "nav.recipes": "রেসিপি",
-  "nav.planner": "মিল প্ল্যানার",
-  "nav.bounties": "বাউন্টি",
-  "nav.about": "আমাদের কথা",
-  "nav.contact": "যোগাযোগ",
-  "nav.profile": "আমার প্রোফাইল",
-  "nav.orders": "আমার অর্ডার",
-  "nav.partner": "পার্টনার দোকান হোন",
-  "nav.myShop": "আমার দোকান",
-  "nav.deliveries": "ডেলিভারি",
-  "nav.logout": "লগআউট",
-  "nav.deliverTo": "ডেলিভারি",
-  "nav.setLocation": "লোকেশন দিন",
-
+export const bn: Record<keyof typeof en, string> = {
   "shop.title": "আমার দোকান",
   "shop.tab.overview": "সারসংক্ষেপ",
   "shop.tab.orders": "অর্ডার",
@@ -268,13 +233,22 @@ const bn: Partial<Record<TranslationKey, string>> = {
   "rider.start": "পণ্য নিয়েছি, ডেলিভারি শুরু",
   "rider.delivered": "ডেলিভারি সম্পন্ন",
   "rider.refresh": "রিফ্রেশ",
-};
-
-export type Lang = "en" | "bn";
-
-export const translate = (lang: Lang, key: TranslationKey) => (lang === "bn" && bn[key]) || en[key];
-
-export const useT = () => {
-  const { lang } = useContext(ShopContext)!;
-  return (key: TranslationKey) => translate(lang, key);
+  "shop.loadFailed": "আপনার দোকানের তথ্য লোড করা যায়নি",
+  "shop.newOrder": "নতুন অর্ডার এসেছে",
+  "shop.onlyPartners": "এই পেজটি অনুমোদিত পার্টনার দোকানের জন্য।",
+  "shop.applyPartner": "পার্টনার হতে আবেদন করুন",
+  "shop.priceInvalid": "দাম ০-এর বেশি হতে হবে",
+  "shop.productAdded": "{name} যোগ হয়েছে",
+  "shop.checkPrice": "{name}-এর দাম দেখে নিন",
+  "shop.pricesSaved": "দাম সেভ হয়েছে",
+  "shop.searchCustomers": "ক্রেতা খুঁজুন",
+  "shop.saved": "সেভ হয়েছে",
+  "shop.opens": "খোলে",
+  "shop.closes": "বন্ধ হয়",
+  "rider.loadFailed": "ডেলিভারির তালিকা লোড করা যায়নি",
+  "rider.forRiders": "ডেলিভারি রাইডারদের জন্য",
+  "rider.forRidersText": "ডেলিভারি শুরু করতে প্রোফাইল থেকে দোকানের আমন্ত্রণ গ্রহণ করুন।",
+  "rider.noGeo": "এই ডিভাইসে লোকেশন সাপোর্ট করে না",
+  "rider.noLive": "লাইভ সংযোগ পাওয়া যাচ্ছে না, পেজটি রিফ্রেশ করুন",
+  "rider.geoFailed": "আপনার লোকেশন পাওয়া যায়নি",
 };

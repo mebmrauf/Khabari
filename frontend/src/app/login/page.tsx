@@ -6,7 +6,7 @@ import { toast } from "react-toastify";
 import Link from "next/link";
 import { getErrorMessage } from "../../utils/errors";
 import { Eye, EyeOff } from "lucide-react";
-
+import { useT } from "../../i18n";
 
 export default function Login() {
   const [mode, setMode] = useState<"login" | "signup">("login");
@@ -17,6 +17,7 @@ export default function Login() {
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [showPw, setShowPw] = useState(false);
+  const t = useT();
 
   // Already logged in when arriving here: go home. (After submitting, handleSubmit decides where to go.)
   const submitted = useRef(false);
@@ -35,17 +36,17 @@ export default function Login() {
       if (res.data.success) {
         login(res.data.token, res.data.user);
         if (!res.data.user.emailVerified) {
-          toast.info(mode === "signup" ? res.data.message : "Please verify your email to start ordering");
+          toast.info(mode === "signup" ? res.data.message : t("auth.verifyToOrder"));
           navigate.push("/verify-email");
         } else {
-          toast.success("Welcome back");
+          toast.success(t("auth.welcome"));
           navigate.push("/");
         }
       } else {
-        toast.error(res.data.message || "Something went wrong");
+        toast.error(res.data.message || t("auth.failed"));
       }
     } catch (err) {
-      toast.error(getErrorMessage(err, "Error occurred"));
+      toast.error(getErrorMessage(err, t("auth.failed")));
     } finally {
       setLoading(false);
     }
@@ -60,8 +61,8 @@ export default function Login() {
     <div className="page !max-w-md flex flex-col justify-center min-h-[70vh]">
       <div className="text-center mb-6">
         <span className="inline-flex w-12 h-12 bg-orange-600 rounded-2xl items-center justify-center text-white text-xl font-black">K</span>
-        <h1 className="text-2xl font-bold text-stone-900 mt-4">{mode === "login" ? "Log in to Khabari" : "Create your account"}</h1>
-        <p className="text-gray-500 mt-1">{mode === "login" ? "Welcome back. Enter your email and password." : "It takes less than a minute."}</p>
+        <h1 className="text-2xl font-bold text-stone-900 mt-4">{mode === "login" ? t("auth.loginTitle") : t("auth.signupTitle")}</h1>
+        <p className="text-gray-500 mt-1">{mode === "login" ? t("auth.loginIntro") : t("auth.signupIntro")}</p>
       </div>
 
       <div className="panel overflow-hidden">
@@ -74,7 +75,7 @@ export default function Login() {
               onClick={() => switchMode(m)}
               className={`py-3.5 font-semibold border-b-2 -mb-px transition-colors ${mode === m ? "text-orange-700 border-orange-600" : "text-gray-500 border-transparent hover:text-stone-800"}`}
             >
-              {m === "login" ? "Log in" : "Sign up"}
+              {m === "login" ? t("auth.login") : t("auth.signup")}
             </button>
           ))}
         </div>
@@ -83,25 +84,25 @@ export default function Login() {
           {mode === "signup" && (
             <>
               <label className="block">
-                <span className="field-label">Full name</span>
+                <span className="field-label">{t("auth.fullName")}</span>
                 <input value={name} onChange={e => setName(e.target.value)} required minLength={2} className="input-field" autoComplete="name" />
               </label>
               <label className="block">
-                <span className="field-label">Mobile number <span className="font-normal text-gray-500">(optional)</span></span>
+                <span className="field-label">{t("auth.phone")} <span className="font-normal text-gray-500">{t("auth.optional")}</span></span>
                 <input type="tel" inputMode="tel" value={phone} onChange={e => setPhone(e.target.value)} className="input-field" placeholder="01XXXXXXXXX" autoComplete="tel" />
               </label>
             </>
           )}
 
           <label className="block">
-            <span className="field-label">Email address</span>
+            <span className="field-label">{t("auth.email")}</span>
             <input type="email" value={email} onChange={e => setEmail(e.target.value)} required className="input-field" placeholder="you@example.com" autoComplete="email" />
           </label>
 
           <div>
             <div className="flex items-center justify-between">
-              <label htmlFor="password" className="field-label">Password</label>
-              {mode === "login" && <Link href="/forgot-password" className="text-sm font-semibold text-orange-700 hover:underline mb-1.5">Forgot password?</Link>}
+              <label htmlFor="password" className="field-label">{t("auth.password")}</label>
+              {mode === "login" && <Link href="/forgot-password" className="text-sm font-semibold text-orange-700 hover:underline mb-1.5">{t("auth.forgot")}</Link>}
             </div>
             <div className="relative">
               <input
@@ -118,29 +119,29 @@ export default function Login() {
                 type="button"
                 onClick={() => setShowPw(!showPw)}
                 className="absolute right-1.5 top-1/2 -translate-y-1/2 p-2 rounded-lg text-gray-500 hover:text-stone-800 hover:bg-stone-100"
-                aria-label={showPw ? "Hide password" : "Show password"}
+                aria-label={showPw ? t("auth.hidePassword") : t("auth.showPassword")}
               >
                 {showPw ? <EyeOff className="w-5 h-5" aria-hidden /> : <Eye className="w-5 h-5" aria-hidden />}
               </button>
             </div>
-            {mode === "signup" && <p className="field-hint">At least 8 characters.</p>}
+            {mode === "signup" && <p className="field-hint">{t("auth.min8")}</p>}
           </div>
 
           <button type="submit" disabled={loading} className="btn-primary btn-lg btn-block">
-            {loading ? (mode === "login" ? "Logging in..." : "Creating account...") : (mode === "login" ? "Log in" : "Create account")}
+            {loading ? (mode === "login" ? t("auth.loggingIn") : t("auth.creating")) : (mode === "login" ? t("auth.login") : t("auth.create"))}
           </button>
 
           <p className="text-center text-gray-500">
-            {mode === "login" ? "New to Khabari? " : "Already have an account? "}
+            {mode === "login" ? t("auth.newHere") : t("auth.haveAccount")}{" "}
             <button type="button" onClick={() => switchMode(mode === "login" ? "signup" : "login")} className="font-semibold text-orange-700 hover:underline">
-              {mode === "login" ? "Create an account" : "Log in"}
+              {mode === "login" ? t("auth.createAccount") : t("auth.login")}
             </button>
           </p>
         </form>
       </div>
 
       <p className="text-center text-sm text-gray-500 mt-5">
-        By continuing you agree to our <Link href="/terms" className="text-orange-700 hover:underline">Terms</Link> and <Link href="/privacy" className="text-orange-700 hover:underline">Privacy Policy</Link>.
+        {t("auth.agreeStart")} <Link href="/terms" className="text-orange-700 hover:underline">{t("auth.terms")}</Link> {t("auth.and")} <Link href="/privacy" className="text-orange-700 hover:underline">{t("auth.privacy")}</Link>.
       </p>
     </div>
   );

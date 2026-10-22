@@ -137,10 +137,12 @@ export const idSchema = z.object({ id: objectId });
 export const categorySchema = z.object({
     id: objectId.optional(),
     name: text(60, 'Category name'),
+    nameBn: z.string().trim().max(60).default(''),
     value: z.string().trim().min(1, "Category value is required").max(60)
         .regex(/^[a-z0-9_]+$/, "Value may only contain lowercase letters, numbers and _"),
     subCategories: z.array(z.object({
         name: text(60, 'Sub-category name'),
+        nameBn: z.string().trim().max(60).default(''),
         value: z.string().trim().min(1).max(60).regex(/^[a-z0-9_]+$/, "Value may only contain lowercase letters, numbers and _"),
     })).default([]),
 });
@@ -355,6 +357,53 @@ export const khataEntrySchema = z.object({
     type: z.enum(['credit', 'payment']),
     amount: z.coerce.number().positive("Amount must be greater than 0").max(10_000_000),
     note: z.string().trim().max(200).default(''),
+});
+
+// --- Mess ---
+
+export const messCreateSchema = z.object({
+    name: text(60, 'Mess name'),
+});
+
+export const messJoinSchema = z.object({
+    code: z.string().trim().toUpperCase().regex(/^[A-Z0-9]{6}$/, 'The invite code has 6 letters and numbers'),
+});
+
+export const messUpdateSchema = z.object({
+    name: text(60, 'Mess name').optional(),
+    newCode: z.boolean().optional(),
+});
+
+export const messMemberSchema = z.object({
+    name: text(60, 'Name'),
+});
+
+export const messMemberUpdateSchema = z.object({
+    name: text(60, 'Name').optional(),
+    isManager: z.boolean().optional(),
+    active: z.boolean().optional(),
+});
+
+export const messMealsSchema = z.object({
+    day: dateString,
+    counts: z.array(z.object({
+        memberId: objectId,
+        count: z.coerce.number().min(0).max(10).multipleOf(0.5, 'Use whole or half meals'),
+    })).min(1).max(50),
+});
+
+export const messEntrySchema = z.object({
+    kind: z.enum(['bazar', 'shared', 'deposit']),
+    amount: z.coerce.number().positive('Amount must be greater than 0').max(10_000_000),
+    day: dateString,
+    note: z.string().trim().max(200).default(''),
+    // Empty means paid from the mess fund
+    paidBy: z.union([objectId, z.literal('')]).optional().transform(v => v || null),
+});
+
+export const messOrderSchema = z.object({
+    orderId: objectId,
+    day: dateString,
 });
 
 // --- Admin ---

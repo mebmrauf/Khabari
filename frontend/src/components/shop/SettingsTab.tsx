@@ -55,7 +55,7 @@ export default function SettingsTab({ store, onChange }: { store: MyShop; onChan
         lat: location.lat,
         lng: location.lng,
       });
-      toast.success("Saved");
+      toast.success(t("shop.saved"));
       onChange();
     } catch (err) {
       toast.error(getErrorMessage(err));
@@ -74,9 +74,9 @@ export default function SettingsTab({ store, onChange }: { store: MyShop; onChan
         <Field label="shop.settings.city"><input required maxLength={60} className="input-field" {...field("city")} /></Field>
         <Field label="shop.settings.hours" plain>
           <div className="flex items-center gap-2">
-            <input type="time" required aria-label="Opens" className="input-field" {...field("openTime")} />
+            <input type="time" required aria-label={t("shop.opens")} className="input-field" {...field("openTime")} />
             <span aria-hidden>–</span>
-            <input type="time" required aria-label="Closes" className="input-field" {...field("closeTime")} />
+            <input type="time" required aria-label={t("shop.closes")} className="input-field" {...field("closeTime")} />
           </div>
         </Field>
         <Field label="shop.settings.radius"><input type="number" min={0.5} max={15} step={0.5} required className="input-field" {...field("deliveryRadiusKm")} /></Field>

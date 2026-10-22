@@ -5,7 +5,7 @@ import { toast } from "react-toastify";
 import { ShopContext } from "../../context/ShopContext";
 import axiosInstance from "../../utils/axiosInstance";
 import { getErrorMessage } from "../../utils/errors";
-import { useT, type TranslationKey } from "../../i18n";
+import { useT, useTranslatorRef, type TranslationKey } from "../../i18n";
 import { Clock, Star } from "lucide-react";
 import OverviewTab from "../../components/shop/OverviewTab";
 import OrdersTab from "../../components/shop/OrdersTab";
@@ -29,6 +29,7 @@ const TABS: { id: string; key: TranslationKey }[] = [
 export default function ShopDashboard() {
   const { role, authLoading, socket } = useContext(ShopContext)!;
   const t = useT();
+  const translateRef = useTranslatorRef();
   const [store, setStore] = useState<MyShop | null>(null);
   const [tab, setTab] = useState("overview");
   const [newOrders, setNewOrders] = useState(0);
@@ -38,9 +39,9 @@ export default function ShopDashboard() {
       const res = await axiosInstance.get("/api/shopkeeper/store");
       setStore(res.data.store);
     } catch (err) {
-      toast.error(getErrorMessage(err, "Failed to load your shop"));
+      toast.error(getErrorMessage(err, translateRef.current("shop.loadFailed")));
     }
-  }, []);
+  }, [translateRef]);
 
   useEffect(() => {
     if (!authLoading && role === "shopkeeper") loadStore();
@@ -51,13 +52,13 @@ export default function ShopDashboard() {
     if (!socket) return;
     const onOrder = () => {
       setNewOrders(n => n + 1);
-      toast.info("New order received");
+      toast.info(translateRef.current("shop.newOrder"));
     };
     socket.on("shopOrder", onOrder);
     return () => {
       socket.off("shopOrder", onOrder);
     };
-  }, [socket]);
+  }, [socket, translateRef]);
 
   const toggleAccepting = async () => {
     if (!store) return;
@@ -73,8 +74,8 @@ export default function ShopDashboard() {
   if (role !== "shopkeeper") {
     return (
       <div className="page page-narrow text-center space-y-4">
-        <p>This page is for approved partner shops.</p>
-        <Link href="/partner" className="btn-primary">Apply to become a partner</Link>
+        <p>{t("shop.onlyPartners")}</p>
+        <Link href="/partner" className="btn-primary">{t("shop.applyPartner")}</Link>
       </div>
     );
   }
@@ -98,7 +99,7 @@ export default function ShopDashboard() {
         </div>
       </div>
 
-      <div className="flex gap-2 mb-6 overflow-x-auto pb-1 -mx-4 px-4 sm:mx-0 sm:px-0" role="tablist">
+      <div className="flex gap-2 mb-6 overflow-x-auto scroll-chips pb-1 -mx-4 px-4 sm:mx-0 sm:px-0" role="tablist">
         {TABS.map(({ id, key }) => (
           <button
             key={id}

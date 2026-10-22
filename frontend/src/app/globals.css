@@ -333,3 +333,7 @@ textarea.input-field { min-height: 0; }
 @media (max-width: 1023px) {
   .has-bottom-nav { padding-bottom: calc(4.5rem + env(safe-area-inset-bottom)); }
 }
+
+/* Horizontally scrolling chip rows (tabs, filters) without a visible scrollbar */
+.scroll-chips { scrollbar-width: none; }
+.scroll-chips::-webkit-scrollbar { display: none; }

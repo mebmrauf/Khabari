@@ -22,7 +22,7 @@ export default function BottomNav() {
   const cartCount = getCartCount();
 
   return (
-    <nav aria-label="Main" className="lg:hidden fixed bottom-0 inset-x-0 z-50 bg-white/95 backdrop-blur border-t border-stone-200" style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
+    <nav aria-label={t("nav.main")} className="lg:hidden fixed bottom-0 inset-x-0 z-50 bg-white/95 backdrop-blur border-t border-stone-200" style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
       <ul className="grid grid-cols-5 max-w-xl mx-auto">
         {TABS.map(({ href, key, icon: Icon, match }) => {
           const active = match(pathname);

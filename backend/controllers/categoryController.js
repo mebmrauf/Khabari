@@ -9,23 +9,23 @@ const listCategories = asyncHandler(async (req, res) => {
 });
 
 const addCategory = asyncHandler(async (req, res) => {
-    const { name, value, subCategories } = req.body;
+    const { name, nameBn, value, subCategories } = req.body;
 
     const exists = await categoryModel.exists({ $or: [{ value }, { name }] });
     if (exists) throw new HttpError(409, "A category with this name or value already exists");
 
-    const category = await categoryModel.create({ name, value, subCategories });
+    const category = await categoryModel.create({ name, nameBn, value, subCategories });
     res.status(201).json({ success: true, message: "Category added successfully", category });
 });
 
 const updateCategory = asyncHandler(async (req, res) => {
-    const { id, name, value, subCategories } = req.body;
+    const { id, name, nameBn, value, subCategories } = req.body;
     if (!id) throw new HttpError(400, "Category id is required");
 
     const existing = await categoryModel.findById(id);
     if (!existing) throw new HttpError(404, "Category not found");
 
-    const category = await categoryModel.findByIdAndUpdate(id, { name, value, subCategories }, { new: true, runValidators: true });
+    const category = await categoryModel.findByIdAndUpdate(id, { name, nameBn, value, subCategories }, { new: true, runValidators: true });
 
     // Keep products pointing at the category when its value is renamed
     if (existing.value !== value) {

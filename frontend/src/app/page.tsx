@@ -1,9 +1,32 @@
 "use client";
+import Link from "next/link";
+import { ArrowRight, UsersRound } from "lucide-react";
 import Hero from "../components/Hero";
 import HowItWorks from "../components/HowItWorks";
 import Categories from "../components/Categories";
 import BestSeller from "../components/BestSeller";
 import OurPolicy from "../components/OurPolicy";
+import { useT } from "../i18n";
+
+// Short pointer to mess hisab for flatmates who share bazar
+function MessPromo() {
+  const t = useT();
+  return (
+    <section className="panel p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center gap-4">
+      <span className="w-12 h-12 rounded-2xl bg-orange-50 text-orange-600 flex items-center justify-center flex-shrink-0">
+        <UsersRound className="w-6 h-6" aria-hidden />
+      </span>
+      <div className="flex-1">
+        <p className="section-subtitle !mb-1">{t("home.messEyebrow")}</p>
+        <h2 className="text-lg sm:text-xl font-bold text-stone-900">{t("home.messTitle")}</h2>
+        <p className="text-gray-500 mt-1">{t("home.messText")}</p>
+      </div>
+      <Link href="/mess" className="btn-secondary self-start sm:self-auto whitespace-nowrap">
+        {t("home.messCta")} <ArrowRight className="w-4 h-4" aria-hidden />
+      </Link>
+    </section>
+  );
+}
 
 export default function Home() {
   return (
@@ -13,6 +36,7 @@ export default function Home() {
         <HowItWorks />
         <Categories />
         <BestSeller />
+        <MessPromo />
         <OurPolicy />
       </div>
     </div>

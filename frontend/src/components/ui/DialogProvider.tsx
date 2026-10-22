@@ -1,6 +1,7 @@
 "use client";
 import { createContext, useCallback, useContext, useRef, useState } from "react";
 import Modal from "./Modal";
+import { useT } from "../../i18n";
 
 type ConfirmOptions = { title: string; message?: string; confirmLabel?: string; cancelLabel?: string; danger?: boolean };
 type PromptOptions = { title: string; message?: string; label?: string; placeholder?: string; defaultValue?: string; confirmLabel?: string; required?: boolean; multiline?: boolean; inputType?: string };
@@ -21,6 +22,7 @@ export function DialogProvider({ children }: { children: React.ReactNode }) {
   const [pending, setPending] = useState<Pending | null>(null);
   const [value, setValue] = useState("");
   const resolver = useRef<(result: boolean | string | null) => void>(() => {});
+  const t = useT();
 
   const open = useCallback((next: Pending) => new Promise<boolean | string | null>(resolve => {
     resolver.current = resolve;
@@ -61,7 +63,7 @@ export function DialogProvider({ children }: { children: React.ReactNode }) {
           footer={
             <>
               <button type="button" onClick={cancel} className="btn-secondary">
-                {pending.kind === "confirm" ? pending.options.cancelLabel || "Cancel" : "Cancel"}
+                {(pending.kind === "confirm" && pending.options.cancelLabel) || t("common.cancel")}
               </button>
               <button
                 type="submit"
@@ -69,7 +71,7 @@ export function DialogProvider({ children }: { children: React.ReactNode }) {
                 data-autofocus={pending.kind === "confirm" ? true : undefined}
                 className={pending.kind === "confirm" && pending.options.danger ? "btn-danger" : "btn-primary"}
               >
-                {pending.options.confirmLabel || "OK"}
+                {pending.options.confirmLabel || t("dialog.ok")}
               </button>
             </>
           }

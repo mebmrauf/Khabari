@@ -6,7 +6,8 @@ import { useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { io, Socket } from "socket.io-client";
 import type { Category, LatLng, Product, Role, User } from "../types";
-import type { Lang } from "../i18n";
+import { useLanguage, type Lang } from "./LanguageContext";
+import { translate } from "../i18n";
 import { useDialog } from "../components/ui/DialogProvider";
 
 // The cart always belongs to one shop: productId -> quantity (in the product's unit)
@@ -72,7 +73,6 @@ const ShopContextProvider = ({ children }: { children: ReactNode }) => {
   const [showSearch, setShowSearch] = useState(false);
   const [cart, setCart] = useState<Cart>(null);
   const [guestLocation, setGuestLocationState] = useState<{ location: LatLng; label: string } | null>(null);
-  const [lang, setLangState] = useState<Lang>("en");
   const [token, setToken] = useState("");
   const [user, setUser] = useState<User | null>(null);
   const [socket, setSocket] = useState<Socket | null>(null);
@@ -81,29 +81,20 @@ const ShopContextProvider = ({ children }: { children: ReactNode }) => {
   const navigate = useRouter();
   const queryClient = useQueryClient();
   const dialog = useDialog();
+  const { lang, setLang } = useLanguage();
 
-  // Restore login, cart, guest location and language saved in this browser
+  // Restore login, cart and guest location saved in this browser
   useEffect(() => {
     const savedToken = localStorage.getItem("token");
     if (savedToken) setToken(savedToken);
     setCart(readStored<Cart>("cart.v2", null));
     setGuestLocationState(readStored("guestLocation", null));
-    setLangState(readStored<Lang>("lang", "en"));
     setSessionRestored(true);
   }, []);
 
   useEffect(() => {
     if (sessionRestored) localStorage.setItem("cart.v2", JSON.stringify(cart));
   }, [cart, sessionRestored]);
-
-  useEffect(() => {
-    document.documentElement.lang = lang;
-  }, [lang]);
-
-  const setLang = useCallback((value: Lang) => {
-    setLangState(value);
-    localStorage.setItem("lang", JSON.stringify(value));
-  }, []);
 
   const setGuestLocation = useCallback((location: LatLng, label: string) => {
     const value = { location, label };
@@ -127,12 +118,12 @@ const ShopContextProvider = ({ children }: { children: ReactNode }) => {
   useEffect(() => {
     const onExpired = () => {
       clearSession();
-      toast.info("Your session has expired, please log in again");
+      toast.info(translate(lang, "nav.sessionExpired"));
       navigate.push("/login");
     };
     window.addEventListener("auth:expired", onExpired);
     return () => window.removeEventListener("auth:expired", onExpired);
-  }, [clearSession, navigate]);
+  }, [clearSession, navigate, lang]);
 
   const refreshUser = useCallback(async () => {
     try {
@@ -204,10 +195,10 @@ const ShopContextProvider = ({ children }: { children: ReactNode }) => {
   const addToCart = useCallback(async (shop: { _id: string; storeName: string }, productId: string, quantity: number, options?: { silent?: boolean }) => {
     if (cart && cart.storeId !== shop._id && Object.keys(cart.items).length > 0) {
       const replace = await dialog.confirm({
-        title: "Start a new cart?",
-        message: `Your cart has items from ${cart.storeName}. Each order comes from one shop, so adding this will empty your current cart.`,
-        confirmLabel: `Shop at ${shop.storeName}`,
-        cancelLabel: "Keep my cart",
+        title: translate(lang, "nav.newCartTitle"),
+        message: translate(lang, "nav.newCartText", { shop: cart.storeName }),
+        confirmLabel: translate(lang, "nav.newCartConfirm", { shop: shop.storeName }),
+        cancelLabel: translate(lang, "nav.keepCart"),
       });
       if (!replace) return false;
     }
@@ -215,9 +206,9 @@ const ShopContextProvider = ({ children }: { children: ReactNode }) => {
       const base = prev && prev.storeId === shop._id ? prev : { storeId: shop._id, storeName: shop.storeName, items: {} };
       return { ...base, items: { ...base.items, [productId]: Math.round(((base.items[productId] || 0) + quantity) * 100) / 100 } };
     });
-    if (!options?.silent) toast.success("Added to cart");
+    if (!options?.silent) toast.success(translate(lang, "nav.addedToCart"));
     return true;
-  }, [cart, dialog]);
+  }, [cart, dialog, lang]);
 
   const setCartQuantity = useCallback((productId: string, quantity: number) => {
     setCart(prev => {
@@ -239,7 +230,7 @@ const ShopContextProvider = ({ children }: { children: ReactNode }) => {
   const hasProfileLocation = profileLocation?.lat !== undefined && profileLocation?.lng !== undefined;
   const deliveryLocation = hasProfileLocation ? (profileLocation as LatLng) : guestLocation?.location || null;
   const locationLabel = hasProfileLocation
-    ? user?.address?.area || user?.address?.city || "Saved address"
+    ? user?.address?.area || user?.address?.city || translate(lang, "nav.savedAddress")
     : guestLocation?.label || "";
 
   const value: ShopContextType = {

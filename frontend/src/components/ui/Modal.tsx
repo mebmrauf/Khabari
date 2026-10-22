@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useId, useRef } from "react";
 import { X } from "lucide-react";
+import { useT } from "../../i18n";
 
 type Props = {
   title: string;
@@ -19,6 +20,7 @@ export default function Modal({ title, description, onClose, children, footer, s
   const titleId = useId();
   const descriptionId = useId();
   const panel = useRef<HTMLDivElement>(null);
+  const t = useT();
 
   useEffect(() => {
     const previouslyFocused = document.activeElement as HTMLElement | null;
@@ -51,7 +53,7 @@ export default function Modal({ title, description, onClose, children, footer, s
             <h2 id={titleId} className="text-lg font-bold text-stone-900">{title}</h2>
             {description && <p id={descriptionId} className="text-sm text-gray-500 mt-1">{description}</p>}
           </div>
-          <button data-close onClick={onClose} className="btn-ghost !min-h-0 !p-2 -mr-2 -mt-1" aria-label="Close">
+          <button data-close onClick={onClose} className="btn-ghost !min-h-0 !p-2 -mr-2 -mt-1" aria-label={t("common.close")}>
             <X className="w-5 h-5" aria-hidden />
           </button>
         </div>

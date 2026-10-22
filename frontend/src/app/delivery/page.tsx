@@ -5,7 +5,7 @@ import { ShopContext } from "../../context/ShopContext";
 import axiosInstance from "../../utils/axiosInstance";
 import { getErrorMessage } from "../../utils/errors";
 import { formatAddress, formatQuantity, money, shortId } from "../../utils/format";
-import { useT, type TranslationKey } from "../../i18n";
+import { useT, useTranslatorRef, type TranslationKey } from "../../i18n";
 import { useLocationSharing } from "../../components/useLocationSharing";
 import { useDialog } from "../../components/ui/DialogProvider";
 import { Store, Phone, Navigation, Radio, X, CheckCircle2, Bike, RefreshCw, Wallet } from "lucide-react";
@@ -17,6 +17,7 @@ type RiderOrder = Omit<Order, "store"> & { store: { storeName: string; phone: st
 export default function RiderDashboard() {
   const { role, authLoading, token, socket } = useContext(ShopContext)!;
   const t = useT();
+  const translateRef = useTranslatorRef();
   const dialog = useDialog();
   const [data, setData] = useState<{ store: { storeName: string } | null; active: RiderOrder[]; recent: RiderOrder[]; cashToHandOver: number } | null>(null);
   const { sharingOrder, start, stop } = useLocationSharing();
@@ -26,9 +27,9 @@ export default function RiderDashboard() {
       const res = await axiosInstance.get("/api/rider/deliveries");
       setData(res.data);
     } catch (err) {
-      toast.error(getErrorMessage(err, "Failed to load deliveries"));
+      toast.error(getErrorMessage(err, translateRef.current("rider.loadFailed")));
     }
-  }, []);
+  }, [translateRef]);
 
   useEffect(() => {
     if (!authLoading && token && role === "delivery") load();
@@ -57,7 +58,7 @@ export default function RiderDashboard() {
   };
 
   if (authLoading) return <div className="page page-narrow"><div className="skeleton h-40 rounded-2xl" /></div>;
-  if (role !== "delivery") return <div className="page page-narrow"><EmptyState icon={Bike} title="For delivery riders" description="Accept a shop's invitation from your profile to start delivering." /></div>;
+  if (role !== "delivery") return <div className="page page-narrow"><EmptyState icon={Bike} title={t("rider.forRiders")} description={t("rider.forRidersText")} /></div>;
   if (!data) return <div className="page page-narrow"><div className="skeleton h-40 rounded-2xl" /></div>;
 
   return (

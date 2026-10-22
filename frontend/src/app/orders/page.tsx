@@ -11,8 +11,9 @@ import EmptyState from "../../components/ui/EmptyState";
 import PageHeader from "../../components/ui/PageHeader";
 import SafeImage from "../../components/ui/SafeImage";
 import { useDialog } from "../../components/ui/DialogProvider";
-import { formatAddress, formatQuantity, money, shortId } from "../../utils/format";
-import type { Order, OrderStatus, PaymentStatus } from "../../types";
+import { formatAddress, money, shortId } from "../../utils/format";
+import { useT, useCatalogue, useDates, useTranslatorRef } from "../../i18n";
+import type { Order, OrderStatus } from "../../types";
 
 const MapComponent = dynamic(() => import("../../components/MapComponent"), { ssr: false });
 
@@ -26,33 +27,23 @@ const STATUS_BADGE: Record<OrderStatus, string> = {
   Rejected: "badge-red",
 };
 
-const STEP_LABELS: Record<string, string> = { Pending: "Placed", Accepted: "Accepted", Preparing: "Preparing", "Out for Delivery": "On the way", Delivered: "Delivered" };
-
 // Labelled progress tracker: Placed > Accepted > Preparing > On the way > Delivered
 const ProgressSteps = ({ status }: { status: OrderStatus }) => {
+  const t = useT();
   const current = PROGRESS.indexOf(status);
   return (
-    <ol className="grid grid-cols-5 gap-1.5 sm:gap-2" aria-label={`Order progress: ${status}`}>
+    <ol className="grid grid-cols-5 gap-1.5 sm:gap-2" aria-label={t("orders.progress", { status: t(`orders.step.${status as "Pending"}`) })}>
       {PROGRESS.map((step, i) => {
         const done = i <= current;
         return (
           <li key={step} className="flex flex-col items-center text-center gap-1.5">
             <span className={`w-full h-1.5 rounded-full ${done ? "bg-orange-600" : "bg-stone-200"}`} />
-            <span className={`text-[11px] sm:text-xs leading-tight break-words ${i === current ? "font-bold text-stone-900" : done ? "text-stone-700" : "text-gray-400"}`}>{STEP_LABELS[step]}</span>
+            <span className={`text-[11px] sm:text-xs leading-tight break-words ${i === current ? "font-bold text-stone-900" : done ? "text-stone-700" : "text-gray-400"}`}>{t(`orders.step.${step as "Pending"}`)}</span>
           </li>
         );
       })}
     </ol>
   );
-};
-
-const PAYMENT_LABEL: Record<PaymentStatus, string> = {
-  Unpaid: "Pay on delivery",
-  Pending: "Waiting for payment",
-  Paid: "Paid",
-  Failed: "Payment failed",
-  "Refund Due": "Refund on the way",
-  Refunded: "Refunded",
 };
 
 const PROGRESS: OrderStatus[] = ["Pending", "Accepted", "Preparing", "Out for Delivery", "Delivered"];
@@ -68,6 +59,10 @@ export default function Orders() {
   const [hasMore, setHasMore] = useState(false);
   const [driverLocations, setDriverLocations] = useState<Record<string, { lat: number, lng: number }>>({});
   const [trackingOpen, setTrackingOpen] = useState<Record<string, boolean>>({});
+  const t = useT();
+  const catalogue = useCatalogue();
+  const dates = useDates();
+  const translateRef = useTranslatorRef();
 
   const loadPage = useCallback(async (pageToLoad: number) => {
     try {
@@ -76,11 +71,11 @@ export default function Orders() {
       setHasMore(pageToLoad < res.data.pagination.pages);
       setPage(pageToLoad);
     } catch (err) {
-      toast.error(getErrorMessage(err, "Failed to load orders"));
+      toast.error(getErrorMessage(err, translateRef.current("orders.loadFailed")));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [translateRef]);
 
   useEffect(() => {
     if (authLoading) return;
@@ -92,11 +87,11 @@ export default function Orders() {
   useEffect(() => {
     const result = new URLSearchParams(window.location.search).get("payment");
     if (!result) return;
-    if (result === "success") toast.success("Payment successful! The shop has your order.");
-    else if (result === "cancelled") toast.info("Payment cancelled. You can pay again or cancel the order.");
-    else toast.error("Payment didn't go through. You can try again from your order.");
+    if (result === "success") toast.success(translateRef.current("orders.paySuccess"));
+    else if (result === "cancelled") toast.info(translateRef.current("orders.payCancelled"));
+    else toast.error(translateRef.current("orders.payFailedReturn"));
     window.history.replaceState(null, "", "/orders");
-  }, []);
+  }, [translateRef]);
 
   // Live updates: status changes arrive as notifications, driver positions as locationUpdate
   useEffect(() => {
@@ -116,13 +111,13 @@ export default function Orders() {
   }, [socket, loadPage]);
 
   const cancelOrder = async (orderId: string) => {
-    if (!await dialog.confirm({ title: "Cancel this order?", message: "The shop will be told. If you paid online, the money will be refunded.", confirmLabel: "Cancel order", cancelLabel: "Keep order", danger: true })) return;
+    if (!await dialog.confirm({ title: t("orders.cancelTitle"), message: t("orders.cancelText"), confirmLabel: t("orders.cancel"), cancelLabel: t("orders.keep"), danger: true })) return;
     try {
       const res = await axiosInstance.post("/api/order/cancel", { orderId });
       toast.success(res.data.message);
       loadPage(1);
     } catch (err) {
-      toast.error(getErrorMessage(err, "Failed to cancel order"));
+      toast.error(getErrorMessage(err, t("orders.cancelFailed")));
     }
   };
 
@@ -131,7 +126,7 @@ export default function Orders() {
       const res = await axiosInstance.post("/api/payment/init", { orderId });
       window.location.assign(res.data.url);
     } catch (err) {
-      toast.error(getErrorMessage(err, "Couldn't start the payment"));
+      toast.error(getErrorMessage(err, t("orders.payFailed")));
     }
   };
 
@@ -145,14 +140,14 @@ export default function Orders() {
 
   return (
     <div className="page page-narrow">
-      <PageHeader title="My orders" description="Track deliveries, pay for online orders and rate your shops." />
+      <PageHeader title={t("orders.title")} description={t("orders.intro")} />
 
       {orders.length === 0 ? (
         <EmptyState
           icon={Package}
-          title="No orders yet"
-          description="When you place an order, you can follow it here."
-          action={<Link href="/shops" className="btn-primary"><Store className="w-5 h-5" aria-hidden />Find shops near you</Link>}
+          title={t("orders.emptyTitle")}
+          description={t("orders.emptyText")}
+          action={<Link href="/shops" className="btn-primary"><Store className="w-5 h-5" aria-hidden />{t("orders.findShops")}</Link>}
         />
       ) : (
         <div className="space-y-5">
@@ -166,31 +161,31 @@ export default function Orders() {
                   <div className="min-w-0">
                     {store
                       ? <Link href={`/shop/${store._id}`} className="inline-flex items-center gap-2 font-bold text-stone-900 hover:text-orange-700"><Store className="w-5 h-5 text-orange-600" aria-hidden />{store.storeName}</Link>
-                      : <p className="font-bold">Shop</p>}
-                    <p className="text-sm text-gray-500 mt-0.5">Order {shortId(order._id)} · {new Date(order.createdAt).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</p>
+                      : <p className="font-bold">{t("orders.shop")}</p>}
+                    <p className="text-sm text-gray-500 mt-0.5">{t("orders.order", { id: shortId(order._id) })} · {dates.dateTime(order.createdAt)}</p>
                   </div>
-                  <span className={`badge ${STATUS_BADGE[order.status]}`}>{order.status === "Out for Delivery" ? "On the way" : order.status}</span>
+                  <span className={`badge ${STATUS_BADGE[order.status]}`}>{t(`orders.status.${order.status}`)}</span>
                 </div>
 
                 {stepIndex >= 0 && (
                   <div className="px-4 sm:px-5 pt-4 space-y-3">
                     <ProgressSteps status={order.status} />
                     <p className="text-sm text-stone-700">
-                      {order.status === "Pending" ? (awaitingPayment ? "Waiting for your payment." : "Waiting for the shop to accept your order.") : null}
+                      {order.status === "Pending" ? (awaitingPayment ? t("orders.waitingPayment") : t("orders.waitingShop")) : null}
                       {order.rider && (
-                        <span className="inline-flex items-center gap-1.5"><Bike className="w-4 h-4 text-orange-600" aria-hidden />Rider: <b>{order.rider.name}</b>{order.rider.phone && <> · <a href={`tel:${order.rider.phone}`} className="text-orange-700 font-semibold">{order.rider.phone}</a></>}</span>
+                        <span className="inline-flex items-center gap-1.5"><Bike className="w-4 h-4 text-orange-600" aria-hidden />{t("orders.rider")} <b>{order.rider.name}</b>{order.rider.phone && <> · <a href={`tel:${order.rider.phone}`} className="text-orange-700 font-semibold">{order.rider.phone}</a></>}</span>
                       )}
                     </p>
                     {order.status === "Out for Delivery" && (
                       <button onClick={() => setTrackingOpen(prev => ({ ...prev, [order._id]: !prev[order._id] }))} className="btn-secondary btn-sm">
-                        {trackingOpen[order._id] ? <><X className="w-4 h-4" aria-hidden />Hide map</> : <><Radio className="w-4 h-4" aria-hidden />Track rider live</>}
+                        {trackingOpen[order._id] ? <><X className="w-4 h-4" aria-hidden />{t("orders.hideMap")}</> : <><Radio className="w-4 h-4" aria-hidden />{t("orders.track")}</>}
                       </button>
                     )}
                   </div>
                 )}
 
                 {order.shopNote && (
-                  <p className="mx-4 sm:mx-5 mt-3 text-sm bg-stone-50 border border-stone-200 text-stone-700 rounded-xl px-3 py-2">Note from the shop: {order.shopNote}</p>
+                  <p className="mx-4 sm:mx-5 mt-3 text-sm bg-stone-50 border border-stone-200 text-stone-700 rounded-xl px-3 py-2">{t("orders.shopNote", { note: order.shopNote })}</p>
                 )}
 
                 {trackingOpen[order._id] && order.status === "Out for Delivery" && (
@@ -199,7 +194,7 @@ export default function Orders() {
                       <MapComponent lat={driverLocations[order._id].lat} lng={driverLocations[order._id].lng} />
                     ) : (
                       <div className="w-full h-32 bg-stone-50 rounded-2xl flex items-center justify-center border border-stone-200">
-                        <p className="text-sm text-gray-500 animate-pulse">Waiting for the rider&apos;s location...</p>
+                        <p className="text-sm text-gray-500 animate-pulse">{t("orders.waitingRider")}</p>
                       </div>
                     )}
                   </div>
@@ -210,8 +205,8 @@ export default function Orders() {
                     <li key={j} className={`flex items-center gap-3 sm:gap-4 px-4 sm:px-5 py-3 ${item.unavailable ? "opacity-60" : ""}`}>
                       <SafeImage src={item.image} className="w-12 h-12 rounded-xl object-cover flex-shrink-0" />
                       <div className="flex-1 min-w-0">
-                        <p className={`font-semibold text-stone-900 truncate ${item.unavailable ? "line-through" : ""}`}>{item.name}</p>
-                        <p className="text-sm text-gray-500">{formatQuantity(item.quantity, item.unit)} × {money(item.price)}{item.unavailable ? " · not available, not charged" : ""}</p>
+                        <p className={`font-semibold text-stone-900 truncate ${item.unavailable ? "line-through" : ""}`}>{catalogue.name(item)}</p>
+                        <p className="text-sm text-gray-500">{catalogue.qty(item.quantity, item.unit)} × {money(item.price)}{item.unavailable ? ` · ${t("orders.notCharged")}` : ""}</p>
                       </div>
                       <p className="font-semibold text-stone-900 flex-shrink-0">{money(item.lineTotal)}</p>
                     </li>
@@ -221,22 +216,22 @@ export default function Orders() {
                 <div className="px-4 sm:px-5 py-4 border-t border-stone-100 bg-stone-50/60 space-y-2">
                   <p className="flex items-start gap-1.5 text-sm text-gray-500"><MapPin className="w-4 h-4 mt-0.5 flex-shrink-0" aria-hidden />{formatAddress(order.address)}</p>
                   <dl className="text-sm text-stone-700 space-y-1">
-                    <div className="flex justify-between"><dt>Items</dt><dd>{money(order.itemsTotal)}</dd></div>
-                    <div className="flex justify-between"><dt>Delivery and service</dt><dd>{money(order.deliveryFee + order.serviceFee)}</dd></div>
-                    {order.pointsDiscount > 0 && <div className="flex justify-between"><dt>Points ({order.pointsUsed})</dt><dd>−{money(order.pointsDiscount)}</dd></div>}
-                    <div className="flex justify-between text-base font-bold text-stone-900 pt-1"><dt>Total</dt><dd>{money(order.totalAmount)}</dd></div>
+                    <div className="flex justify-between"><dt>{t("orders.items")}</dt><dd>{money(order.itemsTotal)}</dd></div>
+                    <div className="flex justify-between"><dt>{t("orders.fees")}</dt><dd>{money(order.deliveryFee + order.serviceFee)}</dd></div>
+                    {order.pointsDiscount > 0 && <div className="flex justify-between"><dt>{t("orders.points", { points: order.pointsUsed })}</dt><dd>−{money(order.pointsDiscount)}</dd></div>}
+                    <div className="flex justify-between text-base font-bold text-stone-900 pt-1"><dt>{t("orders.total")}</dt><dd>{money(order.totalAmount)}</dd></div>
                   </dl>
                   <p className="flex items-center gap-1.5 text-sm">
                     <CreditCard className="w-4 h-4 text-gray-500" aria-hidden />
-                    <span className="text-gray-500">{order.paymentMethod === "COD" ? "Cash on delivery" : "Online payment"}:</span>
+                    <span className="text-gray-500">{order.paymentMethod === "COD" ? t("orders.cod") : t("orders.online")}:</span>
                     <span className={`font-semibold ${order.paymentStatus === "Failed" ? "text-red-700" : order.paymentStatus === "Paid" ? "text-green-700" : "text-stone-800"}`}>
-                      {PAYMENT_LABEL[order.paymentStatus]}{order.refundDue > 0 && ` (${money(order.refundDue)})`}
+                      {t(`orders.pay.${order.paymentStatus}`)}{order.refundDue > 0 && ` (${money(order.refundDue)})`}
                     </span>
                   </p>
                   {(awaitingPayment || CANCELLABLE.includes(order.status) || (order.status === "Delivered" && store)) && (
                     <div className="flex flex-wrap items-center gap-3 pt-2">
-                      {awaitingPayment && <button onClick={() => payNow(order._id)} className="btn-primary">Pay {money(order.totalAmount)}</button>}
-                      {CANCELLABLE.includes(order.status) && <button onClick={() => cancelOrder(order._id)} className="btn-danger">Cancel order</button>}
+                      {awaitingPayment && <button onClick={() => payNow(order._id)} className="btn-primary">{t("orders.payAmount", { amount: money(order.totalAmount) })}</button>}
+                      {CANCELLABLE.includes(order.status) && <button onClick={() => cancelOrder(order._id)} className="btn-danger">{t("orders.cancel")}</button>}
                       {order.status === "Delivered" && store && <StoreReview storeId={store._id} />}
                     </div>
                   )}
@@ -245,7 +240,7 @@ export default function Orders() {
             );
           })}
 
-          {hasMore && <button onClick={() => loadPage(page + 1)} className="btn-secondary btn-block">Load more orders</button>}
+          {hasMore && <button onClick={() => loadPage(page + 1)} className="btn-secondary btn-block">{t("orders.loadMore")}</button>}
         </div>
       )}
     </div>
@@ -255,27 +250,28 @@ export default function Orders() {
 function StoreReview({ storeId }: { storeId: string }) {
   const [rating, setRating] = useState(0);
   const [sent, setSent] = useState(false);
+  const t = useT();
 
   const submit = async (value: number) => {
     setRating(value);
     try {
       await axiosInstance.post("/api/shopkeeper/review", { storeId, rating: value });
       setSent(true);
-      toast.success("Thanks for rating this shop!");
+      toast.success(t("orders.rated"));
     } catch (err) {
-      toast.error(getErrorMessage(err, "Failed to save rating"));
+      toast.error(getErrorMessage(err, t("orders.rateFailed")));
     }
   };
 
   return (
     <div className="flex items-center gap-1">
-      <span className="text-sm text-gray-500 mr-1">{sent ? "Your rating:" : "Rate this shop:"}</span>
+      <span className="text-sm text-gray-500 mr-1">{sent ? t("orders.yourRating") : t("orders.rate")}</span>
       {[1, 2, 3, 4, 5].map(star => (
-        <button key={star} onClick={() => submit(star)} aria-label={`Rate ${star} out of 5`} className="p-1 rounded-lg hover:bg-amber-50">
+        <button key={star} onClick={() => submit(star)} aria-label={t("orders.rateStar", { n: star })} className="p-1 rounded-lg hover:bg-amber-50">
           <Star className={`w-6 h-6 ${star <= rating ? "fill-amber-400 text-amber-400" : "text-stone-300"}`} aria-hidden />
         </button>
       ))}
-      {sent && <Check className="w-5 h-5 text-green-600 ml-1" aria-label="Saved" />}
+      {sent && <Check className="w-5 h-5 text-green-600 ml-1" aria-label={t("orders.saved")} />}
     </div>
   );
 }
