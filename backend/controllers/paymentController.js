@@ -114,6 +114,8 @@ const settlePayment = async (req, valId, tranId) => {
     }
 
     order.paidAt = new Date();
+    order.bankTranId = validation.bank_tran_id || '';
+    order.valId = valId || '';
     if (order.status === 'Pending') {
         order.paymentStatus = 'Paid';
         await order.save();
@@ -157,4 +159,31 @@ const paymentIpn = asyncHandler(async (req, res) => {
     res.json({ received: true });
 });
 
-export { initPayment, paymentSuccess, paymentFail, paymentCancel, paymentIpn };
+// Initiates an automated refund via the SSLCommerz Refund API
+const initiateRefund = async ({ bankTranId, amount, remarks, orderId }) => {
+    if (!isPaymentConfigured()) {
+        throw new HttpError(503, "Payment gateway is not configured for automatic refunds.");
+    }
+    const refundTransId = `ref_${orderId}_${Date.now()}`.slice(0, 30);
+    const query = new URLSearchParams({
+        ...credentials(),
+        bank_tran_id: bankTranId,
+        refund_amount: Number(amount).toFixed(2),
+        refund_remarks: (remarks || "Order refund").slice(0, 250),
+        refund_trans_id: refundTransId,
+        format: 'json',
+    });
+
+    try {
+        const response = await fetch(`${gatewayBase()}/validator/api/merchantTransIDvalidationAPI.php?${query}`, {
+            method: 'GET',
+            signal: AbortSignal.timeout(20000),
+        });
+        return await response.json();
+    } catch (error) {
+        console.error("SSLCommerz refund API error:", error.message);
+        throw new HttpError(502, `Payment gateway refund request failed: ${error.message}`);
+    }
+};
+
+export { initPayment, paymentSuccess, paymentFail, paymentCancel, paymentIpn, initiateRefund };

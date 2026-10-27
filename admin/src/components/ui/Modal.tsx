@@ -1,4 +1,5 @@
 "use client";
+import { useT } from "../../i18n";
 import { useEffect, useId, useRef } from "react";
 import { X } from "lucide-react";
 
@@ -16,6 +17,7 @@ const SIZES = { sm: "max-w-sm", md: "max-w-lg", lg: "max-w-2xl" };
 // Accessible dialog: labelled for screen readers, closes on Escape or backdrop click,
 // moves focus inside on open and back to the trigger on close
 export default function Modal({ title, description, onClose, children, footer, size = "md" }: Props) {
+  const t = useT();
   const titleId = useId();
   const descriptionId = useId();
   const panel = useRef<HTMLDivElement>(null);
@@ -48,10 +50,10 @@ export default function Modal({ title, description, onClose, children, footer, s
       >
         <div className="flex items-start justify-between gap-4 px-5 sm:px-6 pt-5 pb-3">
           <div>
-            <h2 id={titleId} className="text-lg font-bold text-stone-900">{title}</h2>
+            <h2 id={titleId} className="text-lg font-bold text-stone-900">{t(title)}</h2>
             {description && <p id={descriptionId} className="text-sm text-gray-500 mt-1">{description}</p>}
           </div>
-          <button data-close onClick={onClose} className="btn-ghost !min-h-0 !p-2 -mr-2 -mt-1" aria-label="Close">
+          <button data-close onClick={onClose} className="btn-ghost !min-h-0 !p-2 -mr-2 -mt-1" aria-label={t("Close")}>
             <X className="w-5 h-5" aria-hidden />
           </button>
         </div>

@@ -4,7 +4,7 @@ import { toast } from "react-toastify";
 import axiosInstance from "../../utils/axiosInstance";
 import { getErrorMessage } from "../../utils/errors";
 import { money } from "../../utils/format";
-import { useT } from "../../i18n";
+import { useCatalogue, useT } from "../../i18n";
 import { useDialog } from "../ui/DialogProvider";
 import { Check, Search } from "lucide-react";
 import type { Product } from "../../types";
@@ -14,6 +14,7 @@ type Row = { productId: string; price: string; inStock: boolean };
 
 export default function InventoryTab({ store, onChange }: { store: MyShop; onChange: () => void }) {
   const t = useT();
+  const catalogue = useCatalogue();
   const dialog = useDialog();
   const [rows, setRows] = useState<Record<string, Row>>({});
   const [query, setQuery] = useState("");
@@ -21,14 +22,20 @@ export default function InventoryTab({ store, onChange }: { store: MyShop; onCha
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    setRows(Object.fromEntries(store.inventory.map(i => [i.product._id, { productId: i.product._id, price: String(i.price), inStock: i.inStock }])));
+    queueMicrotask(() => {
+      setRows(Object.fromEntries(store.inventory.map(i => [i.product._id, { productId: i.product._id, price: String(i.price), inStock: i.inStock }])));
+    });
   }, [store.inventory]);
 
   // Search the catalogue for products to add
   useEffect(() => {
-    if (!query.trim()) { setResults([]); return; }
+    const trimmed = query.trim();
+    if (!trimmed) {
+      queueMicrotask(() => setResults([]));
+      return;
+    }
     const timer = setTimeout(() => {
-      axiosInstance.get("/api/product/list", { params: { q: query.trim(), limit: 10 } })
+      axiosInstance.get("/api/product/list", { params: { q: trimmed, limit: 10 } })
         .then(res => setResults(res.data.products))
         .catch(() => setResults([]));
     }, 250);
@@ -42,13 +49,13 @@ export default function InventoryTab({ store, onChange }: { store: MyShop; onCha
   });
 
   const addProduct = async (product: Product) => {
-    const value = await dialog.prompt({ title: `${t("shop.add")}: ${product.name}`, label: `${t("shop.yourPrice")} (৳ ${t("shop.per")} ${product.unit})`, defaultValue: String(product.price), inputType: "number", required: true, confirmLabel: t("shop.add") });
+    const value = await dialog.prompt({ title: `${t("shop.add")}: ${catalogue.name(product)}`, label: `${t("shop.yourPrice")} (৳ ${t("shop.per")} ${catalogue.unit(product.unit)})`, defaultValue: String(product.price), inputType: "number", required: true, confirmLabel: t("shop.add") });
     if (value === null) return;
     const price = Number(value);
     if (!(price > 0)) return toast.error(t("shop.priceInvalid"));
     try {
       await axiosInstance.put("/api/shopkeeper/inventory/item", { productId: product._id, price, inStock: true });
-      toast.success(t("shop.productAdded", { name: product.name }));
+      toast.success(t("shop.productAdded", { name: catalogue.name(product) }));
       setQuery("");
       onChange();
     } catch (err) {
@@ -58,7 +65,7 @@ export default function InventoryTab({ store, onChange }: { store: MyShop; onCha
 
   const saveAll = async () => {
     const invalid = changed.find(i => !(Number(rows[i.product._id].price) > 0));
-    if (invalid) return toast.error(t("shop.checkPrice", { name: invalid.product.name }));
+    if (invalid) return toast.error(t("shop.checkPrice", { name: catalogue.name(invalid.product) }));
     setSaving(true);
     try {
       await axiosInstance.put("/api/shopkeeper/inventory", {
@@ -74,7 +81,7 @@ export default function InventoryTab({ store, onChange }: { store: MyShop; onCha
   };
 
   const remove = async (product: Product) => {
-    if (!await dialog.confirm({ title: `${t("shop.remove")} ${product.name}?`, confirmLabel: t("shop.remove"), danger: true })) return;
+    if (!await dialog.confirm({ title: `${t("shop.remove")} ${catalogue.name(product)}?`, confirmLabel: t("shop.remove"), danger: true })) return;
     try {
       await axiosInstance.delete("/api/shopkeeper/inventory/item", { data: { productId: product._id } });
       onChange();
@@ -99,8 +106,8 @@ export default function InventoryTab({ store, onChange }: { store: MyShop; onCha
                 <span className="flex items-center gap-3 min-w-0">
                   {p.image?.[0] && <img src={p.image[0]} alt="" className="w-10 h-10 rounded-lg object-cover" />}
                   <span className="min-w-0">
-                    <span className="block text-sm font-semibold truncate">{p.name} {p.nameBn ? `· ${p.nameBn}` : ""}</span>
-                    <span className="block text-xs text-gray-500">~{money(p.price)} / {p.unit}</span>
+                    <span className="block text-sm font-semibold truncate">{catalogue.name(p)}</span>
+                    <span className="block text-xs text-gray-500">~{money(p.price)} / {catalogue.unit(p.unit)}</span>
                   </span>
                 </span>
                 {sold.has(p._id)
@@ -124,8 +131,7 @@ export default function InventoryTab({ store, onChange }: { store: MyShop; onCha
                 <li key={item._id} className="flex flex-wrap items-center gap-3 px-4 py-3">
                   {item.product.image?.[0] && <img src={item.product.image[0]} alt="" className="w-10 h-10 rounded-lg object-cover" />}
                   <div className="flex-1 min-w-[8rem]">
-                    <p className="font-semibold text-gray-900 text-sm">{item.product.name}</p>
-                    {item.product.nameBn && <p className="text-xs text-gray-400">{item.product.nameBn}</p>}
+                    <p className="font-semibold text-gray-900 text-sm">{catalogue.name(item.product)}</p>
                   </div>
                   <label className="flex items-center gap-1 text-sm">
                     ৳
@@ -136,9 +142,9 @@ export default function InventoryTab({ store, onChange }: { store: MyShop; onCha
                       value={row.price}
                       onChange={e => setRows({ ...rows, [item.product._id]: { ...row, price: e.target.value } })}
                       className="input-field !w-28 !min-h-10 !py-1.5"
-                      aria-label={`${t("shop.yourPrice")}: ${item.product.name}`}
+                      aria-label={`${t("shop.yourPrice")}: ${catalogue.name(item.product)}`}
                     />
-                    <span className="text-gray-500">/ {item.product.unit}</span>
+                    <span className="text-gray-500">/ {catalogue.unit(item.product.unit)}</span>
                   </label>
                   <button
                     onClick={() => setRows({ ...rows, [item.product._id]: { ...row, inStock: !row.inStock } })}

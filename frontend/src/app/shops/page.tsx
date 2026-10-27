@@ -23,10 +23,10 @@ export default function Shops() {
   useEffect(() => {
     if (authLoading) return;
     if (!deliveryLocation) {
-      setLoading(false);
+      queueMicrotask(() => setLoading(false));
       return;
     }
-    setLoading(true);
+    queueMicrotask(() => setLoading(true));
     axiosInstance.get("/api/stores/nearby", { params: deliveryLocation })
       .then(res => { setShops(res.data.stores); setError(""); })
       .catch(err => setError(getErrorMessage(err, translateRef.current("shops.loadFailed"))))

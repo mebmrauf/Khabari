@@ -1,6 +1,7 @@
 "use client";
+import { useT, useLang } from "../i18n";
 import { useEffect } from "react";
-import { MapContainer, TileLayer, Marker, Circle, useMap, useMapEvents } from "react-leaflet";
+import { MapContainer, TileLayer, Marker, Circle, ZoomControl, useMap, useMapEvents } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
 import L from "leaflet";
 import type { LatLng } from "../types";
@@ -31,17 +32,20 @@ const FollowPin = ({ value }: { value: LatLng | null }) => {
 type Props = { value: LatLng | null; onChange?: (value: LatLng) => void; radiusKm?: number; height?: number };
 
 export default function LocationPickerMap({ value, onChange, radiusKm, height = 260 }: Props) {
+  const t = useT();
+  const lang = useLang();
   const center = value || DHAKA;
   return (
     <div className="w-full rounded-2xl overflow-hidden border border-gray-200 relative z-0" style={{ height }}>
-      <MapContainer center={[center.lat, center.lng]} zoom={value ? 15 : 12} scrollWheelZoom className="w-full h-full">
+      <MapContainer key={lang} zoomControl={false} center={[center.lat, center.lng]} zoom={value ? 15 : 12} scrollWheelZoom className="w-full h-full">
+        <ZoomControl zoomInTitle={t("map.zoomIn")} zoomOutTitle={t("map.zoomOut")} />
         <TileLayer
           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
         />
         {onChange && <ClickToPin onChange={onChange} />}
         <FollowPin value={value} />
-        {value && <Marker position={[value.lat, value.lng]} />}
+        {value && <Marker title={t("map.marker")} alt={t("map.marker")} position={[value.lat, value.lng]} />}
         {value && radiusKm ? <Circle center={[value.lat, value.lng]} radius={radiusKm * 1000} pathOptions={{ color: "#ea580c", weight: 1 }} /> : null}
       </MapContainer>
     </div>

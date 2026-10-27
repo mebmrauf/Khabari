@@ -11,12 +11,12 @@ import PageHeader from "../../components/ui/PageHeader";
 import EmptyState from "../../components/ui/EmptyState";
 import SafeImage from "../../components/ui/SafeImage";
 import { Plus, Trophy, Coins, Check, ChefHat, Send } from "lucide-react";
-import { useT } from "../../i18n";
+import { useContent, useT } from "../../i18n";
 
 type Submission = {
   _id: string;
   status: "Pending" | "Accepted";
-  recipe?: { _id: string; title: string; images?: string[] };
+  recipe?: { _id: string; title: string; titleBn?: string; images?: string[] };
   submittedBy?: { _id: string; name: string };
 };
 
@@ -34,7 +34,7 @@ export default function Bounties() {
   const { token, navigate, userId, user, refreshUser } = useContext(ShopContext)!;
   const dialog = useDialog();
   const [bounties, setBounties] = useState<Bounty[]>([]);
-  const [myRecipes, setMyRecipes] = useState<{ _id: string; title: string }[]>([]);
+  const [myRecipes, setMyRecipes] = useState<{ _id: string; title: string; titleBn?: string }[]>([]);
   const [loading, setLoading] = useState(true);
 
   // Modals
@@ -44,6 +44,7 @@ export default function Bounties() {
   const [showSubmitModal, setShowSubmitModal] = useState<string | null>(null); // holds bountyId
   const [selectedRecipe, setSelectedRecipe] = useState("");
   const t = useT();
+  const content = useContent();
 
   const fetchBounties = async () => {
     try {
@@ -59,7 +60,9 @@ export default function Bounties() {
   };
 
   useEffect(() => {
-    fetchBounties();
+    queueMicrotask(() => {
+      fetchBounties();
+    });
   }, []);
 
   const openSubmitModal = async (bountyId: string) => {
@@ -182,7 +185,7 @@ export default function Bounties() {
                         <div className="flex items-center gap-3 min-w-0">
                           <SafeImage src={sub.recipe?.images?.[0]} className="w-11 h-11 rounded-lg object-cover flex-shrink-0" fallbackIcon={ChefHat} />
                           <div className="min-w-0">
-                            <Link href={`/recipe/${sub.recipe?._id}`} className="font-semibold text-stone-900 hover:text-orange-700 truncate block">{sub.recipe?.title}</Link>
+                            <Link href={`/recipe/${sub.recipe?._id}`} className="font-semibold text-stone-900 hover:text-orange-700 truncate block">{sub.recipe ? content.title(sub.recipe) : ""}</Link>
                             <p className="text-sm text-gray-500">{t("bounty.by", { name: sub.submittedBy?.name || "" })}</p>
                           </div>
                         </div>
@@ -254,7 +257,7 @@ export default function Bounties() {
               <span className="field-label">{t("bounty.yourRecipe")}</span>
               <select className="input-field" value={selectedRecipe} onChange={e => setSelectedRecipe(e.target.value)}>
                 <option value="">{t("bounty.chooseRecipe")}</option>
-                {myRecipes.map(r => <option key={r._id} value={r._id}>{r.title}</option>)}
+                {myRecipes.map(r => <option key={r._id} value={r._id}>{content.title(r)}</option>)}
               </select>
             </label>
           )}

@@ -9,7 +9,7 @@ import { money } from "../../utils/format";
 import LocationPicker from "../../components/LocationPicker";
 import { BadgeCheck, Star, Store, Bike, Handshake, ChevronRight } from "lucide-react";
 import type { ProfileAddress, Recipe } from "../../types";
-import { useT } from "../../i18n";
+import { useContent, useT } from "../../i18n";
 
 const STATUS_STYLE: Record<string, string> = {
   Approved: "badge-green",
@@ -60,12 +60,14 @@ export default function UserProfile() {
 
   useEffect(() => {
     if (!user) return;
-    setName(user.name);
-    setPhone(user.phone ? user.phone.replace(/^\+88/, "") : "");
-    setAddress({ ...EMPTY_ADDRESS, ...user.address });
-    setHouseholdSize(user.preferences?.householdSize || 1);
-    setBudget(user.preferences?.budget || 0);
-    setDietaryRestrictions(user.preferences?.dietaryRestrictions || []);
+    queueMicrotask(() => {
+      setName(user.name);
+      setPhone(user.phone ? user.phone.replace(/^\+88/, "") : "");
+      setAddress({ ...EMPTY_ADDRESS, ...user.address });
+      setHouseholdSize(user.preferences?.householdSize || 1);
+      setBudget(user.preferences?.budget || 0);
+      setDietaryRestrictions(user.preferences?.dietaryRestrictions || []);
+    });
   }, [user]);
 
   useEffect(() => {
@@ -309,6 +311,7 @@ export default function UserProfile() {
 }
 
 function RecipeList({ title, recipes, showStatus, empty }: { title: string; recipes: Recipe[]; showStatus?: boolean; empty: React.ReactNode }) {
+  const content = useContent();
   const t = useT();
   return (
     <Section title={title}>
@@ -318,7 +321,7 @@ function RecipeList({ title, recipes, showStatus, empty }: { title: string; reci
         <ul className="divide-y divide-gray-100">
           {recipes.map(r => (
             <li key={r._id} className="py-3 flex items-center justify-between gap-3">
-              <Link href={`/recipe/${r._id}`} className="font-semibold text-stone-800 hover:text-orange-700 truncate">{r.title}</Link>
+              <Link href={`/recipe/${r._id}`} className="font-semibold text-stone-800 hover:text-orange-700 truncate">{content.title(r)}</Link>
               {showStatus && <span className={`badge ${STATUS_STYLE[r.status]}`}>{t(`profile.status.${r.status}`)}</span>}
             </li>
           ))}

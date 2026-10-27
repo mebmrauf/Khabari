@@ -1,4 +1,5 @@
 "use client";
+import { useT, useLocale } from "../../i18n";
 
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -12,6 +13,8 @@ import { Store } from "lucide-react";
 const PAGE_SIZE = 20;
 
 export default function Orders() {
+  const t = useT();
+  const locale = useLocale();
   const queryClient = useQueryClient();
   const dialog = useDialog();
   const [page, setPage] = useState(1);
@@ -46,12 +49,12 @@ export default function Orders() {
   });
 
   const changeStatus = async (order: Order, status: string) => {
-    if (!await dialog.confirm({ title: `Change order ${shortId(order._id)}?`, message: `From "${order.status}" to "${status}". The customer will be notified.`, confirmLabel: "Change status" })) return;
+    if (!await dialog.confirm({ title: t(`Change order ${shortId(order._id)}?`), message: t(`From "${t(order.status)}" to "${status}". The customer will be notified.`), confirmLabel: t("Change status") })) return;
     statusMutation.mutate({ orderId: order._id, status });
   };
 
-  if (isLoading) return <p className="p-8 text-gray-500 font-medium">Loading Orders...</p>;
-  if (isError) return <p className="p-8 text-red-500 font-medium">Error: {getErrorMessage(error)}</p>;
+  if (isLoading) return <p className="p-8 text-gray-500 font-medium"> {t("Loading Orders...")} </p>;
+  if (isError) return <p className="p-8 text-red-500 font-medium"> {t("Error:")} {getErrorMessage(error)}</p>;
 
   const orders = data?.orders || [];
   const pages = data?.pagination.pages || 1;
@@ -59,15 +62,15 @@ export default function Orders() {
   return (
     <div className="animate-fade-in w-full">
       <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
-        <h1 className="text-2xl font-bold text-gray-800 tracking-tight">Orders <span className="text-gray-400 text-lg">({data?.pagination.total || 0})</span></h1>
+        <h1 className="text-2xl font-bold text-gray-800 tracking-tight"> {t("Orders")} <span className="text-gray-400 text-lg">({data?.pagination.total || 0})</span></h1>
         <div className="flex flex-wrap gap-2">
           <select value={statusFilter} onChange={e => { setStatusFilter(e.target.value); setPage(1); }} className="p-2 text-sm font-semibold bg-white border border-slate-200 rounded-lg">
-            <option value="">All statuses</option>
-            {ORDER_STATUSES.map(s => <option key={s} value={s}>{s}</option>)}
+            <option value=""> {t("All statuses")} </option>
+            {ORDER_STATUSES.map(s => <option key={s} value={s}>{t(s)}</option>)}
           </select>
           <select value={paymentFilter} onChange={e => { setPaymentFilter(e.target.value); setPage(1); }} className="p-2 text-sm font-semibold bg-white border border-slate-200 rounded-lg">
-            <option value="">All payments</option>
-            {PAYMENT_STATUSES.map(s => <option key={s} value={s}>{s}</option>)}
+            <option value=""> {t("All payments")} </option>
+            {PAYMENT_STATUSES.map(s => <option key={s} value={s}>{t(s)}</option>)}
           </select>
         </div>
       </div>
@@ -77,22 +80,22 @@ export default function Orders() {
           <div key={order._id} className={`glass p-5 flex flex-col md:flex-row justify-between items-start gap-6 ${order.refundDue > 0 ? "ring-2 ring-red-200" : ""}`}>
             <div className="min-w-0 space-y-1 text-sm text-gray-600">
               <p className="font-semibold text-gray-800">
-                <span className="font-mono">{shortId(order._id)}</span> · <Store className="inline w-4 h-4 text-gray-500 -mt-0.5" aria-hidden /> {order.store?.storeName || "Deleted shop"}
-                <span className="ml-2 text-xs text-gray-400">{new Date(order.createdAt).toLocaleString("en-GB")}</span>
+                <span className="font-mono">{shortId(order._id)}</span> · <Store className="inline w-4 h-4 text-gray-500 -mt-0.5" aria-hidden /> {order.store?.storeName || t("Deleted shop")}
+                <span className="ml-2 text-xs text-gray-400">{new Date(order.createdAt).toLocaleString(locale)}</span>
               </p>
               <p><b className="text-gray-800">{order.address.fullName}</b> · {order.address.phone} {order.user?.email ? `· ${order.user.email}` : ""}</p>
               <p>{formatAddress(order.address)}</p>
-              <p className="text-gray-500">Rider: {order.rider?.name || "shopkeeper / not assigned"}</p>
-              {order.shopNote && <p className="text-gray-500">Shop note: {order.shopNote}</p>}
+              <p className="text-gray-500"> {t("Rider:")} {order.rider?.name || t("shopkeeper / not assigned")}</p>
+              {order.shopNote && <p className="text-gray-500"> {t("Shop note:")} {order.shopNote}</p>}
               <details>
-                <summary className="cursor-pointer text-orange-600 font-semibold">{order.items.length} item(s) · history</summary>
+                <summary className="cursor-pointer text-orange-600 font-semibold">{order.items.length}  {t("item(s) · history")} </summary>
                 <ul className="mt-2 space-y-0.5">
                   {order.items.map((item, i) => (
-                    <li key={i} className={item.unavailable ? "line-through text-gray-400" : ""}>{item.name} · {item.quantity} {item.unit} × {money(item.price)} = {money(item.lineTotal)}</li>
+                    <li key={i} className={item.unavailable ? "line-through text-gray-400" : ""}>{item.nameBn && locale.startsWith("bn") ? item.nameBn : item.name} · {item.quantity} {t(item.unit)} × {money(item.price)} = {money(item.lineTotal)}</li>
                   ))}
                 </ul>
                 <ul className="mt-2 text-xs text-gray-400 space-y-0.5">
-                  {order.statusHistory.map((h, i) => <li key={i}>{new Date(h.at).toLocaleString("en-GB")} · {h.status}{h.note ? ` — ${h.note}` : ""}</li>)}
+                  {order.statusHistory.map((h, i) => <li key={i}>{new Date(h.at).toLocaleString(locale)} · {t(h.status)}{h.note ? ` — ${h.note}` : ""}</li>)}
                 </ul>
               </details>
             </div>
@@ -100,39 +103,39 @@ export default function Orders() {
             <div className="flex flex-col items-start md:items-end gap-2 w-full md:w-auto flex-shrink-0">
               <p className="font-bold text-2xl text-gray-800">{money(order.totalAmount)}</p>
               <p className="text-xs text-gray-500">
-                {order.paymentMethod === "COD" ? "Cash" : "Online"} · <b>{order.paymentStatus}</b>
+                {order.paymentMethod === "COD" ? t("Cash") : t("Online")} · <b>{t(order.paymentStatus)}</b>
                 {order.transactionId ? <span className="block font-mono text-[10px]">{order.transactionId}</span> : null}
+                {order.refundRef ? <span className="block font-mono text-[10px] text-green-700 font-semibold">{t("Refund Ref:")} {order.refundRef}</span> : null}
               </p>
               {order.refundDue > 0 && (
                 <div className="text-right">
-                  <p className="text-sm font-bold text-red-600">Refund due: {money(order.refundDue)}</p>
+                  <p className="text-sm font-bold text-red-600"> {t("Refund due:")} {money(order.refundDue)}</p>
                   <button
-                    onClick={async () => { if (await dialog.confirm({ title: "Record refund?", message: `Confirm you have refunded ${money(order.refundDue)} from the SSLCommerz merchant panel. The customer will be told.`, confirmLabel: "Yes, refunded" })) refundMutation.mutate(order._id); }}
-                    className="mt-1 px-3 py-1.5 rounded-lg text-xs font-bold bg-red-600 text-white"
+                    onClick={async () => { if (await dialog.confirm({ title: t("Process refund?"), message: t(`Initiate gateway refund of ${money(order.refundDue)} via SSLCommerz. The customer will be notified.`), confirmLabel: t("Yes, refund") })) refundMutation.mutate(order._id); }}
+                    className="mt-1 px-3 py-1.5 rounded-lg text-xs font-bold bg-red-600 hover:bg-red-700 text-white transition-colors"
                   >
-                    Mark refunded
-                  </button>
+                     {t("Process refund")} </button>
                 </div>
               )}
               <select
                 onChange={(e) => changeStatus(order, e.target.value)}
-                value={order.status}
+                value={t(order.status)}
                 disabled={statusMutation.isPending}
                 className="p-2 font-semibold bg-slate-50 border border-slate-200 rounded-lg outline-none w-full md:w-auto text-sm disabled:opacity-50"
               >
-                {ORDER_STATUSES.map(s => <option key={s} value={s}>{s}</option>)}
+                {ORDER_STATUSES.map(s => <option key={s} value={s}>{t(s)}</option>)}
               </select>
             </div>
           </div>
         ))}
 
-        {orders.length === 0 && <div className="glass p-12 text-center text-gray-500">No orders found.</div>}
+        {orders.length === 0 && <div className="glass p-12 text-center text-gray-500"> {t("No orders found.")} </div>}
 
         {pages > 1 && (
           <div className="flex items-center justify-center gap-4 mt-4">
-            <button disabled={page <= 1} onClick={() => setPage(page - 1)} className="px-4 py-2 rounded-lg border bg-white disabled:opacity-40">← Prev</button>
-            <span className="text-sm text-gray-500">Page {page} of {pages}</span>
-            <button disabled={page >= pages} onClick={() => setPage(page + 1)} className="px-4 py-2 rounded-lg border bg-white disabled:opacity-40">Next →</button>
+            <button disabled={page <= 1} onClick={() => setPage(page - 1)} className="px-4 py-2 rounded-lg border bg-white disabled:opacity-40"> {t("← Prev")} </button>
+            <span className="text-sm text-gray-500"> {t(`Page ${page} of ${pages}`)}</span>
+            <button disabled={page >= pages} onClick={() => setPage(page + 1)} className="px-4 py-2 rounded-lg border bg-white disabled:opacity-40"> {t("Next →")} </button>
           </div>
         )}
       </div>

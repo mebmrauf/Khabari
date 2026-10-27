@@ -56,7 +56,7 @@ Refunds (for rejected or cancelled orders that were paid online, or items a shop
 | **Rider** | Invited by a shopkeeper by email; accepts the invitation from their profile. Riders deliver for one shop. | See assigned deliveries, update status, share live location, see cash to hand over |
 | **Admin** | The single account in `ADMIN_EMAIL` / `ADMIN_PASSWORD` | Review shop applications, suspend shops, manage the catalogue and categories, moderate recipes, view all orders, record refunds, read contact messages |
 
-The shopkeeper and rider screens and the main navigation can be switched to Bangla with the language button in the header.
+The customer, shopkeeper, rider and admin screens can be switched between English and Bangla with the language button. The choice is saved in the browser and a `khabari_lang` cookie so the initial page, metadata and install description use the same language. API clients may send `Accept-Language: bn` for Bangla messages. Signed-in users’ language is also saved for later emails. Product and recipe translations are optional fields; contributed content keeps its original text when no translation is supplied.
 
 ## How the main flows work
 
@@ -94,6 +94,7 @@ All routes are under `/api`. Authenticated routes expect the login token in a `t
 | Planner & bazar list | `GET /planner/my-plan`, `POST /planner/create`, `PUT/DELETE /planner/slot`, `POST /cart/generate`, `GET /cart/my-cart`, `PUT /cart/update` |
 | AI | `POST /ai/suggest-plan`, `POST /ai/refine-plan`, `POST /ai/suggest-variety` |
 | Bounties | `GET /bounty`, `POST /bounty/create`, `/submit`, `/accept`, `/cancel` |
+| Mess | `GET /mess`, `POST /mess/create`, `POST /mess/join`, `POST /mess/leave`, `PUT /mess`, `POST /mess/members`, `PUT /mess/members/:memberId`, `GET /mess/month/:month`, `PUT /mess/meals`, `POST /mess/entries`, `DELETE /mess/entries/:entryId`, `GET /mess/orders`, `POST /mess/orders` |
 | Admin | `POST /user/admin` (login); `GET /admin/dashboard`, `/users`, `/recipes`, `/stores`, `/orders`, `/messages`; `PUT /admin/recipe/status`, `/store`, `/order/status`, `/order/refunded`, `/message/read` |
 | Contact | `POST /contact` |
 
@@ -101,4 +102,3 @@ All routes are under `/api`. Authenticated routes expect the login token in a `t
 
 - Phone number verification (needs a paid SMS provider)
 - Automatic refunds through the SSLCommerz refund API (refunds are recorded manually after sending them)
-- A shared "mess" mode for splitting bazar costs between flatmates

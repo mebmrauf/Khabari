@@ -1,6 +1,7 @@
 "use client";
 import { useContext, useState, useEffect, useRef } from "react";
 import Link from "next/link";
+import { translateText } from "../../../shared/messages.mjs";
 import { usePathname } from "next/navigation";
 import { Bell, ChevronDown, MapPin, Search, ShoppingCart, UserRound, LogOut, Package, Store, Bike, Handshake, UsersRound } from "lucide-react";
 import { ShopContext } from "../context/ShopContext";
@@ -59,13 +60,15 @@ export default function Navbar() {
 
   // Close menus when navigating
   useEffect(() => {
-    setProfileOpen(false);
-    setNotifOpen(false);
+    queueMicrotask(() => {
+      setProfileOpen(false);
+      setNotifOpen(false);
+    });
   }, [pathname]);
 
   useEffect(() => {
     if (!token) {
-      setNotifications([]);
+      queueMicrotask(() => setNotifications([]));
       return;
     }
     axiosInstance.get("/api/user/notifications")
@@ -113,7 +116,7 @@ export default function Navbar() {
             <Link href="/" className="flex items-center gap-2 flex-shrink-0" aria-label={t("common.homeLink")}>
               <span className="w-9 h-9 bg-orange-600 rounded-xl flex items-center justify-center text-white font-black">K</span>
               <span className="font-bold text-xl text-stone-900 tracking-tight hidden sm:inline">
-                Kha<span className="text-orange-600">bari</span>
+                {lang === "bn" ? <>খা<span className="text-orange-600">বারি</span></> : <>Kha<span className="text-orange-600">bari</span></>}
               </span>
             </Link>
 
@@ -182,7 +185,7 @@ export default function Navbar() {
                         ) : (
                           notifications.map((notif) => (
                             <div key={notif._id} className={`px-4 py-3 border-b border-stone-100 last:border-0 ${!notif.isRead ? "bg-orange-50/60" : ""}`}>
-                              <p className="text-sm text-stone-800">{notif.message}</p>
+                              <p className="text-sm text-stone-800">{translateText(notif.message, lang)}</p>
                               <span className="text-xs text-gray-500 mt-1 block">{dates.dateTime(notif.createdAt)}</span>
                             </div>
                           ))

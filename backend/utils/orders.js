@@ -51,7 +51,7 @@ export const isVisibleToShop = (order) => order.paymentMethod === 'COD' || ['Pai
 
 export const notifyShopOfNewOrder = async (req, order) => {
     const store = await storeModel.findById(order.store).select('storeName shopkeeper');
-    const shopkeeper = await userModel.findById(store.shopkeeper).select('name email');
+    const shopkeeper = await userModel.findById(store.shopkeeper).select('name email preferredLanguage');
     await notify(req, shopkeeper._id, `New order ${orderRef(order)}: ${order.items.length} item(s), ৳${order.totalAmount}`, 'order');
     req.app.get('io')?.to(shopkeeper._id.toString()).emit('shopOrder', { orderId: order._id });
     emails.newOrderForShop(shopkeeper, store, order);
@@ -60,7 +60,7 @@ export const notifyShopOfNewOrder = async (req, order) => {
 export const notifyCustomer = async (req, order, message, { email = false } = {}) => {
     await notify(req, order.user, message, 'order');
     if (email) {
-        const user = await userModel.findById(order.user).select('name email');
+        const user = await userModel.findById(order.user).select('name email preferredLanguage');
         if (user) emails.orderUpdate(user, order, message);
     }
 };

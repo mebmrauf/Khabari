@@ -33,7 +33,7 @@ const loadRecipeContext = async () => {
     const recipes = await recipeModel.find({ status: 'Approved' })
         .sort({ createdAt: -1 })
         .limit(MAX_RECIPES_IN_PROMPT)
-        .select('title prepTime ingredients.name');
+        .select('title titleBn prepTime ingredients.name');
     if (recipes.length === 0) throw new HttpError(400, "There are no approved recipes to plan with yet");
 
     return recipes.map(r => ({ id: r._id.toString(), title: r.title, prepTime: r.prepTime, ingredients: r.ingredients.map(i => i.name) }));
@@ -140,7 +140,7 @@ const suggestVariety = asyncHandler(async (req, res) => {
     const recipes = await recipeModel.aggregate([
         { $match: { status: 'Approved', _id: { $nin: used } } },
         { $sample: { size: limit } },
-        { $project: { title: 1, description: 1, prepTime: 1, images: 1 } },
+        { $project: { title: 1, titleBn: 1, description: 1, descriptionBn: 1, prepTime: 1, images: 1 } },
     ]);
 
     res.json({ success: true, recipes });

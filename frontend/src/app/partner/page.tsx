@@ -35,7 +35,7 @@ const BENEFITS = [
 ] as const;
 
 export default function Partner() {
-  const { token, user, authLoading, navigate, refreshUser } = useContext(ShopContext)!;
+  const { token, user, authLoading, refreshUser } = useContext(ShopContext)!;
   const [application, setApplication] = useState<Application | null>(null);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -49,7 +49,10 @@ export default function Partner() {
 
   useEffect(() => {
     if (authLoading) return;
-    if (!token) { setLoading(false); return; }
+    if (!token) {
+      queueMicrotask(() => setLoading(false));
+      return;
+    }
     axiosInstance.get("/api/shopkeeper/application")
       .then(res => {
         const app: Application | null = res.data.store;

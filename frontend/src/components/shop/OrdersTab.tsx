@@ -3,8 +3,8 @@ import { useCallback, useEffect, useState } from "react";
 import { toast } from "react-toastify";
 import axiosInstance from "../../utils/axiosInstance";
 import { getErrorMessage } from "../../utils/errors";
-import { formatAddress, formatQuantity, money, shortId } from "../../utils/format";
-import { useT, useDates, type TranslationKey } from "../../i18n";
+import { formatAddress, money, shortId } from "../../utils/format";
+import { useCatalogue, useT, useDates, type TranslationKey } from "../../i18n";
 import { useLocationSharing } from "../useLocationSharing";
 import { useDialog } from "../ui/DialogProvider";
 import { MapPin, Phone, Radio, X } from "lucide-react";
@@ -19,6 +19,7 @@ const NEXT_STEP: Partial<Record<Order["status"], { status: Order["status"]; key:
 
 export default function OrdersTab({ store, refreshKey }: { store: MyShop; refreshKey: number }) {
   const t = useT();
+  const catalogue = useCatalogue();
   const dates = useDates();
   const dialog = useDialog();
   const [filter, setFilter] = useState<"active" | "all">("active");
@@ -39,7 +40,11 @@ export default function OrdersTab({ store, refreshKey }: { store: MyShop; refres
     }
   }, [filter]);
 
-  useEffect(() => { load(); }, [load, refreshKey]);
+  useEffect(() => {
+    queueMicrotask(() => {
+      load();
+    });
+  }, [load, refreshKey]);
 
   const act = async (path: string, body: object, message?: string) => {
     try {
@@ -108,7 +113,7 @@ export default function OrdersTab({ store, refreshKey }: { store: MyShop; refres
                       {order.status === "Pending" && (
                         <input type="checkbox" checked={orderMissing.includes(item.product)} onChange={() => toggleMissing(order._id, item.product)} className="accent-red-600 w-5 h-5" />
                       )}
-                      <span>{item.name}{item.nameBn ? ` (${item.nameBn})` : ""} · <b>{formatQuantity(item.quantity, item.unit)}</b></span>
+                      <span>{catalogue.name(item)} · <b>{catalogue.qty(item.quantity, item.unit)}</b></span>
                     </label>
                     <span>{money(item.lineTotal)}{item.unavailable ? ` · ${t("shop.unavailable")}` : ""}</span>
                   </li>

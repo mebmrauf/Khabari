@@ -1,4 +1,5 @@
 "use client";
+import { useT } from "../../i18n";
 import { createContext, useCallback, useContext, useRef, useState } from "react";
 import Modal from "./Modal";
 
@@ -18,6 +19,7 @@ const DialogContext = createContext<DialogApi | null>(null);
 
 // In-app replacements for window.confirm / window.prompt, styled like the rest of the site
 export function DialogProvider({ children }: { children: React.ReactNode }) {
+  const t = useT();
   const [pending, setPending] = useState<Pending | null>(null);
   const [value, setValue] = useState("");
   const resolver = useRef<(result: boolean | string | null) => void>(() => {});
@@ -54,14 +56,14 @@ export function DialogProvider({ children }: { children: React.ReactNode }) {
       {children}
       {pending && (
         <Modal
-          title={pending.options.title}
-          description={pending.options.message}
+          title={t(pending.options.title)}
+          description={pending.options.message ? t(pending.options.message) : undefined}
           onClose={cancel}
           size="sm"
           footer={
             <>
               <button type="button" onClick={cancel} className="btn-secondary">
-                {pending.kind === "confirm" ? pending.options.cancelLabel || "Cancel" : "Cancel"}
+                {t(pending.kind === "confirm" ? pending.options.cancelLabel || "Cancel" : "Cancel")}
               </button>
               <button
                 type="submit"
@@ -69,7 +71,7 @@ export function DialogProvider({ children }: { children: React.ReactNode }) {
                 data-autofocus={pending.kind === "confirm" ? true : undefined}
                 className={pending.kind === "confirm" && pending.options.danger ? "btn-danger" : "btn-primary"}
               >
-                {pending.options.confirmLabel || "OK"}
+                {t(pending.options.confirmLabel || "OK")}
               </button>
             </>
           }
@@ -77,11 +79,11 @@ export function DialogProvider({ children }: { children: React.ReactNode }) {
           <form id="dialog-form" onSubmit={submit}>
             {pending.kind === "prompt" && (
               <label className="block">
-                {pending.options.label && <span className="field-label">{pending.options.label}</span>}
+                {pending.options.label && <span className="field-label">{t(pending.options.label)}</span>}
                 {pending.options.multiline ? (
-                  <textarea rows={3} value={value} onChange={e => setValue(e.target.value)} placeholder={pending.options.placeholder} required={pending.options.required} className="input-field resize-none" />
+                  <textarea rows={3} value={value} onChange={e => setValue(e.target.value)} placeholder={pending.options.placeholder ? t(pending.options.placeholder) : undefined} required={pending.options.required} className="input-field resize-none" />
                 ) : (
-                  <input type={pending.options.inputType || "text"} value={value} onChange={e => setValue(e.target.value)} placeholder={pending.options.placeholder} required={pending.options.required} className="input-field" step="any" />
+                  <input type={pending.options.inputType || "text"} value={value} onChange={e => setValue(e.target.value)} placeholder={pending.options.placeholder ? t(pending.options.placeholder) : undefined} required={pending.options.required} className="input-field" step="any" />
                 )}
               </label>
             )}

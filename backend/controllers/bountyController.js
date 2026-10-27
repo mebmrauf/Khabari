@@ -35,7 +35,7 @@ const getBounties = asyncHandler(async (req, res) => {
     const [bounties, total] = await Promise.all([
         bountyModel.find(filter)
             .populate('requester', 'name')
-            .populate({ path: 'submissions.recipe', select: 'title images' })
+            .populate({ path: 'submissions.recipe', select: 'title titleBn images' })
             .populate({ path: 'submissions.submittedBy', select: 'name' })
             .sort({ createdAt: -1 })
             .skip(pagination.skip)

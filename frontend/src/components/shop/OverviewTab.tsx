@@ -1,8 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
 import axiosInstance from "../../utils/axiosInstance";
-import { useT } from "../../i18n";
-import { formatQuantity, money } from "../../utils/format";
+import { useCatalogue, useT } from "../../i18n";
+import { money } from "../../utils/format";
 import { BellRing, ArrowRight } from "lucide-react";
 import type { ProductUnit } from "../../types";
 
@@ -10,11 +10,12 @@ type Stats = {
   today: { revenue: number; orders: number };
   week: { revenue: number; orders: number };
   pendingOrders: number;
-  topItems: { name: string; quantity: number; unit: ProductUnit; revenue: number }[];
+  topItems: { name: string; nameBn?: string; quantity: number; unit: ProductUnit; revenue: number }[];
 };
 
 export default function OverviewTab({ onOpenOrders }: { onOpenOrders: () => void }) {
   const t = useT();
+  const catalogue = useCatalogue();
   const [stats, setStats] = useState<Stats | null>(null);
 
   useEffect(() => {
@@ -51,7 +52,7 @@ export default function OverviewTab({ onOpenOrders }: { onOpenOrders: () => void
           <ul className="divide-y divide-gray-100">
             {stats.topItems.map(item => (
               <li key={item.name} className="py-2 flex justify-between text-sm">
-                <span>{item.name} · {formatQuantity(item.quantity, item.unit)}</span>
+                <span>{catalogue.name(item)} · {catalogue.qty(item.quantity, item.unit)}</span>
                 <span className="font-semibold">{money(item.revenue)}</span>
               </li>
             ))}

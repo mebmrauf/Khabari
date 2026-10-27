@@ -1,4 +1,6 @@
 "use client";
+import { translateText } from "../../../../../shared/messages.mjs";
+import { useCatalogue, useLang } from "../../../i18n";
 import { useCallback, useContext, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { toast } from "react-toastify";
@@ -10,7 +12,7 @@ import EmptyState from "../../../components/ui/EmptyState";
 import SafeImage from "../../../components/ui/SafeImage";
 import { Heart, Bookmark, Clock, Users, ChefHat, CalendarPlus, Info } from "lucide-react";
 import type { Recipe } from "../../../types";
-import { useT } from "../../../i18n";
+import { useContent, useT } from "../../../i18n";
 
 export default function RecipeDetail() {
   const { id } = useParams<{ id: string }>();
@@ -20,6 +22,9 @@ export default function RecipeDetail() {
   const [showPlanner, setShowPlanner] = useState(false);
   const [activeImage, setActiveImage] = useState(0);
   const t = useT();
+  const content = useContent();
+  const lang = useLang();
+  const catalogue = useCatalogue();
 
   const { toggleLike, toggleSave } = useRecipeActions(useCallback((r: Recipe) => setRecipe(r), []));
 
@@ -58,7 +63,7 @@ export default function RecipeDetail() {
 
       {recipe.images.length > 0 ? (
         <div className="mb-6">
-          <SafeImage src={recipe.images[activeImage]} alt={recipe.title} className="w-full h-64 sm:h-80 object-cover rounded-2xl" fallbackIcon={ChefHat} />
+          <SafeImage src={recipe.images[activeImage]} alt={content.title(recipe)} className="w-full h-64 sm:h-80 object-cover rounded-2xl" fallbackIcon={ChefHat} />
           {recipe.images.length > 1 && (
             <div className="flex gap-2 mt-3">
               {recipe.images.map((img, i) => (
@@ -73,13 +78,13 @@ export default function RecipeDetail() {
         <SafeImage className="w-full h-48 rounded-2xl mb-6" fallbackIcon={ChefHat} />
       )}
 
-      <h1 className="text-2xl sm:text-3xl font-bold text-stone-900 mb-2">{recipe.title}</h1>
+      <h1 className="text-2xl sm:text-3xl font-bold text-stone-900 mb-2">{content.title(recipe)}</h1>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-gray-500 mb-4">
         <span>{t("recipes.by", { name: typeof recipe.author === "object" ? recipe.author.name : t("recipes.aCook") })}</span>
         {recipe.prepTime ? <span className="inline-flex items-center gap-1.5"><Clock className="w-4 h-4" aria-hidden />{t("slot.minutes", { n: recipe.prepTime })}</span> : null}
         {recipe.servingSize ? <span className="inline-flex items-center gap-1.5"><Users className="w-4 h-4" aria-hidden />{t("recipe.serves", { n: recipe.servingSize })}</span> : null}
       </div>
-      <p className="text-stone-700 mb-6">{recipe.description}</p>
+      <p className="text-stone-700 mb-6">{content.description(recipe)}</p>
 
       {recipe.status === "Approved" && (
         <div className="flex flex-wrap items-center gap-3 mb-10">
@@ -99,8 +104,8 @@ export default function RecipeDetail() {
           <ul className="panel divide-y divide-stone-100">
             {recipe.ingredients.map((ing, i) => (
               <li key={i} className="flex justify-between gap-3 px-4 py-3">
-                <span className="text-stone-800">{ing.name}{ing.optional ? ` ${t("recipe.optional")}` : ""}</span>
-                <span className="text-gray-500 whitespace-nowrap">{ing.quantity} {ing.unit}</span>
+                <span className="text-stone-800">{catalogue.name(ing)}{ing.optional ? ` ${t("recipe.optional")}` : ""}</span>
+                <span className="text-gray-500 whitespace-nowrap">{ing.quantity} {translateText(ing.unit, lang)}</span>
               </li>
             ))}
           </ul>
@@ -108,7 +113,7 @@ export default function RecipeDetail() {
         <div className="md:col-span-3">
           <h2 className="text-lg font-bold text-stone-900 mb-3">{t("recipe.method")}</h2>
           <ol className="space-y-4">
-            {recipe.steps.map((step, i) => (
+            {content.steps(recipe).map((step, i) => (
               <li key={i} className="flex gap-3">
                 <span className="w-8 h-8 rounded-full bg-orange-600 text-white flex items-center justify-center font-bold text-sm flex-shrink-0">{i + 1}</span>
                 <p className="text-stone-800 pt-1">{step}</p>

@@ -43,7 +43,9 @@ export default function GroceryListPage() {
   useEffect(() => {
     if (authLoading) return;
     if (!token) { navigate.push("/login"); return; }
-    load();
+    queueMicrotask(() => {
+      load();
+    });
   }, [authLoading, token, navigate, load]);
 
   const toggle = async (item: GroceryItem) => {
@@ -142,7 +144,7 @@ export default function GroceryListPage() {
                     <p className="text-sm text-gray-500">{t("list.itemsOf", { available: quote.available.length, wanted })}</p>
                   </div>
                 </div>
-                {quote.missing.length > 0 && <p className="text-sm text-gray-500 mt-3">{t("list.missing", { items: quote.missing.join(", ") })}</p>}
+                {quote.missing.length > 0 && <p className="text-sm text-gray-500 mt-3">{t("list.missing", { items: (quote.missingItems?.map(item => catalogue.name(item)) || quote.missing).join(", ") })}</p>}
                 <button
                   onClick={() => orderFrom(quote)}
                   disabled={quote.available.length === 0 || !quote.isOpen}

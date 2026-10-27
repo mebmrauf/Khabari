@@ -1,4 +1,6 @@
 "use client";
+import { translateText } from "../../../../shared/messages.mjs";
+import { useLang } from "../../i18n";
 import { useState, useEffect, useContext, useCallback } from "react";
 import Link from "next/link";
 import { toast } from "react-toastify";
@@ -29,6 +31,7 @@ const TABS: { id: string; key: TranslationKey }[] = [
 export default function ShopDashboard() {
   const { role, authLoading, socket } = useContext(ShopContext)!;
   const t = useT();
+  const lang = useLang();
   const translateRef = useTranslatorRef();
   const [store, setStore] = useState<MyShop | null>(null);
   const [tab, setTab] = useState("overview");
@@ -44,7 +47,11 @@ export default function ShopDashboard() {
   }, [translateRef]);
 
   useEffect(() => {
-    if (!authLoading && role === "shopkeeper") loadStore();
+    if (!authLoading && role === "shopkeeper") {
+      queueMicrotask(() => {
+        loadStore();
+      });
+    }
   }, [authLoading, role, loadStore]);
 
   // New orders arrive live
@@ -88,10 +95,10 @@ export default function ShopDashboard() {
       <div className="flex flex-wrap items-start justify-between gap-4 mb-6">
         <div>
           <h1 className="text-2xl font-bold text-stone-900">{store.storeName}</h1>
-          <p className="flex items-center gap-1.5 text-gray-500"><Clock className="w-4 h-4" aria-hidden />{store.openTime === store.closeTime ? "Open 24 hours" : `${store.openTime}–${store.closeTime}`}{store.rating > 0 && <><Star className="w-4 h-4 ml-2 fill-amber-400 text-amber-400" aria-hidden />{store.rating}</>}</p>
+          <p className="flex items-center gap-1.5 text-gray-500"><Clock className="w-4 h-4" aria-hidden />{store.openTime === store.closeTime ? t("shopCard.open24") : `${store.openTime}–${store.closeTime}`}{store.rating > 0 && <><Star className="w-4 h-4 ml-2 fill-amber-400 text-amber-400" aria-hidden />{store.rating}</>}</p>
         </div>
         <div className="flex items-center gap-2">
-          {store.status !== "Active" && <span className="badge badge-red">{store.status}</span>}
+          {store.status !== "Active" && <span className="badge badge-red">{translateText(store.status, lang)}</span>}
           <span className={`badge ${store.isOpen ? "badge-green" : "badge-gray"}`}>{statusLabel}</span>
           <button onClick={toggleAccepting} className="btn-secondary btn-sm">
             {store.acceptingOrders ? t("shop.pause") : t("shop.resume")}

@@ -53,6 +53,15 @@ const RECIPES = [
     ["Aloo Bhorta", "Mashed potato with mustard oil, onion and chilli.", 20, 4, [["Potato", 500, "g"], ["Onion", 80, "g"], ["Green Chilli", 15, "g"]], "photo-1585937421612-70a008356fbe"],
 ];
 
+const RECIPE_BN = {
+    'Egg Fried Rice': ['ডিমের ফ্রাইড রাইস', 'পরিবারের সবার জন্য দ্রুত তৈরি করা যায় এমন রাতের খাবার।'],
+    'Masoor Dal': ['মসুর ডাল', 'গরম ভাতের সঙ্গে খাওয়ার জন্য ঘরোয়া মসুর ডাল।'],
+    'Chicken Curry': ['মুরগির ঝোল', 'বাঙালি ঘরানায় রান্না করা মুরগির ঝোল।'],
+    'Rui Fish Jhol': ['রুই মাছের ঝোল', 'আলু ও টমেটো দিয়ে হালকা রুই মাছের ঝোল।'],
+    'Aloo Bhorta': ['আলুভর্তা', 'সরিষার তেল, পেঁয়াজ ও মরিচ দিয়ে মাখানো আলুভর্তা।'],
+};
+const UNIT_BN = { kg: 'কেজি', l: 'লিটার', pcs: 'পিস', pack: 'প্যাকেট' };
+
 const seed = async () => {
     if (!DB_NAME.includes('demo')) {
         console.error(`Refusing to seed "${DB_NAME}". Run with a demo database, e.g. MONGODB_DB=khabari_demo npm run seed:demo`);
@@ -70,6 +79,7 @@ const seed = async () => {
     const products = await productModel.insertMany(PRODUCTS.map(([name, nameBn, price, unit, category, subCategory, aliases, photo, bestseller], i) => ({
         name, nameBn, price, unit, category, subCategory, aliases, bestseller,
         description: `${name} (${nameBn}), sold per ${unit}.`,
+        descriptionBn: `${nameBn}। প্রতি ${UNIT_BN[unit] || unit} হিসেবে বিক্রি হয়।`,
         image: [img(photo)],
         date: Date.now() - i * 1000,
     })));
@@ -115,12 +125,15 @@ const seed = async () => {
     for (const [title, description, prepTime, servingSize, ingredients, photo] of RECIPES) {
         await recipeModel.create({
             title, description, prepTime, servingSize,
+            titleBn: RECIPE_BN[title][0],
+            descriptionBn: RECIPE_BN[title][1],
+            stepsBn: ["উপকরণ ধুয়ে প্রস্তুত করুন।", "পরিবারের পছন্দমতো রান্না করুন।", "গরম ভাতের সঙ্গে পরিবেশন করুন।"],
             author: customer._id,
             status: 'Approved',
             pointsAwarded: true,
             images: [img(photo)],
             steps: ['Wash and prepare the ingredients.', 'Cook following your family\'s favourite method.', 'Serve hot with rice.'],
-            ingredients: ingredients.map(([name, quantity, unit]) => ({ name, quantity, unit, product: byName.get(name)?._id || null })),
+            ingredients: ingredients.map(([name, quantity, unit]) => ({ name, nameBn: byName.get(name)?.nameBn || "", quantity, unit, product: byName.get(name)?._id || null })),
         });
     }
 

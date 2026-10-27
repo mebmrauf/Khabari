@@ -57,7 +57,7 @@ const generateCart = asyncHandler(async (req, res) => {
             }
             // Amounts in units that can't be converted (e.g. "2 tbsp" of oil sold per litre) count as one unit
             const quantity = convertQuantity(ing.quantity, ing.unit, product.unit) ?? 1;
-            const entry = items.get(product._id.toString()) || { product: product._id, name: product.name, unit: product.unit, quantity: 0 };
+            const entry = items.get(product._id.toString()) || { product: product._id, name: product.name, nameBn: product.nameBn, unit: product.unit, quantity: 0 };
             entry.quantity += quantity;
             items.set(product._id.toString(), entry);
         }
@@ -88,16 +88,18 @@ const quoteShops = async (cart, location) => {
         let total = 0;
         const available = [];
         const missing = [];
+        const missingItems = [];
         for (const item of wanted) {
             const price = inventory.get(item.product.toString());
             if (price === undefined) {
                 missing.push(item.name);
+                missingItems.push({ name: item.name, nameBn: item.nameBn, product: item.product });
             } else {
                 total += price * item.quantity;
                 available.push(item.product);
             }
         }
-        return publicStore(store, { distanceKm, total: round2(total), available, missing, coverage: wanted.length ? available.length / wanted.length : 0 });
+        return publicStore(store, { distanceKm, total: round2(total), available, missing, missingItems, coverage: wanted.length ? available.length / wanted.length : 0 });
     }).sort((a, b) => b.coverage - a.coverage || a.total - b.total);
 };
 
@@ -105,6 +107,9 @@ const quoteShops = async (cart, location) => {
 const getCart = asyncHandler(async (req, res) => {
     const cart = await cartModel.findOne({ user: req.user._id }).sort({ createdAt: -1 });
     if (!cart) return res.json({ success: true, cart: null, quotes: [] });
+
+    const names = new Map((await productModel.find({ _id: { $in: cart.items.map(i => i.product) } }).select('nameBn')).map(p => [String(p._id), p.nameBn]));
+    cart.items.forEach(item => { item.nameBn = names.get(String(item.product)) || item.nameBn; });
 
     let location = parseLocation(req.query);
     if (!location) {

@@ -1,10 +1,11 @@
 import type { NextConfig } from "next";
+import path from "node:path";
 
 const nextConfig: NextConfig = {
   // The floating dev badge sits on top of the mobile bottom navigation
   devIndicators: false,
-  // The repo root has its own package-lock.json (for running all apps together); build this app from its own folder
-  turbopack: { root: __dirname },
+  // The repo root contains shared localization files
+  turbopack: { root: path.resolve(__dirname, "..") },
   images: {
     remotePatterns: [
       { protocol: "https", hostname: "images.unsplash.com" },
@@ -14,6 +15,14 @@ const nextConfig: NextConfig = {
   },
   // Disable caching in dev
   experimental: {},
+  async rewrites() {
+    return [
+      {
+        source: "/api/:path*",
+        destination: `${process.env.BACKEND_URL || "http://localhost:5005"}/api/:path*`,
+      },
+    ];
+  },
 };
 
 export default nextConfig;

@@ -8,7 +8,8 @@
     "start": "node server.js",
     "seed:categories": "node scripts/initCategories.js",
     "test": "NODE_ENV=test JWT_SECRET=test-secret NODE_OPTIONS=--experimental-vm-modules jest --detectOpenHandles",
-    "seed:demo": "node scripts/seedDemo.js"
+    "seed:demo": "node scripts/seedDemo.js",
+    "push:demo-to-real": "node scripts/pushDemoToReal.js"
   },
   "author": "",
   "license": "ISC",
@@ -36,5 +37,8 @@
   },
   "engines": {
     "node": ">=20"
+  },
+  "overrides": {
+    "tar": "^7.5.21"
   }
 }

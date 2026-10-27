@@ -4,7 +4,7 @@ import asyncHandler from "../utils/asyncHandler.js";
 import HttpError from "../utils/httpError.js";
 import { parseDay, toDayKey, addDays, todayKey } from "../utils/dates.js";
 
-const POPULATE_RECIPE = { path: 'schedule.recipe', select: 'title prepTime images servingSize' };
+const POPULATE_RECIPE = { path: 'schedule.recipe', select: 'title titleBn prepTime images servingSize' };
 
 const loadPlan = (userId) => mealPlanModel.findOne({ user: userId }).sort({ createdAt: -1 });
 
