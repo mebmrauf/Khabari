@@ -14,7 +14,7 @@ export type Order = {
   _id: string;
   user?: { _id: string; name: string; email?: string; phone?: string } | null;
   store?: { _id: string; storeName: string; phone?: string } | null;
-  items: { product: string; name: string; image: string; unit: string; quantity: number; price: number; lineTotal: number; unavailable: boolean }[];
+  items: { product: string; name: string; nameBn?: string; image: string; unit: string; quantity: number; price: number; lineTotal: number; unavailable: boolean }[];
   itemsTotal: number;
   deliveryFee: number;
   serviceFee: number;
@@ -28,6 +28,7 @@ export type Order = {
   paymentStatus: PaymentStatus;
   transactionId?: string;
   refundDue: number;
+  refundRef?: string;
   rider?: { _id: string; name: string } | null;
   createdAt: string;
 };
@@ -37,6 +38,7 @@ export type Product = {
   name: string;
   nameBn?: string;
   description: string;
+  descriptionBn?: string;
   price: number;
   unit: string;
   image: string[];

@@ -80,7 +80,9 @@ export default function Orders() {
   useEffect(() => {
     if (authLoading) return;
     if (!token) { navigate.push("/login"); return; }
-    loadPage(1);
+    queueMicrotask(() => {
+      loadPage(1);
+    });
   }, [token, authLoading, navigate, loadPage]);
 
   // Coming back from SSLCommerz

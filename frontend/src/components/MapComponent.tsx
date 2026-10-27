@@ -1,5 +1,6 @@
+import { useT, useLang } from "../i18n";
 import { useEffect } from 'react';
-import { MapContainer, TileLayer, Marker, Popup, useMap } from 'react-leaflet';
+import { MapContainer, TileLayer, Marker, Popup, ZoomControl, useMap } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
 
@@ -20,16 +21,19 @@ const RecenterAutomatically = ({ lat, lng }: { lat: number, lng: number }) => {
 }
 
 export default function MapComponent({ lat, lng }: { lat: number, lng: number }) {
+  const t = useT();
+  const lang = useLang();
   return (
     <div className="w-full h-64 rounded-2xl overflow-hidden border border-gray-200 mt-4 relative z-0">
-      <MapContainer center={[lat, lng]} zoom={15} scrollWheelZoom={false} className="w-full h-full">
+      <MapContainer key={lang} zoomControl={false} center={[lat, lng]} zoom={15} scrollWheelZoom={false} className="w-full h-full">
+        <ZoomControl zoomInTitle={t("map.zoomIn")} zoomOutTitle={t("map.zoomOut")} />
         <TileLayer
           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
         />
-        <Marker position={[lat, lng]}>
+        <Marker title={t("map.marker")} alt={t("map.marker")} position={[lat, lng]}>
           <Popup>
-            Driver is here!
+            {t("map.driverHere")}
           </Popup>
         </Marker>
         <RecenterAutomatically lat={lat} lng={lng} />

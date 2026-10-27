@@ -7,6 +7,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { io, Socket } from "socket.io-client";
 import type { Category, LatLng, Product, Role, User } from "../types";
 import { useLanguage, type Lang } from "./LanguageContext";
+import { getErrorMessage } from "../utils/errors";
 import { translate } from "../i18n";
 import { useDialog } from "../components/ui/DialogProvider";
 
@@ -86,10 +87,14 @@ const ShopContextProvider = ({ children }: { children: ReactNode }) => {
   // Restore login, cart and guest location saved in this browser
   useEffect(() => {
     const savedToken = localStorage.getItem("token");
-    if (savedToken) setToken(savedToken);
-    setCart(readStored<Cart>("cart.v2", null));
-    setGuestLocationState(readStored("guestLocation", null));
-    setSessionRestored(true);
+    const savedCart = readStored<Cart>("cart.v2", null);
+    const savedGuest = readStored("guestLocation", null);
+    queueMicrotask(() => {
+      if (savedToken) setToken(savedToken);
+      if (savedCart) setCart(savedCart);
+      if (savedGuest) setGuestLocationState(savedGuest);
+      setSessionRestored(true);
+    });
   }, []);
 
   useEffect(() => {
@@ -145,14 +150,16 @@ const ShopContextProvider = ({ children }: { children: ReactNode }) => {
   // Load the profile and open an authenticated socket whenever the user logs in
   useEffect(() => {
     if (!token) {
-      setSocket(null);
+      queueMicrotask(() => setSocket(null));
       return;
     }
-    setProfileChecked(false);
-    refreshUser();
+    queueMicrotask(() => {
+      setProfileChecked(false);
+      refreshUser();
+    });
     const newSocket = io(backendUrl, { auth: { token } });
     newSocket.on("connect_error", (err) => console.warn("Live updates unavailable:", err.message));
-    setSocket(newSocket);
+    queueMicrotask(() => setSocket(newSocket));
     return () => {
       newSocket.disconnect();
     };
@@ -188,8 +195,8 @@ const ShopContextProvider = ({ children }: { children: ReactNode }) => {
   const isLoading = isProductsLoading || isCategoriesLoading;
 
   useEffect(() => {
-    if (isProductsError && productsError) toast.error((productsError as Error).message);
-  }, [isProductsError, productsError]);
+    if (isProductsError && productsError) toast.error(getErrorMessage(productsError, translate(lang, "common.somethingWrong")));
+  }, [isProductsError, productsError, lang]);
 
   // Returns false if the user chose to keep their cart from another shop
   const addToCart = useCallback(async (shop: { _id: string; storeName: string }, productId: string, quantity: number, options?: { silent?: boolean }) => {

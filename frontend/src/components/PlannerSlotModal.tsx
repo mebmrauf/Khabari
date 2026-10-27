@@ -5,13 +5,13 @@ import { Search, Sparkles, Clock, Check } from "lucide-react";
 import axiosInstance from "../utils/axiosInstance";
 import { getErrorMessage } from "../utils/errors";
 import { nextDays } from "../utils/dates";
-import { useT, useDates } from "../i18n";
+import { useContent, useT, useDates } from "../i18n";
 import Modal from "./ui/Modal";
 import type { MealPlan, MealType } from "../types";
 
 export const MEAL_TYPES: MealType[] = ["Breakfast", "Lunch", "Dinner", "Snack"];
 
-type RecipeOption = { _id: string; title: string; prepTime?: number };
+type RecipeOption = { _id: string; title: string; titleBn?: string; prepTime?: number };
 
 type Props = {
   // Pass a recipe to choose the day/meal, or a day/meal to choose the recipe
@@ -31,6 +31,7 @@ export default function PlannerSlotModal({ recipe, date, mealType, onClose, onSa
   const [ideas, setIdeas] = useState<RecipeOption[]>([]);
   const [saving, setSaving] = useState(false);
   const t = useT();
+  const content = useContent();
   const formatDay = useDates().day;
   const mealName = (m: MealType) => t(`meal.${m}`);
 
@@ -81,7 +82,7 @@ export default function PlannerSlotModal({ recipe, date, mealType, onClose, onSa
         aria-pressed={selected}
         className={`w-full flex items-center justify-between gap-3 text-left px-4 py-3 rounded-xl border-2 transition-colors ${selected ? "border-orange-600 bg-orange-50" : "border-stone-200 hover:border-stone-300"}`}
       >
-        <span className="font-medium text-stone-900">{r.title}</span>
+        <span className="font-medium text-stone-900">{content.title(r)}</span>
         <span className="flex items-center gap-2 text-sm text-gray-500 flex-shrink-0">
           {r.prepTime ? <><Clock className="w-4 h-4" aria-hidden />{t("slot.minutes", { n: r.prepTime })}</> : null}
           {selected && <Check className="w-5 h-5 text-orange-600" aria-hidden />}
@@ -93,7 +94,7 @@ export default function PlannerSlotModal({ recipe, date, mealType, onClose, onSa
   return (
     <Modal
       title={recipe ? t("slot.addTitle") : t("slot.chooseTitle", { meal: mealName(meal) })}
-      description={recipe ? recipe.title : formatDay(day, { weekday: "long", day: "numeric", month: "long" })}
+      description={recipe ? content.title(recipe) : formatDay(day, { weekday: "long", day: "numeric", month: "long" })}
       onClose={onClose}
       footer={<>
         <button onClick={onClose} className="btn-secondary">{t("common.cancel")}</button>

@@ -6,6 +6,7 @@ const ProductSchema = new mongoose.Schema({
     name: { type: String, required: true },
     nameBn: { type: String, default: '' },
     description: { type: String, required: true },
+    descriptionBn: { type: String, default: '' },
     // Typical market price per unit, shown when no shop is chosen
     price: { type: Number, required: true, min: 0 },
     unit: { type: String, enum: PRODUCT_UNITS, required: true, default: 'pcs' },

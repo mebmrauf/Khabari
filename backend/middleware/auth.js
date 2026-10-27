@@ -21,8 +21,8 @@ export const resolveUser = async (token) => {
     }
     if (!decoded?.id || !mongoose.isValidObjectId(decoded.id)) return null;
 
-    const user = await userModel.findById(decoded.id).select('role name emailVerified riderOf');
-    return user ? { _id: user._id, role: user.role, name: user.name, emailVerified: user.emailVerified, riderOf: user.riderOf } : null;
+    const user = await userModel.findById(decoded.id).select('role name emailVerified riderOf preferredLanguage');
+    return user ? { _id: user._id, role: user.role, name: user.name, emailVerified: user.emailVerified, riderOf: user.riderOf, preferredLanguage: user.preferredLanguage } : null;
 };
 
 const authUser = asyncHandler(async (req, res, next) => {
@@ -32,6 +32,10 @@ const authUser = asyncHandler(async (req, res, next) => {
     const user = await resolveUser(token);
     if (!user) throw new HttpError(401, 'Your session has expired, please log in again');
 
+    if (req.headers['accept-language'] && user.preferredLanguage !== req.lang) {
+        await userModel.updateOne({ _id: user._id }, { $set: { preferredLanguage: req.lang } });
+        user.preferredLanguage = req.lang;
+    }
     req.user = user;
     next();
 });

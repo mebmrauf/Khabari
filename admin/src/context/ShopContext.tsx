@@ -1,4 +1,5 @@
 "use client";
+import { useT } from "../i18n";
 
 import { createContext, useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -18,14 +19,17 @@ type ShopContextType = {
 export const ShopContext = createContext<ShopContextType | null>(null);
 
 export const ShopProvider = ({ children }: { children: React.ReactNode }) => {
+  const t = useT();
   const [token, setToken] = useState("");
   const [ready, setReady] = useState(false);
   const router = useRouter();
 
   useEffect(() => {
     const stored = localStorage.getItem("token");
-    if (stored) setToken(stored);
-    setReady(true);
+    queueMicrotask(() => {
+      if (stored) setToken(stored);
+      setReady(true);
+    });
   }, []);
 
   const login = useCallback((newToken: string) => {
@@ -41,12 +45,12 @@ export const ShopProvider = ({ children }: { children: React.ReactNode }) => {
 
   useEffect(() => {
     const onExpired = () => {
-      toast.info("Your admin session has expired, please log in again");
+      toast.info(t("Your admin session has expired, please log in again"));
       logout();
     };
     window.addEventListener("auth:expired", onExpired);
     return () => window.removeEventListener("auth:expired", onExpired);
-  }, [logout]);
+  }, [logout, t]);
 
   const value = { token, ready, login, logout, currency, navigate: router };
 

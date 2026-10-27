@@ -1,4 +1,5 @@
 import axios from "axios";
+import { browserLanguage } from "./language";
 
 export const backendUrl = process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:5005";
 
@@ -10,6 +11,7 @@ const axiosInstance = axios.create({
 axiosInstance.interceptors.request.use(
   config => {
     if (typeof window !== "undefined") {
+      config.headers["Accept-Language"] = browserLanguage();
       const token = localStorage.getItem("token");
       if (token) config.headers.token = token;
     }

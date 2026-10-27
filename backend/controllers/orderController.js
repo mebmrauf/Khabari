@@ -14,6 +14,7 @@ import {
 import {
     SERVICE_FEE, POINTS, WHOLE_NUMBER_UNITS, CUSTOMER_CANCELLABLE_STATUSES,
 } from "../config/constants.js";
+import { initiateRefund, isPaymentConfigured } from "./paymentController.js";
 
 const CUSTOMER_POPULATE = [
     { path: 'store', select: 'storeName phone address' },
@@ -176,17 +177,35 @@ const adminUpdateStatus = asyncHandler(async (req, res) => {
     res.json({ success: true, message: "Status updated", order });
 });
 
-// Admin records that a refund was sent (from the SSLCommerz merchant panel)
+// Admin processes a refund (initiating gateway refund if paid online via SSLCommerz, or recording it)
 const markRefunded = asyncHandler(async (req, res) => {
     const order = await orderModel.findOne({ _id: req.body.orderId, refundDue: { $gt: 0 } });
     if (!order) throw new HttpError(400, "This order has no refund due");
 
     const amount = order.refundDue;
+    let gatewayResult = null;
+
+    // If order was paid online with bank transaction id, execute automated gateway refund
+    if (order.paymentMethod === 'Online' && order.bankTranId && isPaymentConfigured()) {
+        const result = await initiateRefund({
+            bankTranId: order.bankTranId,
+            amount,
+            remarks: req.body.remarks || `Refund for order ${orderRef(order)}`,
+            orderId: order._id.toString(),
+        });
+        if (result.status === 'failed' || result.APIConnect === 'FAILED') {
+            throw new HttpError(502, `Gateway refund failed: ${result.errorReason || result.failedreason || 'Gateway rejected refund'}`);
+        }
+        order.refundRef = result.refund_ref_id || result.trans_id || '';
+        order.refundRemarks = req.body.remarks || 'Automated SSLCommerz refund';
+        gatewayResult = result;
+    }
+
     order.refundDue = 0;
     if (order.paymentStatus === 'Refund Due') order.paymentStatus = 'Refunded';
     await order.save();
     await notifyCustomer(req, order, `৳${amount} for order ${orderRef(order)} has been refunded.`, { email: true });
-    res.json({ success: true, message: "Refund recorded", order });
+    res.json({ success: true, message: gatewayResult ? "Refund initiated with payment gateway" : "Refund recorded", order, gateway: gatewayResult });
 });
 
 export { getFees, placeOrder, userOrders, cancelOrder, allOrders, adminUpdateStatus, markRefunded };

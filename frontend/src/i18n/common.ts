@@ -1,5 +1,15 @@
 // Home page and components shared across customer pages
 export const en = {
+  "common.notFound": "Page not found",
+  "common.notFoundText": "This page does not exist or has moved.",
+  "common.goHome": "Go to home",
+  "brand.name": "Khabari",
+  "rider.handedOver": "handed over",
+  "rider.cashLabel": "cash",
+  "map.zoomIn": "Zoom in",
+  "map.zoomOut": "Zoom out",
+  "map.marker": "Location pin",
+  "map.driverHere": "Driver is here!",
   "common.loading": "Loading...",
   "common.save": "Save",
   "common.saving": "Saving...",
@@ -103,6 +113,16 @@ export const en = {
 } as const;
 
 export const bn: Record<keyof typeof en, string> = {
+  "common.notFound": "পেজ পাওয়া যায়নি",
+  "common.notFoundText": "এই পেজটি নেই অথবা অন্য ঠিকানায় সরানো হয়েছে।",
+  "common.goHome": "হোমে যান",
+  "brand.name": "খাবারি",
+  "rider.handedOver": "বুঝিয়ে দেওয়া হয়েছে",
+  "rider.cashLabel": "নগদ",
+  "map.zoomIn": "বড় করুন",
+  "map.zoomOut": "ছোট করুন",
+  "map.marker": "লোকেশনের পিন",
+  "map.driverHere": "রাইডার এখানে আছেন!",
   "common.loading": "লোড হচ্ছে...",
   "common.save": "সেভ করুন",
   "common.saving": "সেভ হচ্ছে...",

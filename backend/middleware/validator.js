@@ -1,3 +1,4 @@
+import { translateText } from "../../shared/messages.mjs";
 import { z } from 'zod';
 import {
     RECIPE_STATUSES, MEAL_TYPES, ORDER_STATUSES, PRODUCT_UNITS, PAYMENT_METHODS, SHOP_PROGRESS_STATUSES,
@@ -10,10 +11,35 @@ export const validateRequest = (schema) => (req, res, next) => {
         const issues = result.error.issues;
         const first = issues[0];
         const field = first.path.join('.');
+        const localizedIssue = issue => {
+            if (req.lang !== 'bn') return issue.message;
+            const translated = translateText(issue.message, 'bn');
+            if (translated !== issue.message) return translated;
+            if (issue.code === 'too_small') return `কমপক্ষে ${issue.minimum} হতে হবে।`;
+            if (issue.code === 'too_big') return `সর্বোচ্চ ${issue.maximum} হতে পারবে।`;
+            if (issue.code === 'invalid_value') return 'তালিকা থেকে সঠিক মান বেছে নিন।';
+            return 'এই ঘরে সঠিক তথ্য দিন।';
+        };
+        const labels = {
+            name: 'নাম', email: 'ইমেইল', password: 'পাসওয়ার্ড', newPassword: 'নতুন পাসওয়ার্ড',
+            currentPassword: 'বর্তমান পাসওয়ার্ড', phone: 'ফোন', code: 'কোড', title: 'শিরোনাম',
+            description: 'বিবরণ', subject: 'বিষয়', message: 'বার্তা', price: 'দাম',
+            quantity: 'পরিমাণ', amount: 'টাকার পরিমাণ', fullName: 'পূর্ণ নাম', street: 'ঠিকানা',
+            city: 'শহর', area: 'এলাকা', postcode: 'পোস্টকোড', storeName: 'দোকানের নাম',
+            nidNumber: 'এনআইডি নম্বর', tradeLicense: 'ট্রেড লাইসেন্স', deliveryFee: 'ডেলিভারি ফি',
+            minOrder: 'সর্বনিম্ন অর্ডার', openTime: 'খোলার সময়', closeTime: 'বন্ধের সময়',
+            rewardPoints: 'রিওয়ার্ড পয়েন্ট', note: 'নোট', day: 'তারিখ', date: 'তারিখ',
+            'address.fullName': 'পূর্ণ নাম', 'address.phone': 'ফোন', 'address.street': 'ঠিকানা',
+            'address.city': 'শহর', 'address.area': 'এলাকা', 'address.postcode': 'পোস্টকোড',
+            'address.location': 'লোকেশন',
+        };
+        const fullPath = first.path.join('.');
+        const lastPart = first.path[first.path.length - 1];
+        const label = req.lang === 'bn' ? (labels[fullPath] || labels[lastPart] || labels[first.path[0]] || 'তথ্য') : field;
         return res.status(400).json({
             success: false,
-            message: field ? `${field}: ${first.message}` : first.message,
-            errors: issues.map(issue => ({ path: issue.path.join('.'), message: issue.message })),
+            message: field ? `${label}: ${localizedIssue(first)}` : localizedIssue(first),
+            errors: issues.map(issue => ({ path: issue.path.join('.'), message: localizedIssue(issue) })),
         });
     }
     req.body = result.data;
@@ -122,6 +148,7 @@ export const productSchema = z.object({
     name: text(120, 'Name'),
     nameBn: z.string().trim().max(120).default(''),
     description: text(2000, 'Description'),
+    descriptionBn: z.string().trim().max(2000).default(''),
     price: z.coerce.number().positive("Typical price must be greater than 0"),
     unit: z.enum(PRODUCT_UNITS),
     category: text(60, 'Category'),
@@ -151,6 +178,7 @@ export const categorySchema = z.object({
 
 const ingredientSchema = z.object({
     name: text(80, 'Ingredient name'),
+    nameBn: z.string().trim().max(80).default(''),
     product: objectId.nullish(),
     quantity: z.coerce.number().positive("Ingredient quantity must be greater than 0"),
     unit: text(20, 'Unit'),
@@ -159,9 +187,12 @@ const ingredientSchema = z.object({
 
 export const recipeSchema = z.object({
     title: text(120, 'Title'),
+    titleBn: z.string().trim().max(120).default(''),
     description: text(2000, 'Description'),
+    descriptionBn: z.string().trim().max(2000).default(''),
     ingredients: jsonField(z.array(ingredientSchema).min(1, "Add at least one ingredient").max(50)),
     steps: jsonField(z.array(text(1000, 'Step')).min(1, "Add at least one step").max(50)),
+    stepsBn: jsonField(z.array(z.string().trim().max(1000)).max(50)).default([]),
     prepTime: z.coerce.number().int().min(1).max(1440).optional(),
     servingSize: z.coerce.number().int().min(1).max(100).optional(),
 });

@@ -28,7 +28,7 @@ export default function Footer() {
         <div className="flex items-center gap-3">
           <Link href="/" className="flex items-center gap-2" aria-label={t("common.homeLink")}>
             <span className="w-8 h-8 bg-orange-600 rounded-lg flex items-center justify-center text-white text-sm font-black">K</span>
-            <span className="font-bold text-stone-900">Khabari</span>
+            <span className="font-bold text-stone-900">{t("brand.name")}</span>
           </Link>
           <span className="text-sm text-gray-500 whitespace-nowrap">© {new Date().getFullYear()}</span>
         </div>

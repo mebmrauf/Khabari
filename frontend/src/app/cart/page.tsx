@@ -48,20 +48,24 @@ export default function CartPage() {
 
   // Prefill the address once the profile is known
   useEffect(() => {
-    if (!authLoading) setAddress(addressFromProfile(user, deliveryLocation));
+    if (!authLoading) {
+      queueMicrotask(() => setAddress(addressFromProfile(user, deliveryLocation)));
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authLoading, user?._id]);
 
   // Load the shop and its current prices
+  const cartStoreId = cart?.storeId;
+  const addressLocation = address.location;
   useEffect(() => {
-    if (!cart) return;
-    axiosInstance.get(`/api/stores/${cart.storeId}`, { params: address.location || {} })
+    if (!cartStoreId) return;
+    axiosInstance.get(`/api/stores/${cartStoreId}`, { params: addressLocation || {} })
       .then(res => setShop(res.data.store))
       .catch(() => setShop(null));
-    axiosInstance.get("/api/product/list", { params: { storeId: cart.storeId, limit: 500 } })
+    axiosInstance.get("/api/product/list", { params: { storeId: cartStoreId, limit: 500 } })
       .then(res => setShopProducts(res.data.products))
       .catch(() => setShopProducts([]));
-  }, [cart?.storeId, address.location]);
+  }, [cartStoreId, addressLocation]);
 
   const lines = useMemo(() => Object.entries(cart?.items || {}).map(([productId, quantity]) => {
     const product = shopProducts.find(p => p._id === productId);

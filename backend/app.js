@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import language from './middleware/language.js';
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
@@ -33,6 +34,7 @@ if (process.env.TRUST_PROXY) {
 // Middleware
 app.use(helmet());
 app.use(cors({ origin: corsOrigins, credentials: true }));
+app.use(language);
 app.use(globalLimiter);
 app.use(express.json({ limit: '1mb' }));
 

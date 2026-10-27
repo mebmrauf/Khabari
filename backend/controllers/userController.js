@@ -51,6 +51,10 @@ const loginUser = asyncHandler(async (req, res) => {
     const isMatch = user ? await bcrypt.compare(password, user.password) : false;
     if (!isMatch) throw new HttpError(401, INVALID_CREDENTIALS);
 
+    if (req.headers['accept-language'] && user.preferredLanguage !== req.lang) {
+        user.preferredLanguage = req.lang;
+        await user.save();
+    }
     res.json({ success: true, token: createToken(user), role: user.role, user: publicUser(user) });
 });
 
@@ -62,7 +66,7 @@ const registerUser = asyncHandler(async (req, res) => {
     await assertPhoneAvailable(phone);
 
     const hashedPassword = await bcrypt.hash(password, 10);
-    const user = await userModel.create({ name, email, password: hashedPassword, phone, role: 'user' });
+    const user = await userModel.create({ name, email, password: hashedPassword, phone, role: 'user', preferredLanguage: req.lang });
     await sendVerificationCode(user);
 
     res.status(201).json({
@@ -97,7 +101,7 @@ const forgotPassword = asyncHandler(async (req, res) => {
     if (user) {
         try {
             const code = await issueCode(user._id, 'reset-password');
-            await emails.passwordResetCode(user, code);
+            await emails.passwordResetCode({ ...user.toObject(), preferredLanguage: req.lang }, code);
         } catch (error) {
             if (error.status !== 429) throw error;
         }

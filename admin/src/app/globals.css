@@ -13,6 +13,7 @@
   }
 
   body {
+    font-family: var(--font-inter), var(--font-bangla), sans-serif;
     background-color: #fafaf9;
     color: var(--ink);
     font-size: 1rem;

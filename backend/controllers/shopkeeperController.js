@@ -1,3 +1,4 @@
+import { translateText } from "../../shared/messages.mjs";
 import storeModel from "../models/storeModel.js";
 import orderModel from "../models/orderModel.js";
 import userModel from "../models/userModel.js";
@@ -282,7 +283,7 @@ const cashSummary = asyncHandler(async (req, res) => {
     const names = new Map(riders.map(r => [r._id.toString(), r.name]));
     res.json({
         success: true,
-        riders: unsettled.map(u => ({ riderId: u._id, name: names.get(u._id.toString()) || 'Former rider', amount: round2(u.amount), orders: u.orders })),
+        riders: unsettled.map(u => ({ riderId: u._id, name: names.get(u._id.toString()) || translateText('Former rider', req.lang), amount: round2(u.amount), orders: u.orders })),
     });
 });
 
@@ -315,7 +316,7 @@ const getStats = asyncHandler(async (req, res) => {
             { $match: { store: store._id, status: 'Delivered', updatedAt: { $gte: weekAgo } } },
             { $unwind: '$items' },
             { $match: { 'items.unavailable': false } },
-            { $group: { _id: '$items.name', quantity: { $sum: '$items.quantity' }, unit: { $first: '$items.unit' }, revenue: { $sum: '$items.lineTotal' } } },
+            { $group: { _id: '$items.name', quantity: { $sum: '$items.quantity' }, unit: { $first: '$items.unit' }, nameBn: { $first: '$items.nameBn' }, revenue: { $sum: '$items.lineTotal' } } },
             { $sort: { revenue: -1 } },
             { $limit: 5 },
         ]),
@@ -327,7 +328,7 @@ const getStats = asyncHandler(async (req, res) => {
             today: { revenue: round2(today[0]?.revenue || 0), orders: today[0]?.orders || 0 },
             week: { revenue: round2(week[0]?.revenue || 0), orders: week[0]?.orders || 0 },
             pendingOrders: pending,
-            topItems: topItems.map(t => ({ name: t._id, quantity: round2(t.quantity), unit: t.unit, revenue: round2(t.revenue) })),
+            topItems: topItems.map(t => ({ name: t._id, nameBn: t.nameBn, quantity: round2(t.quantity), unit: t.unit, revenue: round2(t.revenue) })),
         },
     });
 });

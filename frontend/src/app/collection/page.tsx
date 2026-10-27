@@ -29,8 +29,11 @@ function Catalogue() {
 
   // Pre-select a category from ?category=...
   useEffect(() => {
-    setCategory(searchParams.get("category") || "");
-    setSubCategory("");
+    const cat = searchParams.get("category") || "";
+    queueMicrotask(() => {
+      setCategory(cat);
+      setSubCategory("");
+    });
   }, [searchParams]);
 
   const subCategories = categories.find(c => c.value === category)?.subCategories || [];

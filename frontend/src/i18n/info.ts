@@ -66,7 +66,7 @@ export const en = {
   "privacy.6.title": "Your choices",
   "privacy.6.text": "You can update your profile and preferences at any time from your profile page. To delete your account and data, contact us through the Contact page.",
   "privacy.7.title": "Storage on your device",
-  "privacy.7.text": "Your login, cart and language are kept in your browser's local storage on this device. Log out to remove your login from the device.",
+  "privacy.7.text": "Your login, cart and language are kept in your browser's local storage on this device. Log out to remove your login from the device. A preference cookie also stores your language so pages open in the right language. When signed in, we save that choice for service emails.",
 
   "partner.eyebrow": "For shop owners",
   "partner.title": "Grow your mudi dokan with Khabari",
@@ -232,7 +232,7 @@ export const bn: Record<keyof typeof en, string> = {
   "privacy.6.title": "আপনার নিয়ন্ত্রণ",
   "privacy.6.text": "প্রোফাইল পেজ থেকে যেকোনো সময় প্রোফাইল ও পছন্দ বদলাতে পারবেন। অ্যাকাউন্ট ও তথ্য মুছে ফেলতে যোগাযোগ পেজ থেকে আমাদের জানান।",
   "privacy.7.title": "আপনার ডিভাইসে সংরক্ষণ",
-  "privacy.7.text": "আপনার লগইন, কার্ট ও ভাষা এই ডিভাইসের ব্রাউজারের লোকাল স্টোরেজে থাকে। ডিভাইস থেকে লগইন সরাতে লগআউট করুন।",
+  "privacy.7.text": "আপনার লগইন, কার্ট ও ভাষা এই ডিভাইসের ব্রাউজারের লোকাল স্টোরেজে থাকে। ডিভাইস থেকে লগইন সরাতে লগআউট করুন। পেজ সঠিক ভাষায় খুলতে একটি পছন্দের কুকিতেও ভাষা রাখা হয়। লগইন করা থাকলে সেবাসংক্রান্ত ইমেইলের জন্যও আপনার ভাষা সেভ করা হয়।",
 
   "partner.eyebrow": "দোকান মালিকদের জন্য",
   "partner.title": "খাবারির সাথে আপনার মুদি দোকান বড় করুন",

@@ -2,12 +2,12 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
 import ShopContextProvider from "../context/ShopContext";
-import { LanguageProvider } from "../context/LanguageContext";
+import { LanguageProvider, useLanguage } from "../context/LanguageContext";
 import { DialogProvider } from "./ui/DialogProvider";
-import { ToastContainer } from "react-toastify";
+import { ToastContainer, type ToastContainerProps } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 
-export default function Providers({ children }: { children: React.ReactNode }) {
+export default function Providers({ children, initialLang }: { children: React.ReactNode; initialLang: "en" | "bn" }) {
   const [queryClient] = useState(
     () => new QueryClient({
       defaultOptions: {
@@ -22,12 +22,12 @@ export default function Providers({ children }: { children: React.ReactNode }) {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <LanguageProvider>
+      <LanguageProvider initialLang={initialLang}>
         <DialogProvider>
           <ShopContextProvider>
             {children}
             {/* Messages stay up long enough to read, and pause on hover or focus */}
-            <ToastContainer
+            <LocalizedToasts
               position="top-center"
               autoClose={4000}
               hideProgressBar
@@ -44,4 +44,9 @@ export default function Providers({ children }: { children: React.ReactNode }) {
       </LanguageProvider>
     </QueryClientProvider>
   );
+}
+
+function LocalizedToasts(props: ToastContainerProps) {
+  const {lang} = useLanguage();
+  return <ToastContainer {...props} aria-label={lang === 'bn' ? 'নোটিফিকেশন' : 'Notifications'} closeButton={({ closeToast }) => <button type="button" className="text-gray-500 px-1 self-start" aria-label={lang === 'bn' ? 'বন্ধ করুন' : 'Close'} onClick={closeToast}>×</button>} />;
 }

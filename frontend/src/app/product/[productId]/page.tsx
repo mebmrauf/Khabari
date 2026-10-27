@@ -1,4 +1,5 @@
 "use client";
+import { useLang } from "../../../i18n";
 import { useContext, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
@@ -27,6 +28,7 @@ export default function ProductPage() {
   const [offers, setOffers] = useState<Offer[] | null>(null);
   const [locationOpen, setLocationOpen] = useState(false);
   const t = useT();
+  const lang = useLang();
   const catalogue = useCatalogue();
 
   useEffect(() => {
@@ -93,7 +95,7 @@ export default function ProductPage() {
             {product.nameBn && <p className="text-lg text-gray-500">{catalogue.name(product) === product.name ? product.nameBn : product.name}</p>}
             <p className="mt-2 text-gray-500">{t("productPage.typical", { price: money(product.price), unit: catalogue.unit(product.unit) })}</p>
           </div>
-          <p className="text-stone-700">{product.description}</p>
+          <p className="text-stone-700">{lang === "bn" && product.descriptionBn ? product.descriptionBn : product.description}</p>
 
           <div className="panel p-4 sm:p-5">
             <div className="flex flex-wrap items-center justify-between gap-3 mb-4">

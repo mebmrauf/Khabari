@@ -33,6 +33,7 @@ export type Product = {
   name: string;
   nameBn?: string;
   description: string;
+  descriptionBn?: string;
   price: number; // typical price per unit
   unit: ProductUnit;
   image: string[];
@@ -75,15 +76,17 @@ export type Shop = {
   reviews?: { name: string; rating: number; comment: string; createdAt: string }[];
 };
 
-export type Ingredient = { name: string; quantity: number; unit: string; optional?: boolean; product?: string | null };
+export type Ingredient = { name: string; nameBn?: string; quantity: number; unit: string; optional?: boolean; product?: string | null };
 
 export type Recipe = {
   _id: string;
-  title: string;
+  title: string; titleBn?: string;
   description: string;
+  descriptionBn?: string;
   author?: { _id: string; name: string } | string;
   ingredients: Ingredient[];
   steps: string[];
+  stepsBn?: string[];
   prepTime?: number;
   servingSize?: number;
   images: string[];
@@ -100,14 +103,15 @@ export type MealSlot = {
   _id?: string;
   date: string;
   mealType: MealType;
-  recipe: { _id: string; title: string; prepTime?: number; images?: string[] } | null;
+  recipe: { _id: string; title: string; titleBn?: string; prepTime?: number; images?: string[] } | null;
 };
 
 export type MealPlan = { _id: string; startDate: string; endDate: string; schedule: MealSlot[] };
 
-export type GroceryItem = { _id: string; product: string; name: string; quantity: number; unit: ProductUnit; checked: boolean };
+export type GroceryItem = { _id: string; product: string; name: string; nameBn?: string; quantity: number; unit: ProductUnit; checked: boolean };
 
-export type GroceryQuote = Shop & { total: number; available: string[]; missing: string[]; coverage: number };
+export type GroceryQuote = Shop & { total: number; available: string[]; missing: string[];
+  missingItems?: { name: string; nameBn?: string; product: string }[]; coverage: number };
 
 export type OrderAddress = {
   fullName: string;
@@ -153,6 +157,7 @@ export type Order = {
   paymentMethod: "COD" | "Online";
   paymentStatus: PaymentStatus;
   refundDue: number;
+  refundRef?: string;
   rider?: { _id: string; name: string; phone?: string } | null;
   cashSettled?: boolean;
   createdAt: string;

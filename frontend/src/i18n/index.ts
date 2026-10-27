@@ -29,7 +29,7 @@ export type { Lang };
 type Params = Record<string, string | number>;
 
 export const translate = (lang: Lang, key: TranslationKey, params?: Params) => {
-  const text: string = (lang === "bn" && bn[key]) || en[key] || key;
+  const text: string = (lang === "bn" ? bn[key] : en[key]) ?? en[key] ?? key;
   return params ? text.replace(/\{(\w+)\}/g, (_, name) => String(params[name] ?? "")) : text;
 };
 
@@ -84,4 +84,14 @@ export const useDates = () => {
       new Date(value).toLocaleString(locale(lang), { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }),
     time: (value: string | number | Date) => new Date(value).toLocaleTimeString(locale(lang), { hour: "numeric", minute: "2-digit" }),
   }), [lang]);
+};
+
+// Content stays in its author's language unless a translation has been supplied.
+export const useContent = () => {
+  const lang = useLang();
+  return {
+    title: (item: {title: string; titleBn?: string}) => lang === 'bn' && item.titleBn ? item.titleBn : item.title,
+    description: (item: {description: string; descriptionBn?: string}) => lang === 'bn' && item.descriptionBn ? item.descriptionBn : item.description,
+    steps: (item: {steps: string[]; stepsBn?: string[]}) => item.steps.map((step, i) => lang === 'bn' && item.stepsBn?.[i] ? item.stepsBn[i] : step),
+  };
 };

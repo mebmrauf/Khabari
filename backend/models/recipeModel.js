@@ -3,6 +3,7 @@ import { RECIPE_STATUSES } from '../config/constants.js';
 
 const ingredientSchema = new mongoose.Schema({
     name: { type: String, required: true },
+    nameBn: { type: String, default: '' },
     // Catalogue item this ingredient is bought as (optional; otherwise matched by name)
     product: { type: mongoose.Schema.Types.ObjectId, ref: 'product', default: null },
     quantity: { type: Number, required: true },
@@ -12,10 +13,13 @@ const ingredientSchema = new mongoose.Schema({
 
 const recipeSchema = new mongoose.Schema({
     title: { type: String, required: true },
+    titleBn: { type: String, default: '' },
     description: { type: String, required: true },
+    descriptionBn: { type: String, default: '' },
     author: { type: mongoose.Schema.Types.ObjectId, ref: 'user', required: true },
     ingredients: [ingredientSchema],
     steps: [{ type: String, required: true }],
+    stepsBn: [{ type: String }],
     prepTime: { type: Number }, // in minutes
     servingSize: { type: Number },
     images: [{ type: String }],

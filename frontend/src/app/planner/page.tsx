@@ -6,7 +6,7 @@ import { ShopContext } from "../../context/ShopContext";
 import axiosInstance from "../../utils/axiosInstance";
 import { getErrorMessage } from "../../utils/errors";
 import { apiDayKey, nextDays, toDayKey } from "../../utils/dates";
-import { useT, useDates, useTranslatorRef } from "../../i18n";
+import { useContent, useT, useDates, useTranslatorRef } from "../../i18n";
 import PlannerSlotModal from "../../components/PlannerSlotModal";
 import { useDialog } from "../../components/ui/DialogProvider";
 import { Sparkles, ClipboardList, Plus, X } from "lucide-react";
@@ -29,6 +29,7 @@ export default function Planner() {
   const [buildingList, setBuildingList] = useState(false);
   const [picker, setPicker] = useState<{ date: string; mealType: MealType } | null>(null);
   const t = useT();
+  const content = useContent();
   const translateRef = useTranslatorRef();
   const dates = useDates();
   const formatDay = dates.day;
@@ -36,7 +37,7 @@ export default function Planner() {
   useEffect(() => {
     if (authLoading) return;
     if (!token) {
-      setFetching(false);
+      queueMicrotask(() => setFetching(false));
       return;
     }
     axiosInstance.get("/api/planner/my-plan")
@@ -169,7 +170,7 @@ export default function Planner() {
                     <p className="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-1">{t(`meal.${meal}`)}</p>
                     {slot?.recipe ? (
                       <div className="flex items-start justify-between gap-2">
-                        <Link href={`/recipe/${slot.recipe._id}`} className="font-semibold text-stone-900 leading-snug hover:text-orange-700">{slot.recipe.title}</Link>
+                        <Link href={`/recipe/${slot.recipe._id}`} className="font-semibold text-stone-900 leading-snug hover:text-orange-700">{content.title(slot.recipe)}</Link>
                         <button onClick={() => removeSlot(day, meal)} className="p-1 -m-1 rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50" aria-label={t("planner.remove", { meal: t(`meal.${meal}`), day: formatDay(day) })}>
                           <X className="w-4 h-4" aria-hidden />
                         </button>

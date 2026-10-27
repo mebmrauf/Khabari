@@ -55,6 +55,10 @@ const orderSchema = new mongoose.Schema({
     paidAt: { type: Date },
     // Amount to send back to an online payer (rejection, cancellation, unavailable items)
     refundDue: { type: Number, default: 0 },
+    bankTranId: { type: String, default: '' },
+    valId: { type: String, default: '' },
+    refundRef: { type: String, default: '' },
+    refundRemarks: { type: String, default: '' },
 
     rider: { type: mongoose.Schema.Types.ObjectId, ref: 'user', default: null },
     // Cash collected by a rider and handed over to the shopkeeper

@@ -1,3 +1,5 @@
+import { cookies } from "next/headers";
+import { siteCopy } from "../../../shared/site.mjs";
 import type { Metadata, Viewport } from "next";
 import { Inter, Hind_Siliguri } from "next/font/google";
 import "./globals.css";
@@ -14,26 +16,26 @@ const bangla = Hind_Siliguri({ subsets: ["bengali", "latin"], weight: ["400", "5
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
-export const metadata: Metadata = {
-  title: "Khabari — Plan meals, order bazar from shops near you",
-  description: "Plan your family's meals on a budget, turn them into a bazar list, and order from trusted neighbourhood shops near you.",
-  keywords: ["grocery", "bazar list", "meal planner", "Dhaka", "Khabari"],
-  appleWebApp: { capable: true, title: "Khabari", statusBarStyle: "default" },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const lang = (await cookies()).get('khabari_lang')?.value === 'bn' ? 'bn' : 'en';
+  const copy = siteCopy[lang];
+  return { title: copy.title, description: copy.description, appleWebApp: { capable: true, title: copy.name, statusBarStyle: 'default' } };
+}
 
 export const viewport: Viewport = {
   themeColor: "#ea580c",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const lang = (await cookies()).get("khabari_lang")?.value === "bn" ? "bn" : "en";
   return (
-    <html lang="en" className={`${inter.variable} ${bangla.variable}`}>
+    <html lang={lang} className={`${inter.variable} ${bangla.variable}`}>
       <body className="antialiased min-h-screen flex flex-col has-bottom-nav">
-        <Providers>
+        <Providers initialLang={lang}>
           <Navbar />
           <VerifyEmailBanner />
           <main className="flex-1">

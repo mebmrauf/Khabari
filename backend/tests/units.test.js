@@ -76,3 +76,12 @@ describe('dates', () => {
         expect(dayRange('2026-12-30', 3)).toEqual(['2026-12-30', '2026-12-31', '2027-01-01']);
     });
 });
+
+describe('Bangla ingredient units', () => {
+    it('converts translated recipe units without changing the quantity', () => {
+        expect(convertQuantity(500, 'গ্রাম', 'kg')).toBe(0.5);
+        expect(convertQuantity(250, 'মিলি', 'l')).toBe(0.25);
+        expect(convertQuantity(2, 'ডজন', 'pcs')).toBe(24);
+        expect(convertQuantity(1, 'কেজি', 'kg')).toBe(1);
+    });
+});

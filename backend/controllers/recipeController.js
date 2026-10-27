@@ -36,7 +36,10 @@ const uploadRecipe = asyncHandler(async (req, res) => {
 const getFeed = asyncHandler(async (req, res) => {
     const pagination = getPagination(req.query, { defaultLimit: 20, maxLimit: 100 });
     const filter = { status: 'Approved' };
-    if (req.query.q) filter.title = new RegExp(escapeRegex(String(req.query.q)), 'i');
+    if (req.query.q) {
+        const q = new RegExp(escapeRegex(String(req.query.q)), 'i');
+        filter.$or = [{ title: q }, { titleBn: q }];
+    }
 
     const [recipes, total] = await Promise.all([
         recipeModel.find(filter).populate('author', 'name').sort({ createdAt: -1 }).skip(pagination.skip).limit(pagination.limit),

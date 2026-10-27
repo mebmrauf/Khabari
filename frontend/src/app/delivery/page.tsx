@@ -4,8 +4,8 @@ import { toast } from "react-toastify";
 import { ShopContext } from "../../context/ShopContext";
 import axiosInstance from "../../utils/axiosInstance";
 import { getErrorMessage } from "../../utils/errors";
-import { formatAddress, formatQuantity, money, shortId } from "../../utils/format";
-import { useT, useTranslatorRef, type TranslationKey } from "../../i18n";
+import { formatAddress, money, shortId } from "../../utils/format";
+import { useCatalogue, useT, useTranslatorRef, type TranslationKey } from "../../i18n";
 import { useLocationSharing } from "../../components/useLocationSharing";
 import { useDialog } from "../../components/ui/DialogProvider";
 import { Store, Phone, Navigation, Radio, X, CheckCircle2, Bike, RefreshCw, Wallet } from "lucide-react";
@@ -17,6 +17,7 @@ type RiderOrder = Omit<Order, "store"> & { store: { storeName: string; phone: st
 export default function RiderDashboard() {
   const { role, authLoading, token, socket } = useContext(ShopContext)!;
   const t = useT();
+  const catalogue = useCatalogue();
   const translateRef = useTranslatorRef();
   const dialog = useDialog();
   const [data, setData] = useState<{ store: { storeName: string } | null; active: RiderOrder[]; recent: RiderOrder[]; cashToHandOver: number } | null>(null);
@@ -32,7 +33,11 @@ export default function RiderDashboard() {
   }, [translateRef]);
 
   useEffect(() => {
-    if (!authLoading && token && role === "delivery") load();
+    if (!authLoading && token && role === "delivery") {
+      queueMicrotask(() => {
+        load();
+      });
+    }
   }, [authLoading, token, role, load]);
 
   // The shop assigning a new delivery arrives as a notification
@@ -112,7 +117,7 @@ export default function RiderDashboard() {
               <details>
                 <summary className="cursor-pointer font-semibold text-stone-700 py-1">{t("shop.items")} ({order.items.filter(i => !i.unavailable).length})</summary>
                 <ul className="mt-2 space-y-1 text-stone-700">
-                  {order.items.filter(i => !i.unavailable).map(item => <li key={item.product}>{item.name} · {formatQuantity(item.quantity, item.unit)}</li>)}
+                  {order.items.filter(i => !i.unavailable).map(item => <li key={item.product}>{catalogue.name(item)} · {catalogue.qty(item.quantity, item.unit)}</li>)}
                 </ul>
               </details>
 
@@ -141,7 +146,7 @@ export default function RiderDashboard() {
             {data.recent.map(order => (
               <li key={order._id} className="px-4 py-3 flex justify-between gap-3">
                 <span className="text-stone-800">{shortId(order._id)} · {order.address.area || order.address.city}</span>
-                <span className="text-gray-500">{money(order.totalAmount)}{order.paymentMethod === "COD" ? (order.cashSettled ? " · handed over" : " · cash") : ""}</span>
+                <span className="text-gray-500">{money(order.totalAmount)}{order.paymentMethod === "COD" ? (order.cashSettled ? ` · ${t("rider.handedOver")}` : ` · ${t("rider.cashLabel")}`) : ""}</span>
               </li>
             ))}
           </ul>

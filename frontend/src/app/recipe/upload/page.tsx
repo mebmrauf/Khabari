@@ -7,7 +7,7 @@ import axiosInstance from "../../../utils/axiosInstance";
 import { getErrorMessage } from "../../../utils/errors";
 import PageHeader from "../../../components/ui/PageHeader";
 import { Camera, Plus, Trash2, X } from "lucide-react";
-import { useT } from "../../../i18n";
+import { useCatalogue, useT } from "../../../i18n";
 
 const MAX_IMAGES = 4;
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
@@ -27,6 +27,7 @@ export default function RecipeUpload() {
   const [previews, setPreviews] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   const t = useT();
+  const catalogue = useCatalogue();
 
   useEffect(() => {
     if (!authLoading && !token) router.push("/login");
@@ -34,7 +35,7 @@ export default function RecipeUpload() {
 
   useEffect(() => {
     const urls = images.map(file => URL.createObjectURL(file));
-    setPreviews(urls);
+    queueMicrotask(() => setPreviews(urls));
     return () => urls.forEach(url => URL.revokeObjectURL(url));
   }, [images]);
 
@@ -136,14 +137,14 @@ export default function RecipeUpload() {
           </div>
           <p className="text-sm text-gray-500 mb-4">{t("upload.ingredientsHint")}</p>
           <datalist id="catalogue-products">
-            {products.map(p => <option key={p._id} value={p.name}>{p.nameBn}</option>)}
+            {products.map(p => <option key={p._id} value={catalogue.name(p)}>{catalogue.unit(p.unit)}</option>)}
           </datalist>
           <div className="space-y-3">
             {ingredients.map((ing, idx) => (
               <div key={idx} className="grid grid-cols-[1fr_5rem_5.5rem_auto] gap-2 items-center">
                 <input required list="catalogue-products" aria-label={t("upload.ingredientN", { n: idx + 1 })} value={ing.name} onChange={e => updateIngredient(idx, "name", e.target.value)} type="text" placeholder={t("upload.ingredient")} className={`input-field ${ing.product ? "!border-green-500" : ""}`} />
                 <input required min="0.001" step="any" aria-label={t("upload.amountN", { n: idx + 1 })} value={ing.quantity} onChange={e => updateIngredient(idx, "quantity", e.target.value)} type="number" inputMode="decimal" placeholder={t("upload.qty")} className="input-field" />
-                <input required aria-label={t("upload.unitN", { n: idx + 1 })} value={ing.unit} onChange={e => updateIngredient(idx, "unit", e.target.value)} type="text" placeholder={t("upload.unit")} className="input-field" />
+                <input required aria-label={t("upload.unitN", { n: idx + 1 })} value={catalogue.unit(ing.unit)} onChange={e => updateIngredient(idx, "unit", e.target.value)} type="text" placeholder={t("upload.unit")} className="input-field" />
                 <button type="button" onClick={() => setIngredients(ingredients.filter((_, i) => i !== idx))} disabled={ingredients.length === 1} className="btn-ghost !p-2 !min-h-0" aria-label={t("upload.removeIngredient", { n: idx + 1 })}>
                   <Trash2 className="w-5 h-5" aria-hidden />
                 </button>

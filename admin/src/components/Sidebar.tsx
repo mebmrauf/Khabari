@@ -1,4 +1,5 @@
 "use client";
+import { useT } from "../i18n";
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -19,11 +20,12 @@ export const ADMIN_LINKS = [
 
 // Used both as the desktop sidebar and inside the mobile menu
 export function AdminNav({ onNavigate }: { onNavigate?: () => void }) {
+  const t = useT();
   const pathname = usePathname();
   const { logout } = useContext(ShopContext)!;
 
   return (
-    <nav aria-label="Admin" className="flex flex-col h-full">
+    <nav aria-label={t("Admin")} className="flex flex-col h-full">
       <ul className="space-y-1">
         {ADMIN_LINKS.map(({ href, label, icon: Icon }) => {
           const isActive = href === "/" ? pathname === "/" : pathname.startsWith(href);
@@ -38,7 +40,7 @@ export function AdminNav({ onNavigate }: { onNavigate?: () => void }) {
                 }`}
               >
                 <Icon className={`w-5 h-5 ${isActive ? "text-orange-600" : "text-gray-500"}`} aria-hidden />
-                {label}
+                {t(label)}
               </Link>
             </li>
           );
@@ -46,8 +48,7 @@ export function AdminNav({ onNavigate }: { onNavigate?: () => void }) {
       </ul>
       <button onClick={logout} className="mt-6 flex items-center gap-3 w-full px-3 py-2.5 rounded-xl font-medium text-red-700 hover:bg-red-50">
         <LogOut className="w-5 h-5" aria-hidden />
-        Log out
-      </button>
+         {t("Log out")} </button>
     </nav>
   );
 }

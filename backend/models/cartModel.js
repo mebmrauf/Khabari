@@ -4,6 +4,7 @@ import mongoose from 'mongoose';
 const groceryItemSchema = new mongoose.Schema({
     product: { type: mongoose.Schema.Types.ObjectId, ref: 'product', required: true },
     name: { type: String, required: true },
+    nameBn: { type: String, default: '' },
     quantity: { type: Number, required: true }, // in the product's unit
     unit: { type: String, required: true },
     checked: { type: Boolean, default: false }, // true = user already has it at home

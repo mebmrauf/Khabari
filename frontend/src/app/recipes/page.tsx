@@ -12,7 +12,7 @@ import EmptyState from "../../components/ui/EmptyState";
 import SafeImage from "../../components/ui/SafeImage";
 import { Heart, Bookmark, Clock, ChefHat, CalendarPlus, Search, Plus } from "lucide-react";
 import type { Recipe } from "../../types";
-import { useT, useTranslatorRef } from "../../i18n";
+import { useContent, useT, useTranslatorRef } from "../../i18n";
 
 const PAGE_SIZE = 10;
 
@@ -25,6 +25,7 @@ export default function Recipes() {
   const [query, setQuery] = useState("");
   const [plannerRecipe, setPlannerRecipe] = useState<Recipe | null>(null);
   const t = useT();
+  const content = useContent();
   const translateRef = useTranslatorRef();
 
   const updateRecipe = useCallback((updated: Recipe) => {
@@ -94,13 +95,13 @@ export default function Recipes() {
                 </Link>
                 <div className="p-4 sm:p-5 flex flex-col flex-1">
                   <div className="flex justify-between items-start gap-3">
-                    <Link href={`/recipe/${recipe._id}`} className="text-xl font-bold text-stone-900 leading-snug hover:text-orange-700">{recipe.title}</Link>
+                    <Link href={`/recipe/${recipe._id}`} className="text-xl font-bold text-stone-900 leading-snug hover:text-orange-700">{content.title(recipe)}</Link>
                     {recipe.prepTime ? (
                       <span className="badge badge-gray flex-shrink-0"><Clock className="w-3.5 h-3.5" aria-hidden />{t("slot.minutes", { n: recipe.prepTime })}</span>
                     ) : null}
                   </div>
                   <p className="text-sm text-gray-500 mt-1">{t("recipes.by", { name: typeof recipe.author === "object" ? recipe.author.name : t("recipes.aCook") })}</p>
-                  <p className="text-stone-700 mt-3 line-clamp-2">{recipe.description}</p>
+                  <p className="text-stone-700 mt-3 line-clamp-2">{content.description(recipe)}</p>
 
                   <div className="flex flex-wrap items-center justify-between gap-3 border-t border-stone-100 pt-4 mt-auto">
                     <div className="flex items-center gap-1">

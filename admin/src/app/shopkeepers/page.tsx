@@ -1,4 +1,5 @@
 "use client";
+import { useT, useLocale } from "../../i18n";
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "react-toastify";
@@ -41,6 +42,8 @@ const STATUS_STYLE: Record<StoreStatus, string> = {
 };
 
 export default function Shops() {
+  const t = useT();
+  const locale = useLocale();
   const queryClient = useQueryClient();
   const dialog = useDialog();
   const [filter, setFilter] = useState<StoreStatus | "">("Pending");
@@ -61,27 +64,27 @@ export default function Shops() {
   });
 
   const withReason = async (storeId: string, action: "reject" | "suspend", question: string) => {
-    const reason = await dialog.prompt({ title: action === "reject" ? "Reject application" : "Suspend shop", label: question, multiline: true, required: action === "reject", confirmLabel: action === "reject" ? "Reject" : "Suspend" });
+    const reason = await dialog.prompt({ title: action === "reject" ? t("Reject application") : t("Suspend shop"), label: question, multiline: true, required: action === "reject", confirmLabel: action === "reject" ? t("Reject") : t("Suspend") });
     if (reason === null) return;
-    if (action === "reject" && !reason.trim()) return toast.error("Give a reason so the applicant knows what to fix");
+    if (action === "reject" && !reason.trim()) return toast.error(t("Give a reason so the applicant knows what to fix"));
     decide.mutate({ storeId, action, reason: reason.trim() });
   };
 
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
-        <h1 className="text-2xl font-bold text-gray-900">Shops & Applications</h1>
+        <h1 className="text-2xl font-bold text-gray-900"> {t("Shops & Applications")} </h1>
         <div className="flex gap-2">
           {(["Pending", "Active", "Suspended", "Rejected", ""] as const).map(s => (
             <button key={s || "all"} onClick={() => setFilter(s)} className={`px-3 py-1.5 rounded-lg text-sm font-semibold ${filter === s ? "bg-orange-600 text-white" : "bg-white border border-gray-200 text-gray-600"}`}>
-              {s === "Pending" ? "Applications" : s || "All"}
+              {t(s === "Pending" ? "Applications" : s || "All")}
             </button>
           ))}
         </div>
       </div>
 
-      {isLoading ? <p className="text-gray-500">Loading...</p> : isError ? <p className="text-red-500">Error: {getErrorMessage(error)}</p> : stores.length === 0 ? (
-        <p className="text-gray-500 py-10 text-center">{filter === "Pending" ? "No applications waiting for review." : "No shops."}</p>
+      {isLoading ? <p className="text-gray-500"> {t("Loading...")} </p> : isError ? <p className="text-red-500"> {t("Error:")} {getErrorMessage(error)}</p> : stores.length === 0 ? (
+        <p className="text-gray-500 py-10 text-center">{filter === "Pending" ? t("No applications waiting for review.") : t("No shops.")}</p>
       ) : (
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
           {stores.map(store => (
@@ -91,7 +94,7 @@ export default function Shops() {
                   <h2 className="text-lg font-bold text-gray-900">{store.storeName}</h2>
                   <p className="text-sm text-gray-500">{[store.address.street, store.address.area, store.address.city].filter(Boolean).join(", ")}</p>
                 </div>
-                <span className={`px-3 py-1 rounded-full text-xs font-bold ${STATUS_STYLE[store.status]}`}>{store.status}</span>
+                <span className={`px-3 py-1 rounded-full text-xs font-bold ${STATUS_STYLE[store.status]}`}>{t(store.status)}</span>
               </div>
 
               {store.photos.length > 0 && (
@@ -103,35 +106,35 @@ export default function Shops() {
               )}
 
               <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
-                <Item label="Owner">{store.shopkeeper?.name || "—"} {store.shopkeeper && !store.shopkeeper.emailVerified && <span className="text-red-500">(email unverified)</span>}</Item>
-                <Item label="Owner email">{store.shopkeeper?.email}</Item>
-                <Item label="Shop phone"><a href={`tel:${store.phone}`} className="text-orange-600">{store.phone}</a></Item>
-                <Item label="NID">{store.nidNumber}</Item>
-                <Item label="Trade licence">{store.tradeLicense || "—"}</Item>
-                <Item label="Hours">{store.openTime}–{store.closeTime}</Item>
-                <Item label="Delivery">{store.deliveryRadiusKm} km · {money(store.deliveryFee)} · min {money(store.minOrder)}</Item>
-                <Item label="Location">
-                  <a href={`https://www.google.com/maps/search/?api=1&query=${store.location.lat},${store.location.lng}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-orange-700 hover:underline">Open map <ExternalLink className="w-3.5 h-3.5" aria-hidden /></a>
+                <Item label={t("Owner")}>{store.shopkeeper?.name || "—"} {store.shopkeeper && !store.shopkeeper.emailVerified && <span className="text-red-500"> {t("(email unverified)")} </span>}</Item>
+                <Item label={t("Owner email")}>{store.shopkeeper?.email}</Item>
+                <Item label={t("Shop phone")}><a href={`tel:${store.phone}`} className="text-orange-600">{store.phone}</a></Item>
+                <Item label={t("NID")}>{store.nidNumber}</Item>
+                <Item label={t("Trade licence")}>{store.tradeLicense || "—"}</Item>
+                <Item label={t("Hours")}>{store.openTime}–{store.closeTime}</Item>
+                <Item label={t("Delivery")}>{store.deliveryRadiusKm}  {t("km ·")} {money(store.deliveryFee)}  {t("· min")} {money(store.minOrder)}</Item>
+                <Item label={t("Location")}>
+                  <a href={`https://www.google.com/maps/search/?api=1&query=${store.location.lat},${store.location.lng}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-orange-700 hover:underline"> {t("Open map")} <ExternalLink className="w-3.5 h-3.5" aria-hidden /></a>
                 </Item>
-                {store.status !== "Pending" && <Item label="Products / riders">{store.inventoryCount} / {store.riders.length}</Item>}
-                {store.rating > 0 && <Item label="Rating"><span className="inline-flex items-center gap-1"><Star className="w-4 h-4 fill-amber-400 text-amber-400" aria-hidden />{store.rating}</span></Item>}
-                <Item label="Applied">{new Date(store.createdAt).toLocaleDateString("en-GB")}</Item>
+                {store.status !== "Pending" && <Item label={t("Products / riders")}>{store.inventoryCount} / {store.riders.length}</Item>}
+                {store.rating > 0 && <Item label={t("Rating")}><span className="inline-flex items-center gap-1"><Star className="w-4 h-4 fill-amber-400 text-amber-400" aria-hidden />{store.rating}</span></Item>}
+                <Item label={t("Applied")}>{new Date(store.createdAt).toLocaleDateString(locale)}</Item>
               </dl>
 
-              {store.rejectReason && <p className="text-sm bg-gray-50 rounded-xl px-3 py-2 text-gray-600">Note: {store.rejectReason}</p>}
+              {store.rejectReason && <p className="text-sm bg-gray-50 rounded-xl px-3 py-2 text-gray-600"> {t("Note:")} {store.rejectReason}</p>}
 
               <div className="flex flex-wrap gap-3">
                 {store.status === "Pending" && (
                   <>
-                    <button disabled={decide.isPending} onClick={() => decide.mutate({ storeId: store._id, action: "approve" })} className="flex-1 bg-orange-600 text-white py-2 rounded-xl font-bold disabled:opacity-50">Approve</button>
-                    <button disabled={decide.isPending} onClick={() => withReason(store._id, "reject", "Why is this application rejected? (sent to the applicant)")} className="flex-1 bg-red-100 text-red-700 py-2 rounded-xl font-bold disabled:opacity-50">Reject</button>
+                    <button disabled={decide.isPending} onClick={() => decide.mutate({ storeId: store._id, action: "approve" })} className="flex-1 bg-orange-600 text-white py-2 rounded-xl font-bold disabled:opacity-50"> {t("Approve")} </button>
+                    <button disabled={decide.isPending} onClick={() => withReason(store._id, "reject", "Why is this application rejected? (sent to the applicant)")} className="flex-1 bg-red-100 text-red-700 py-2 rounded-xl font-bold disabled:opacity-50"> {t("Reject")} </button>
                   </>
                 )}
                 {store.status === "Active" && (
-                  <button disabled={decide.isPending} onClick={() => withReason(store._id, "suspend", "Reason for suspending (optional, sent to the shopkeeper)")} className="px-4 py-2 rounded-xl text-sm font-bold bg-red-50 text-red-600 disabled:opacity-50">Suspend</button>
+                  <button disabled={decide.isPending} onClick={() => withReason(store._id, "suspend", "Reason for suspending (optional, sent to the shopkeeper)")} className="px-4 py-2 rounded-xl text-sm font-bold bg-red-50 text-red-600 disabled:opacity-50"> {t("Suspend")} </button>
                 )}
                 {store.status === "Suspended" && (
-                  <button disabled={decide.isPending} onClick={() => decide.mutate({ storeId: store._id, action: "reactivate" })} className="px-4 py-2 rounded-xl text-sm font-bold bg-green-100 text-green-700 disabled:opacity-50">Reactivate</button>
+                  <button disabled={decide.isPending} onClick={() => decide.mutate({ storeId: store._id, action: "reactivate" })} className="px-4 py-2 rounded-xl text-sm font-bold bg-green-100 text-green-700 disabled:opacity-50"> {t("Reactivate")} </button>
                 )}
               </div>
             </div>

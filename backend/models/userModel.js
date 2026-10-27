@@ -18,6 +18,7 @@ const userSchema = new mongoose.Schema({
     name: { type: String, required: true, trim: true },
     email: { type: String, required: true, unique: true, lowercase: true, trim: true },
     emailVerified: { type: Boolean, default: false },
+    preferredLanguage: { type: String, enum: ['en', 'bn'], default: 'en' },
     password: { type: String, required: true },
     // Optional and not verified; unique when present
     phone: { type: String, unique: true, sparse: true },

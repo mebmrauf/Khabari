@@ -10,7 +10,8 @@
     "lint": "npm run lint --prefix frontend && npm run lint --prefix admin",
     "seed:categories": "npm run seed:categories --prefix backend",
     "seed:demo": "MONGODB_DB=khabari_demo npm run seed:demo --prefix backend",
-    "dev:demo": "MONGODB_DB=khabari_demo npm run dev"
+    "dev:demo": "MONGODB_DB=khabari_demo npm run dev",
+    "push:demo-to-real": "npm run push:demo-to-real --prefix backend"
   },
   "devDependencies": {
     "concurrently": "^9.2.1"

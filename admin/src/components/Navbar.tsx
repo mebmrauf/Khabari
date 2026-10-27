@@ -1,5 +1,7 @@
 "use client";
+import { useT } from "../i18n";
 
+import LanguageButton from "./LanguageButton";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
@@ -7,35 +9,40 @@ import { Menu, Plus, X } from "lucide-react";
 import { AdminNav } from "./Sidebar";
 
 export default function Navbar() {
+  const t = useT();
   const [menuOpen, setMenuOpen] = useState(false);
   const pathname = usePathname();
 
-  useEffect(() => setMenuOpen(false), [pathname]);
+  useEffect(() => {
+    queueMicrotask(() => setMenuOpen(false));
+  }, [pathname]);
 
   return (
     <>
       <header className="h-16 bg-white border-b border-stone-200 sticky top-0 z-40 flex items-center justify-between px-4 sm:px-6">
         <div className="flex items-center gap-2">
-          <button onClick={() => setMenuOpen(true)} className="lg:hidden btn-ghost !p-2 !min-h-0" aria-label="Open menu">
+          <button onClick={() => setMenuOpen(true)} className="lg:hidden btn-ghost !p-2 !min-h-0" aria-label={t("Open menu")}>
             <Menu className="w-6 h-6" aria-hidden />
           </button>
           <Link href="/" className="flex items-center gap-2.5">
             <span className="w-9 h-9 bg-orange-600 rounded-xl flex items-center justify-center text-white font-black">K</span>
-            <span className="font-bold text-lg text-stone-900">Khabari <span className="text-orange-600 font-medium">Admin</span></span>
+            <span className="font-bold text-lg text-stone-900"> {t("Khabari")} <span className="text-orange-600 font-medium"> {t("Admin")} </span></span>
           </Link>
         </div>
+        <div className="flex items-center gap-2"><LanguageButton />
         <Link href="/products?add=1" className="btn-secondary btn-sm">
-          <Plus className="w-4 h-4" aria-hidden /><span className="hidden sm:inline">Add product</span>
+          <Plus className="w-4 h-4" aria-hidden /><span className="hidden sm:inline"> {t("Add product")} </span>
         </Link>
+        </div>
       </header>
 
       {/* Slide-out menu for phones and tablets */}
       {menuOpen && (
         <div className="lg:hidden fixed inset-0 z-50 bg-stone-900/50" onClick={() => setMenuOpen(false)}>
-          <div className="absolute inset-y-0 left-0 w-72 max-w-[85vw] bg-white p-4 shadow-xl" onClick={e => e.stopPropagation()} role="dialog" aria-modal="true" aria-label="Menu">
+          <div className="absolute inset-y-0 left-0 w-72 max-w-[85vw] bg-white p-4 shadow-xl" onClick={e => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={t("Menu")}>
             <div className="flex items-center justify-between mb-4">
-              <span className="font-bold text-stone-900">Menu</span>
-              <button onClick={() => setMenuOpen(false)} className="btn-ghost !p-2 !min-h-0" aria-label="Close menu"><X className="w-5 h-5" aria-hidden /></button>
+              <span className="font-bold text-stone-900"> {t("Menu")} </span>
+              <button onClick={() => setMenuOpen(false)} className="btn-ghost !p-2 !min-h-0" aria-label={t("Close menu")}><X className="w-5 h-5" aria-hidden /></button>
             </div>
             <AdminNav onNavigate={() => setMenuOpen(false)} />
           </div>

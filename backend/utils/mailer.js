@@ -1,3 +1,4 @@
+import { translateText } from "../../shared/messages.mjs";
 // Sends email through Resend's HTTPS API (port 443), so it works on hosts that block SMTP ports.
 
 const RESEND_URL = 'https://api.resend.com/emails';
@@ -12,21 +13,25 @@ const escapeHtml = (value) => String(value)
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 // Simple branded layout; `lines` are plain text paragraphs, `highlight` is shown large (e.g. a code)
-const renderEmail = ({ heading, lines = [], highlight, action }) => `
-<div style="font-family:Arial,Helvetica,sans-serif;max-width:520px;margin:0 auto;padding:24px;color:#1f2937">
+const renderEmail = ({ heading, lines = [], highlight, action, lang = "en" }) => `
+<div lang="${lang}" style="font-family:Arial,Helvetica,sans-serif;max-width:520px;margin:0 auto;padding:24px;color:#1f2937">
   <div style="font-size:22px;font-weight:800;margin-bottom:16px">Kha<span style="color:#ea580c">bari</span></div>
   <h2 style="font-size:18px;margin:0 0 12px">${escapeHtml(heading)}</h2>
   ${lines.map(line => `<p style="font-size:14px;line-height:1.6;margin:0 0 10px">${escapeHtml(line)}</p>`).join('')}
   ${highlight ? `<div style="font-size:32px;letter-spacing:8px;font-weight:700;background:#fff7ed;border-radius:12px;padding:16px;text-align:center;margin:16px 0">${escapeHtml(highlight)}</div>` : ''}
   ${action ? `<p style="margin:20px 0"><a href="${escapeHtml(action.url)}" style="background:#ea580c;color:#fff;padding:12px 20px;border-radius:10px;text-decoration:none;font-weight:600">${escapeHtml(action.label)}</a></p>` : ''}
-  <p style="font-size:12px;color:#9ca3af;margin-top:24px">You received this email because of your Khabari account.</p>
+  <p style="font-size:12px;color:#9ca3af;margin-top:24px">${escapeHtml(translateText("You received this email because of your Khabari account.", lang))}</p>
 </div>`;
 
 /**
  * Sends an email. Never throws: failures are logged so a mail outage doesn't break the request.
  * Returns true when the provider accepted the message.
  */
-export const sendEmail = async ({ to, subject, heading, lines, highlight, action }) => {
+export const sendEmail = async ({ to, subject, heading, lines, highlight, action, lang = 'en' }) => {
+    subject = translateText(subject, lang);
+    heading = heading ? translateText(heading, lang) : heading;
+    lines = lines?.map(line => translateText(line, lang));
+    action = action ? { ...action, label: translateText(action.label, lang) } : action;
     if (!isEmailConfigured()) {
         // Development fallback so codes can still be used without an email provider
         if (process.env.NODE_ENV !== 'production') {
@@ -48,7 +53,7 @@ export const sendEmail = async ({ to, subject, heading, lines, highlight, action
                 from: process.env.EMAIL_FROM,
                 to: [to],
                 subject,
-                html: renderEmail({ heading: heading || subject, lines, highlight, action }),
+                html: renderEmail({ heading: heading || subject, lines, highlight, action, lang }),
                 text: [heading || subject, ...(lines || []), highlight, action?.url].filter(Boolean).join('\n\n'),
             }),
             signal: AbortSignal.timeout(10000),
@@ -71,6 +76,7 @@ const frontendUrl = (path = '') => `${(process.env.FRONTEND_URL || 'http://local
 export const emails = {
     verificationCode: (user, code) => sendEmail({
         to: user.email,
+        lang: user.preferredLanguage,
         subject: `${code} is your Khabari verification code`,
         heading: 'Verify your email',
         lines: [`Hi ${user.name}, use this code to verify your email address. It expires in 15 minutes.`],
@@ -78,6 +84,7 @@ export const emails = {
     }),
     passwordResetCode: (user, code) => sendEmail({
         to: user.email,
+        lang: user.preferredLanguage,
         subject: `${code} is your Khabari password reset code`,
         heading: 'Reset your password',
         lines: [`Hi ${user.name}, use this code to reset your password. It expires in 15 minutes.`, "If you didn't ask for this, you can ignore this email."],
@@ -85,6 +92,7 @@ export const emails = {
     }),
     shopApplicationDecision: (user, store, approved) => sendEmail({
         to: user.email,
+        lang: user.preferredLanguage,
         subject: approved ? `${store.storeName} is now live on Khabari` : `Update on your Khabari shop application`,
         heading: approved ? 'Your shop is approved' : 'Your shop application was not approved',
         lines: approved
@@ -94,6 +102,7 @@ export const emails = {
     }),
     riderInvite: (user, store) => sendEmail({
         to: user.email,
+        lang: user.preferredLanguage,
         subject: `${store.storeName} invited you to deliver on Khabari`,
         heading: 'Delivery invitation',
         lines: [`Hi ${user.name}, ${store.storeName} has invited you to deliver their orders.`, 'Accept the invitation from your profile page.'],
@@ -101,6 +110,7 @@ export const emails = {
     }),
     newOrderForShop: (shopkeeper, store, order) => sendEmail({
         to: shopkeeper.email,
+        lang: shopkeeper.preferredLanguage,
         subject: `New order ${orderRef(order)} for ${store.storeName}`,
         heading: 'You have a new order',
         lines: [`${order.items.length} item(s), total ৳${order.totalAmount} (${order.paymentMethod === 'COD' ? 'cash on delivery' : 'paid online'}).`, 'Please accept or reject it from your dashboard.'],
@@ -108,6 +118,7 @@ export const emails = {
     }),
     orderUpdate: (user, order, message) => sendEmail({
         to: user.email,
+        lang: user.preferredLanguage,
         subject: `Order ${orderRef(order)}: ${order.status}`,
         heading: `Your order is ${order.status.toLowerCase()}`,
         lines: [message],
