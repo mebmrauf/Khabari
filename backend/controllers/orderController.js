@@ -1,3 +1,4 @@
+import mongoose from "mongoose";
 import orderModel from "../models/orderModel.js";
 import productModel from "../models/productModel.js";
 import complaintModel from "../models/complaintModel.js";
@@ -172,9 +173,15 @@ const adminOrderFilter = async (query) => {
     const filter = {};
     if (query.status) filter.status = String(query.status);
     if (query.paymentStatus) filter.paymentStatus = String(query.paymentStatus);
-    const q = String(query.q || '').trim();
+    const q = String(query.q || '').trim().replace(/^#/, '');
     if (!q) return filter;
     if (/^[0-9a-f]{24}$/i.test(q)) return { ...filter, _id: q };
+    // The short number shown everywhere ("#80956221") is the last 8 hex digits of the id
+    if (/^[0-9a-f]{8}$/i.test(q)) {
+        // shortcut: scans the last 90 days of orders (bounded by the _id index); add an indexed short-number field if this gets slow
+        const since = mongoose.Types.ObjectId.createFromTime(Math.floor(Date.now() / 1000) - 90 * 24 * 3600);
+        return { ...filter, _id: { $gte: since }, $expr: { $eq: [{ $toUpper: { $substrCP: [{ $toString: '$_id' }, 16, 8] } }, q.toUpperCase()] } };
+    }
     const [users, stores] = await Promise.all([
         userModel.find({ $or: [{ email: q.toLowerCase() }, { phone: normalizePhone(q) }] }).select('_id').limit(20),
         storeModel.find({ storeName: new RegExp(escapeRegex(q), 'i') }).select('_id').limit(20),

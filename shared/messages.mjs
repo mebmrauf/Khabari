@@ -92,6 +92,8 @@ export const messages = {
   "Enter the 6-digit code from your authenticator app": "অথেন্টিকেটর অ্যাপের ৬ সংখ্যার কোডটি দিন।",
   "This browser's notification service isn't supported": "এই ব্রাউজারের নোটিফিকেশন সেবা সমর্থিত নয়।",
   "Authenticator code": "অথেন্টিকেটর কোড",
+  "Initiate gateway refund of {0} via SSLCommerz. The customer will be notified.": "SSLCommerz-এর মাধ্যমে {0} রিফান্ড শুরু করুন। গ্রাহককে জানানো হবে।",
+  "Send {0} to the customer by bKash or Nagad first (the number is in the refund note), then record it here. The customer will be notified.": "আগে গ্রাহককে বিকাশ বা নগদে {0} পাঠান (নম্বর রিফান্ড নোটে আছে), তারপর এখানে রেকর্ড করুন। গ্রাহককে জানানো হবে।",
   "Complaints": "অভিযোগ",
   "Problems customers reported after delivery. A refund you agree is added to the order's refund due; send it from Orders.": "ডেলিভারির পর গ্রাহকদের জানানো সমস্যা। আপনি যে রিফান্ড অনুমোদন করবেন তা অর্ডারের বকেয়া রিফান্ডে যোগ হবে; অর্ডার পেজ থেকে পাঠান।",
   "Waiting for a decision": "সিদ্ধান্তের অপেক্ষায়",
