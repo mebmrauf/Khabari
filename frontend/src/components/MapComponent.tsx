@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import { MapContainer, TileLayer, Marker, Popup, ZoomControl, useMap } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
+import { MAP_TILE_URL, MAP_ATTRIBUTION } from '../utils/mapTiles';
 
 // Fix for default marker icons in React Leaflet
 delete (L.Icon.Default.prototype as unknown as { _getIconUrl?: unknown })._getIconUrl;
@@ -28,8 +29,8 @@ export default function MapComponent({ lat, lng }: { lat: number, lng: number })
       <MapContainer key={lang} zoomControl={false} center={[lat, lng]} zoom={15} scrollWheelZoom={false} className="w-full h-full">
         <ZoomControl zoomInTitle={t("map.zoomIn")} zoomOutTitle={t("map.zoomOut")} />
         <TileLayer
-          url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+          url={MAP_TILE_URL}
+          attribution={MAP_ATTRIBUTION}
         />
         <Marker title={t("map.marker")} alt={t("map.marker")} position={[lat, lng]}>
           <Popup>
