@@ -10,6 +10,7 @@ import { useLanguage, type Lang } from "./LanguageContext";
 import { getErrorMessage } from "../utils/errors";
 import { translate } from "../i18n";
 import { useDialog } from "../components/ui/DialogProvider";
+import { returnHref } from "../utils/next";
 
 // The cart always belongs to one shop: productId -> quantity (in the product's unit)
 export type Cart = { storeId: string; storeName: string; items: Record<string, number> } | null;
@@ -124,7 +125,7 @@ const ShopContextProvider = ({ children }: { children: ReactNode }) => {
     const onExpired = () => {
       clearSession();
       toast.info(translate(lang, "nav.sessionExpired"));
-      navigate.push("/login");
+      navigate.push(returnHref("/login"));
     };
     window.addEventListener("auth:expired", onExpired);
     return () => window.removeEventListener("auth:expired", onExpired);

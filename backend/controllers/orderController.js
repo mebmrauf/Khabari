@@ -35,6 +35,15 @@ const getFees = (req, res) => {
 const placeOrder = asyncHandler(async (req, res) => {
     const { storeId, items, address, paymentMethod, usePoints, source } = req.body;
 
+    // Customers can order before verifying their email, but only cash on delivery and one open
+    // order at a time, so a fake account can't send shops on many wasted trips.
+    if (!req.user.emailVerified) {
+        if (paymentMethod !== 'COD') throw new HttpError(403, "Verify your email to pay online");
+        // shortcut: count-then-insert can let two simultaneous orders through; fine for a trip-waste guard
+        const open = await orderModel.exists({ user: req.user._id, status: { $nin: CLOSED_ORDER_STATUSES } });
+        if (open) throw new HttpError(403, "Verify your email to place another order while this one is open");
+    }
+
     const store = await storeModel.findOne({ _id: storeId, status: 'Active' });
     if (!store) throw new HttpError(404, "This shop is not available");
     if (!isOpenNow(store)) throw new HttpError(409, `${store.storeName} is closed right now (open ${store.openTime}–${store.closeTime})`);

@@ -16,6 +16,7 @@ import EmptyState from "../../components/ui/EmptyState";
 import PageHeader from "../../components/ui/PageHeader";
 import type { OrderAddress, Product, Shop } from "../../types";
 import { useT, useCatalogue, type TranslationKey } from "../../i18n";
+import { returnHref } from "../../utils/next";
 
 const Step = ({ number, title, children }: { number: number; title: string; children: React.ReactNode }) => (
   <section className="panel p-4 sm:p-6">
@@ -85,13 +86,14 @@ export default function CartPage() {
   const checkout = async () => {
     if (!token) {
       toast.info(t("cart.loginFirst"));
-      return router.push("/login");
+      return router.push(returnHref("/login"));
     }
-    if (!user?.emailVerified) {
+    // Cash on delivery works before the email is verified; paying online doesn't
+    if (paymentMethod === "Online" && !user?.emailVerified) {
       toast.info(t("cart.verifyFirst"));
-      return router.push("/verify-email");
+      return router.push(returnHref("/verify-email"));
     }
-    if (!cart || !shop) return;
+    if (!cart || !shop || !user) return;
     if (unavailable.length) return toast.error(t("cart.removeUnavailable"));
     if (!isAddressComplete(address)) {
       document.getElementById("delivery-step")?.scrollIntoView({ behavior: "smooth", block: "start" });

@@ -12,6 +12,7 @@ import { useDialog } from "../../components/ui/DialogProvider";
 import { Sparkles, ClipboardList, Plus, X } from "lucide-react";
 import PageHeader from "../../components/ui/PageHeader";
 import type { MealPlan, MealType } from "../../types";
+import { returnHref } from "../../utils/next";
 
 const MEAL_TYPES: MealType[] = ["Breakfast", "Lunch", "Dinner"];
 
@@ -67,7 +68,7 @@ export default function Planner() {
   const requireLogin = () => {
     if (token) return true;
     toast.info(t("planner.loginFirst"));
-    navigate.push("/login");
+    navigate.push(returnHref("/login"));
     return false;
   };
 

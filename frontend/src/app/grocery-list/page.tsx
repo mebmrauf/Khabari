@@ -14,6 +14,7 @@ import EmptyState from "../../components/ui/EmptyState";
 import { ClipboardList, CalendarDays, MapPin, Store, AlertTriangle, ShoppingCart } from "lucide-react";
 import { useDialog } from "../../components/ui/DialogProvider";
 import type { GroceryItem, GroceryQuote } from "../../types";
+import { returnHref } from "../../utils/next";
 
 type GroceryList = { items: GroceryItem[]; unmatched: { name: string; quantity: number; unit: string }[] };
 
@@ -42,7 +43,7 @@ export default function GroceryListPage() {
 
   useEffect(() => {
     if (authLoading) return;
-    if (!token) { navigate.push("/login"); return; }
+    if (!token) { navigate.push(returnHref("/login")); return; }
     queueMicrotask(() => {
       load();
     });

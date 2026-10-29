@@ -8,6 +8,7 @@ import { getErrorMessage } from "../../../utils/errors";
 import PageHeader from "../../../components/ui/PageHeader";
 import { Camera, Plus, Trash2, X } from "lucide-react";
 import { useCatalogue, useT } from "../../../i18n";
+import { returnHref } from "../../../utils/next";
 
 const MAX_IMAGES = 4;
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
@@ -30,7 +31,7 @@ export default function RecipeUpload() {
   const catalogue = useCatalogue();
 
   useEffect(() => {
-    if (!authLoading && !token) router.push("/login");
+    if (!authLoading && !token) router.push(returnHref("/login"));
   }, [authLoading, token, router]);
 
   useEffect(() => {

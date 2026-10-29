@@ -13,6 +13,7 @@ import SafeImage from "../../../components/ui/SafeImage";
 import { Heart, Bookmark, Clock, Users, ChefHat, CalendarPlus, Info } from "lucide-react";
 import type { Recipe } from "../../../types";
 import { useContent, useT } from "../../../i18n";
+import { returnHref } from "../../../utils/next";
 
 export default function RecipeDetail() {
   const { id } = useParams<{ id: string }>();
@@ -47,7 +48,7 @@ export default function RecipeDetail() {
   const openPlanner = () => {
     if (!token) {
       toast.info(t("recipes.loginToPlan"));
-      return navigate.push("/login");
+      return navigate.push(returnHref("/login"));
     }
     setShowPlanner(true);
   };

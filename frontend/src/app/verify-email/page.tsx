@@ -6,6 +6,7 @@ import axiosInstance from "../../utils/axiosInstance";
 import { getErrorMessage } from "../../utils/errors";
 import { MailCheck } from "lucide-react";
 import { useT } from "../../i18n";
+import { nextPath, returnHref } from "../../utils/next";
 
 export default function VerifyEmail() {
   const { user, token, authLoading, navigate, setUser } = useContext(ShopContext)!;
@@ -16,8 +17,8 @@ export default function VerifyEmail() {
 
   useEffect(() => {
     if (authLoading) return;
-    if (!token) navigate.push("/login");
-    else if (user?.emailVerified) navigate.push("/");
+    if (!token) navigate.push(returnHref("/login"));
+    else if (user?.emailVerified) navigate.push(nextPath());
   }, [authLoading, token, user, navigate]);
 
   // A new code can be requested once a minute
@@ -34,7 +35,7 @@ export default function VerifyEmail() {
       const res = await axiosInstance.post("/api/user/verify-email", { code });
       setUser(res.data.user);
       toast.success(t("verify.done"));
-      navigate.push("/");
+      navigate.push(nextPath());
     } catch (err) {
       toast.error(getErrorMessage(err, t("verify.failed")));
     } finally {
