@@ -83,6 +83,15 @@ export const useCatalogue = () => {
   }, [lang, t]);
 };
 
+// "রাত ৯:২৬", the way time is said in Bangla, instead of the browser's "৯:২৬ PM"
+const BANGLA_PERIODS: [number, string][] = [[5, "রাত"], [12, "সকাল"], [16, "দুপুর"], [18, "বিকেল"], [20, "সন্ধ্যা"], [24, "রাত"]];
+export const banglaTime = (value: string | number | Date) => {
+  const d = new Date(value);
+  const hour = d.getHours();
+  const period = BANGLA_PERIODS.find(([until]) => hour < until)![1];
+  return banglaDigits(`${period} ${hour % 12 || 12}:${String(d.getMinutes()).padStart(2, "0")}`);
+};
+
 // Dates for the reader's language. day() takes a "YYYY-MM-DD" calendar day.
 export const useDates = () => {
   const lang = useLang();
@@ -90,9 +99,12 @@ export const useDates = () => {
     day: (day: string, options: Intl.DateTimeFormatOptions = { weekday: "short", day: "numeric", month: "short" }) =>
       new Date(`${day}T00:00:00`).toLocaleDateString(locale(lang), options),
     date: (value: string | number | Date, options?: Intl.DateTimeFormatOptions) => formatDate(lang, value, options),
-    dateTime: (value: string | number | Date) =>
-      new Date(value).toLocaleString(locale(lang), { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }),
-    time: (value: string | number | Date) => new Date(value).toLocaleTimeString(locale(lang), { hour: "numeric", minute: "2-digit" }),
+    dateTime: (value: string | number | Date) => lang === "bn"
+      ? `${new Date(value).toLocaleDateString(locale(lang), { day: "numeric", month: "short" })}, ${banglaTime(value)}`
+      : new Date(value).toLocaleString(locale(lang), { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }),
+    time: (value: string | number | Date) => lang === "bn"
+      ? banglaTime(value)
+      : new Date(value).toLocaleTimeString(locale(lang), { hour: "numeric", minute: "2-digit" }),
   }), [lang]);
 };
 

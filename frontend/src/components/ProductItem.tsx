@@ -35,7 +35,7 @@ export default function ProductItem({ id, image, name, price }: ProductItemProps
   return (
     <Link href={`/product/${id}`} className="card group flex flex-col">
       <div className="product-image-wrapper aspect-square relative">
-        <SafeImage src={imgSrc} className="w-full h-full object-cover" />
+        <SafeImage src={imgSrc} label={title} className="w-full h-full object-cover" />
         {product?.bestseller && <span className="badge badge-orange absolute top-2 left-2">{t("product.popular")}</span>}
       </div>
       <div className="p-3 sm:p-4 flex flex-col flex-1">

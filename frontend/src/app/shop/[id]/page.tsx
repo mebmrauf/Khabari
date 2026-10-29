@@ -62,7 +62,8 @@ export default function Storefront() {
       {/* Shop header */}
       <div className="panel overflow-hidden mb-5">
         <div className="flex flex-col sm:flex-row">
-          <SafeImage width={1000} src={shop.photos?.[0]} alt="" className="w-full sm:w-56 h-36 sm:h-auto object-cover flex-shrink-0" fallbackIcon={Store} />
+          {/* Without a photo, no placeholder: on a phone it would push the products off the first screen */}
+          {shop.photos?.[0] && <SafeImage width={1000} src={shop.photos[0]} alt="" className="w-full sm:w-56 h-36 sm:h-auto object-cover flex-shrink-0" fallbackIcon={Store} />}
           <div className="p-4 sm:p-6 space-y-2 min-w-0">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <h1 className="text-2xl font-bold text-stone-900">{shop.storeName}</h1>
@@ -125,7 +126,7 @@ export default function Storefront() {
             return (
               <div key={p._id} className="card flex flex-col">
                 <Link href={`/product/${p._id}`} className="product-image-wrapper aspect-square block" tabIndex={-1} aria-hidden>
-                  <SafeImage src={p.image?.[0]} className="w-full h-full object-cover" />
+                  <SafeImage src={p.image?.[0]} label={catalogue.name(p)} className="w-full h-full object-cover" />
                 </Link>
                 <div className="p-3 sm:p-4 flex flex-col gap-1 flex-1">
                   <Link href={`/product/${p._id}`} className="font-semibold text-stone-900 leading-snug line-clamp-2 hover:text-orange-700">{catalogue.name(p)}</Link>
