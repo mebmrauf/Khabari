@@ -5,7 +5,7 @@ import axiosInstance, { backendUrl } from "../utils/axiosInstance";
 import { useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { io, Socket } from "socket.io-client";
-import type { Category, LatLng, Product, Role, User } from "../types";
+import type { Category, LatLng, Product, Role, SavedAddress, User } from "../types";
 import { useLanguage, type Lang } from "./LanguageContext";
 import { getErrorMessage } from "../utils/errors";
 import { translate } from "../i18n";
@@ -40,6 +40,9 @@ type ShopContextType = {
   deliveryLocation: LatLng | null;
   locationLabel: string;
   setGuestLocation: (location: LatLng, label: string) => void;
+  // A saved address (someone else's) chosen for this order; null delivers to the user's own address
+  deliverTo: SavedAddress | null;
+  setDeliverTo: (address: SavedAddress | null) => void;
 
   lang: Lang;
   setLang: (lang: Lang) => void;
@@ -97,6 +100,7 @@ const ShopContextProvider = ({ children }: { children: ReactNode }) => {
   const [showSearch, setShowSearch] = useState(false);
   const [cart, setCart] = useState<Cart>(null);
   const [guestLocation, setGuestLocationState] = useState<{ location: LatLng; label: string } | null>(null);
+  const [deliverTo, setDeliverToState] = useState<SavedAddress | null>(null);
   const [token, setToken] = useState("");
   const [user, setUser] = useState<User | null>(null);
   const [socket, setSocket] = useState<Socket | null>(null);
@@ -116,10 +120,12 @@ const ShopContextProvider = ({ children }: { children: ReactNode }) => {
     const savedToken = localStorage.getItem("token");
     const savedCart = readStored<Cart>("cart.v2", null);
     const savedGuest = readStored("guestLocation", null);
+    const savedDeliverTo = readStored<SavedAddress | null>("deliverTo", null);
     queueMicrotask(() => {
       if (savedToken) setToken(savedToken);
       if (savedCart) setCart(savedCart);
       if (savedGuest) setGuestLocationState(savedGuest);
+      if (savedDeliverTo?.location) setDeliverToState(savedDeliverTo);
       setSessionRestored(true);
     });
   }, []);
@@ -127,6 +133,12 @@ const ShopContextProvider = ({ children }: { children: ReactNode }) => {
   useEffect(() => {
     if (sessionRestored) localStorage.setItem("cart.v2", JSON.stringify(cart));
   }, [cart, sessionRestored]);
+
+  const setDeliverTo = useCallback((address: SavedAddress | null) => {
+    setDeliverToState(address);
+    if (address) localStorage.setItem("deliverTo", JSON.stringify(address));
+    else localStorage.removeItem("deliverTo");
+  }, []);
 
   const setGuestLocation = useCallback((location: LatLng, label: string) => {
     const value = { location, label };
@@ -150,10 +162,20 @@ const ShopContextProvider = ({ children }: { children: ReactNode }) => {
     clearSession();
     localStorage.removeItem("cart.v2");
     localStorage.removeItem("guestLocation");
+    localStorage.removeItem("deliverTo");
     setCart(null);
     setGuestLocationState(null);
+    setDeliverToState(null);
     navigate.push("/login");
   }, [clearSession, navigate]);
+
+  // Shopkeepers and riders get Bangla unless they have picked a language themselves: many read English slowly
+  useEffect(() => {
+    if (user?.role !== "shopkeeper" && user?.role !== "delivery") return;
+    try {
+      if (!localStorage.getItem("lang")) setLang("bn");
+    } catch { /* storage blocked: keep the current language */ }
+  }, [user?.role, setLang]);
 
   // Fired by the axios interceptor when the API rejects the token
   useEffect(() => {
@@ -277,8 +299,8 @@ const ShopContextProvider = ({ children }: { children: ReactNode }) => {
 
   const profileLocation = user?.address?.location;
   const hasProfileLocation = profileLocation?.lat !== undefined && profileLocation?.lng !== undefined;
-  const deliveryLocation = hasProfileLocation ? (profileLocation as LatLng) : guestLocation?.location || null;
-  const locationLabel = hasProfileLocation
+  const deliveryLocation = deliverTo?.location || (hasProfileLocation ? (profileLocation as LatLng) : guestLocation?.location || null);
+  const locationLabel = deliverTo ? deliverTo.label : hasProfileLocation
     ? user?.address?.area || user?.address?.city || translate(lang, "nav.savedAddress")
     : guestLocation?.label || "";
 
@@ -286,7 +308,7 @@ const ShopContextProvider = ({ children }: { children: ReactNode }) => {
     categories, currency, fees, feesReady: Boolean(feesData),
     search, setSearch, showSearch, setShowSearch,
     cart, addToCart, setCartQuantity, replaceCart, clearCart, getCartCount,
-    deliveryLocation, locationLabel, setGuestLocation,
+    deliveryLocation, locationLabel, setGuestLocation, deliverTo, setDeliverTo,
     lang, setLang,
     navigate, backendUrl, token,
     role: user?.role || "user",

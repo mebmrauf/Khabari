@@ -4,7 +4,7 @@ import { useT } from "../i18n";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useContext } from "react";
-import { LayoutDashboard, ShoppingBasket, Tags, Package, ChefHat, Store, Users, Mail, LogOut, History, MessageSquareWarning } from "lucide-react";
+import { LayoutDashboard, ShoppingBasket, Tags, Package, ChefHat, Store, Users, Mail, LogOut, History, MessageSquareWarning, Wallet } from "lucide-react";
 import { ShopContext } from "../context/ShopContext";
 
 export const ADMIN_LINKS = [
@@ -12,6 +12,7 @@ export const ADMIN_LINKS = [
   { href: "/shopkeepers", label: "Shops & applications", icon: Store },
   { href: "/orders", label: "Orders", icon: Package },
   { href: "/complaints", label: "Complaints", icon: MessageSquareWarning },
+  { href: "/payouts", label: "Shop payouts", icon: Wallet },
   { href: "/products", label: "Catalogue", icon: ShoppingBasket },
   { href: "/categories", label: "Categories", icon: Tags },
   { href: "/recipes", label: "Recipes", icon: ChefHat },
