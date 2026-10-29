@@ -108,3 +108,12 @@ describe('concurrent order updates', () => {
         expect(res.status).toHaveBeenCalledWith(409);
     });
 });
+
+describe('placing an order', () => {
+    it('needs a verified email', async () => {
+        const { default: orderRouter } = await import('../routes/orderRoute.js');
+        const { requireVerified } = await import('../middleware/auth.js');
+        const place = orderRouter.stack.find(layer => layer.route?.path === '/place');
+        expect(place.route.stack.map(s => s.handle)).toContain(requireVerified);
+    });
+});

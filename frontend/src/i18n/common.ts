@@ -92,7 +92,7 @@ export const en = {
   "shopCard.delivery": "Delivery {fee}",
   "shopCard.min": "Min {amount}",
 
-  "verifyBanner.text": "Enter the code we sent to {email} to pay online and place more orders.",
+  "verifyBanner.text": "Verify {email} to place orders.",
   "verifyBanner.cta": "Enter code",
 
   "footer.about": "About",
@@ -205,7 +205,7 @@ export const bn: Record<keyof typeof en, string> = {
   "shopCard.delivery": "ডেলিভারি {fee}",
   "shopCard.min": "সর্বনিম্ন {amount}",
 
-  "verifyBanner.text": "অনলাইনে পেমেন্ট ও আরও অর্ডার করতে {email}-এ পাঠানো কোডটি দিন।",
+  "verifyBanner.text": "অর্ডার করতে {email} যাচাই করুন।",
   "verifyBanner.cta": "কোড দিন",
 
   "footer.about": "আমাদের কথা",
