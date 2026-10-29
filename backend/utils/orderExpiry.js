@@ -1,5 +1,5 @@
 import orderModel from '../models/orderModel.js';
-import { pushStatus, releaseOrderFunds, returnPoints } from './orders.js';
+import { pushStatus, releaseOrderFunds, saveWithPoints } from './orders.js';
 
 // An online order the customer never paid for would stay Pending forever, holding their reward
 // points. Unpaid online orders are cancelled after this long; a payment that still arrives later is
@@ -22,12 +22,11 @@ export const expireUnpaidOrders = async () => {
         pushStatus(order, 'Cancelled', 'Payment was not completed');
         try {
             // Optimistic concurrency: if a payment or the customer changed the order meanwhile, skip it
-            await order.save();
+            await saveWithPoints(order, points);
         } catch (error) {
             if (error.name === 'VersionError') continue;
             throw error;
         }
-        await returnPoints(order.user, points);
         expired++;
     }
     return expired;

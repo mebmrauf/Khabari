@@ -19,7 +19,8 @@ export const SHOP_PROGRESS_STATUSES = ['Preparing', 'Out for Delivery', 'Deliver
 
 export const PAYMENT_METHODS = ['COD', 'Online'];
 // Unpaid: COD not yet collected. Pending: online payment started. Refund Due: paid online but money must go back.
-export const PAYMENT_STATUSES = ['Unpaid', 'Pending', 'Paid', 'Failed', 'Refund Due', 'Refunded'];
+// Refund Processing: SSLCommerz accepted the refund and the bank hasn't completed it yet (see utils/refundCheck.js)
+export const PAYMENT_STATUSES = ['Unpaid', 'Pending', 'Paid', 'Failed', 'Refund Due', 'Refund Processing', 'Refunded'];
 
 // Pending = application waiting for admin review
 export const STORE_STATUSES = ['Pending', 'Active', 'Suspended', 'Rejected'];

@@ -69,6 +69,8 @@ const orderSchema = new mongoose.Schema({
     refundRemarks: { type: String, default: '' },
     // Kept when the gateway didn't answer, so the retry reuses it and can't refund twice
     refundTransId: { type: String, default: '' },
+    // Refunds SSLCommerz accepted but the bank hasn't completed; checked by utils/refundCheck.js
+    refundChecks: [{ ref: { type: String, required: true }, amount: { type: Number, required: true }, _id: false }],
 
     rider: { type: mongoose.Schema.Types.ObjectId, ref: 'user', default: null },
     // Cash collected by a rider and handed over to the shopkeeper
@@ -83,6 +85,7 @@ orderSchema.index({ store: 1, status: 1, createdAt: -1 });
 orderSchema.index({ store: 1, status: 1, deliveredAt: -1 });
 orderSchema.index({ rider: 1, status: 1 });
 orderSchema.index({ transactionId: 1 });
+orderSchema.index({ 'refundChecks.ref': 1 }, { sparse: true });
 // Finds unpaid online orders to expire without scanning all orders
 orderSchema.index({ createdAt: 1 }, { partialFilterExpression: { paymentMethod: 'Online', status: 'Pending' } });
 
