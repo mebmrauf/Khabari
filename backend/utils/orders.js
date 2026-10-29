@@ -1,6 +1,8 @@
+import mongoose from 'mongoose';
 import userModel from '../models/userModel.js';
 import storeModel from '../models/storeModel.js';
 import { notify } from './notify.js';
+import HttpError from './httpError.js';
 import { emails, orderRef } from './mailer.js';
 import { POINTS, CLOSED_ORDER_STATUSES } from '../config/constants.js';
 
@@ -15,14 +17,25 @@ export const pushStatus = (order, status, note = '') => {
     order.statusHistory.push({ status, at: new Date(), note });
 };
 
-// Gives points back to a customer. Call it only after the order change that freed them was saved,
-// so a failed or conflicting save can't return points.
-export const returnPoints = async (userId, points) => {
-    if (points > 0) await userModel.updateOne({ _id: userId }, { $inc: { points } });
+// Saves the order and moves the customer's points (positive: give back, negative: spend) in one
+// transaction, so a crash or a conflicting save between the two can't lose or double points.
+export const saveWithPoints = async (order, points) => {
+    if (!points) return order.save();
+    // connection.transaction() also resets the document if MongoDB retries the transaction
+    await mongoose.connection.transaction(async (session) => {
+        const spend = points < 0;
+        const result = await userModel.updateOne(
+            { _id: order.user, ...(spend && { points: { $gte: -points } }) },
+            { $inc: { points } },
+            { session },
+        );
+        if (spend && result.modifiedCount === 0) throw new HttpError(409, "Your points balance changed. Please try again.");
+        await order.save({ session });
+    });
 };
 
 // Recomputes totals after items were marked unavailable. The points discount may not exceed
-// its share of the new items total; returns the excess points to pass to returnPoints after saving.
+// its share of the new items total; returns the excess points to pass to saveWithPoints.
 export const recalculateTotals = (order) => {
     let freedPoints = 0;
     const itemsTotal = round2(order.items.filter(i => !i.unavailable).reduce((sum, i) => sum + i.lineTotal, 0));
@@ -45,7 +58,7 @@ export const recalculateTotals = (order) => {
 };
 
 // Undo the money side of an order that won't be delivered (cancelled or rejected).
-// Returns the points to pass to returnPoints after the order is saved; 0 if they were already returned.
+// Returns the points to pass to saveWithPoints; 0 if they were already returned.
 export const releaseOrderFunds = (order) => {
     // Orders closed before pointsReturned existed already got their points back when they closed
     const alreadyReturned = order.pointsReturned || CLOSED_ORDER_STATUSES.includes(order.status);
@@ -62,7 +75,7 @@ export const releaseOrderFunds = (order) => {
 };
 
 // An order becomes visible to the shop once it's cash on delivery or paid online
-export const isVisibleToShop = (order) => order.paymentMethod === 'COD' || ['Paid', 'Refund Due', 'Refunded'].includes(order.paymentStatus);
+export const isVisibleToShop = (order) => order.paymentMethod === 'COD' || ['Paid', 'Refund Due', 'Refund Processing', 'Refunded'].includes(order.paymentStatus);
 
 export const notifyShopOfNewOrder = async (req, order) => {
     const store = await storeModel.findById(order.store).select('storeName shopkeeper');
@@ -90,9 +103,6 @@ export const markDelivered = async (req, order) => {
         // Cash a rider collected is owed to the shop until settled
         order.cashSettled = !order.rider;
     }
-    await order.save();
-    if (order.totalAmount >= POINTS.ORDER_BONUS_MIN_AMOUNT) {
-        await userModel.updateOne({ _id: order.user }, { $inc: { points: POINTS.ORDER_BONUS } });
-    }
+    await saveWithPoints(order, order.totalAmount >= POINTS.ORDER_BONUS_MIN_AMOUNT ? POINTS.ORDER_BONUS : 0);
     await notifyCustomer(req, order, `Your order ${orderRef(order)} was delivered. Enjoy!`, { email: true });
 };

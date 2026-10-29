@@ -125,3 +125,37 @@ describe('refund notes', () => {
         expect(addNote('Duplicate payment B2', 'Automated SSLCommerz refund of ৳245')).toBe('Duplicate payment B2; Automated SSLCommerz refund of ৳245');
     });
 });
+
+describe('payment fail/cancel callbacks', () => {
+    it('only count as failed when SSLCommerz says so', async () => {
+        const { gatewaySaysFailed } = await import('../controllers/paymentController.js');
+        expect(gatewaySaysFailed({ APIConnect: 'DONE', element: [{ status: 'FAILED' }] })).toBe(true);
+        expect(gatewaySaysFailed({ APIConnect: 'DONE', element: [{ status: 'CANCELLED' }] })).toBe(true);
+        expect(gatewaySaysFailed({ APIConnect: 'DONE', element: [{ status: 'FAILED' }, { status: 'VALIDATED' }] })).toBe(false);
+        expect(gatewaySaysFailed({ APIConnect: 'DONE', element: [{ status: 'INVALID' }] })).toBe(false); // made-up tran_id
+        expect(gatewaySaysFailed({ APIConnect: 'INVALID_REQUEST' })).toBe(false);
+        expect(gatewaySaysFailed(null)).toBe(false); // gateway unreachable
+    });
+});
+
+describe('bKash/Nagad payment link', () => {
+    it('opens the wallet directly, else the full gateway page', async () => {
+        const { paymentPageUrl } = await import('../controllers/paymentController.js');
+        const gw = 'https://sandbox.sslcommerz.com';
+        const session = { GatewayPageURL: `${gw}/all`, desc: [{ gw: 'bkash', redirectGatewayURL: `${gw}/bkash` }, { gw: 'nagad', redirectGatewayURL: 'https://evil.example/nagad' }] };
+        expect(paymentPageUrl(session, 'bkash')).toBe(`${gw}/bkash`);
+        expect(paymentPageUrl(session, undefined)).toBe(`${gw}/all`);
+        expect(paymentPageUrl(session, 'nagad')).toBe(`${gw}/all`); // not on the gateway's host
+        expect(paymentPageUrl({ GatewayPageURL: `${gw}/all` }, 'bkash')).toBe(`${gw}/all`);
+    });
+});
+
+describe('refund status from SSLCommerz', () => {
+    it('maps the bank outcome', async () => {
+        const { refundOutcome } = await import('../utils/refundCheck.js');
+        expect(refundOutcome('refunded')).toBe('done');
+        expect(refundOutcome('processing')).toBe(null);
+        expect(refundOutcome('cancelled')).toBe('undo');
+        expect(refundOutcome(null)).toBe(null);
+    });
+});

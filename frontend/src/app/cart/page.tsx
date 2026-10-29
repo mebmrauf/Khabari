@@ -3,7 +3,7 @@ import { useState, useEffect, useContext, useMemo } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "react-toastify";
-import { ShoppingCart, Store, ClipboardList, Trash2, Banknote, CreditCard, AlertTriangle, Star, Lock } from "lucide-react";
+import { ShoppingCart, Store, ClipboardList, Trash2, Banknote, CreditCard, Smartphone, AlertTriangle, Star, Lock } from "lucide-react";
 import { ShopContext } from "../../context/ShopContext";
 import axiosInstance from "../../utils/axiosInstance";
 import { getErrorMessage } from "../../utils/errors";
@@ -28,8 +28,12 @@ const Step = ({ number, title, children }: { number: number; title: string; chil
   </section>
 );
 
-const PAYMENT_OPTIONS: { value: "COD" | "Online"; icon: typeof Banknote; label: TranslationKey; hint: TranslationKey }[] = [
+// bKash and Nagad are online payments that skip the gateway's list and open the wallet directly
+type PaymentChoice = "COD" | "bkash" | "nagad" | "Online";
+const PAYMENT_OPTIONS: { value: PaymentChoice; icon: typeof Banknote; label: TranslationKey; hint: TranslationKey }[] = [
   { value: "COD", icon: Banknote, label: "cart.cod", hint: "cart.codHint" },
+  { value: "bkash", icon: Smartphone, label: "cart.bkash", hint: "cart.walletHint" },
+  { value: "nagad", icon: Smartphone, label: "cart.nagad", hint: "cart.walletHint" },
   { value: "Online", icon: CreditCard, label: "cart.online", hint: "cart.onlineHint" },
 ];
 
@@ -41,7 +45,8 @@ export default function CartPage() {
   const [shopProducts, setShopProducts] = useState<Product[]>([]);
   const [address, setAddress] = useState<OrderAddress>(EMPTY_ADDRESS);
   const [saveAddress, setSaveAddress] = useState(true);
-  const [paymentMethod, setPaymentMethod] = useState<"COD" | "Online">("COD");
+  const [payment, setPayment] = useState<PaymentChoice>("COD");
+  const paymentMethod = payment === "COD" ? "COD" : "Online";
   const [usePoints, setUsePoints] = useState(false);
   const [placing, setPlacing] = useState(false);
   // Same id for retries of this checkout; a new one once the cart or payment choice changes
@@ -137,8 +142,9 @@ export default function CartPage() {
       clearCart();
 
       if (paymentMethod === "Online") {
-        const payment = await axiosInstance.post("/api/payment/init", { orderId: order._id });
-        window.location.assign(payment.data.url);
+        const wallet = payment === "bkash" || payment === "nagad" ? payment : undefined;
+        const session = await axiosInstance.post("/api/payment/init", { orderId: order._id, wallet });
+        window.location.assign(session.data.url);
         return;
       }
       toast.success(t("cart.placedCod"));
@@ -225,8 +231,8 @@ export default function CartPage() {
           <Step number={3} title={t("cart.payment")}>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3" role="radiogroup" aria-label={t("cart.paymentMethod")}>
               {PAYMENT_OPTIONS.map(({ value, icon: Icon, label, hint }) => (
-                <label key={value} className={`flex items-start gap-3 p-4 rounded-xl border-2 cursor-pointer transition-colors ${paymentMethod === value ? "border-orange-600 bg-orange-50" : "border-stone-200 hover:border-stone-300"}`}>
-                  <input type="radio" name="payment" checked={paymentMethod === value} onChange={() => setPaymentMethod(value)} className="mt-1 w-5 h-5 accent-orange-600" />
+                <label key={value} className={`flex items-start gap-3 p-4 rounded-xl border-2 cursor-pointer transition-colors ${payment === value ? "border-orange-600 bg-orange-50" : "border-stone-200 hover:border-stone-300"}`}>
+                  <input type="radio" name="payment" checked={payment === value} onChange={() => setPayment(value)} className="mt-1 w-5 h-5 accent-orange-600" />
                   <span>
                     <span className="flex items-center gap-2 font-semibold text-stone-900"><Icon className="w-5 h-5 text-orange-600" aria-hidden />{t(label)}</span>
                     <span className="block text-sm text-gray-500 mt-0.5">{t(hint)}</span>

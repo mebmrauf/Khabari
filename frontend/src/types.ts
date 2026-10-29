@@ -124,7 +124,7 @@ export type OrderAddress = {
 };
 
 export type OrderStatus = "Pending" | "Accepted" | "Preparing" | "Out for Delivery" | "Delivered" | "Cancelled" | "Rejected";
-export type PaymentStatus = "Unpaid" | "Pending" | "Paid" | "Failed" | "Refund Due" | "Refunded";
+export type PaymentStatus = "Unpaid" | "Pending" | "Paid" | "Failed" | "Refund Due" | "Refund Processing" | "Refunded";
 
 export type OrderItem = {
   product: string;
