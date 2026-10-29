@@ -9,6 +9,9 @@ const memberSchema = new mongoose.Schema({
     // Members who leave keep their history; they are only dropped from future splits
     active: { type: Boolean, default: true },
     joinedAt: { type: Date, default: Date.now },
+    // Each stay in the mess (see setMemberActive); the last one is open while the member is active.
+    // No default: Mongoose would fill it in on older documents and date their stay from today.
+    periods: [{ from: { type: Date, required: true }, to: { type: Date, default: null }, _id: false }],
 });
 
 const messSchema = new mongoose.Schema({

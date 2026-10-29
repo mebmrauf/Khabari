@@ -21,9 +21,12 @@ const khataEntrySchema = new mongoose.Schema({
     type: { type: String, enum: ['credit', 'payment'], required: true },
     amount: { type: Number, required: true, min: 0.01 },
     note: { type: String, default: '' },
+    // Sent by the app with each new entry; a retried request with the same id is not recorded twice
+    requestId: { type: String },
 }, { timestamps: true });
 
 khataEntrySchema.index({ customer: 1, createdAt: -1 });
+khataEntrySchema.index({ store: 1, requestId: 1 }, { unique: true, partialFilterExpression: { requestId: { $type: 'string' } } });
 
 export const khataCustomerModel = mongoose.models.khataCustomer || mongoose.model('khataCustomer', khataCustomerSchema);
 export const khataEntryModel = mongoose.models.khataEntry || mongoose.model('khataEntry', khataEntrySchema);

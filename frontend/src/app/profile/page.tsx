@@ -35,7 +35,7 @@ const Section = ({ title, description, children }: { title: string; description?
 const Label = ({ children }: { children: React.ReactNode }) => <span className="field-label">{children}</span>;
 
 export default function UserProfile() {
-  const { token, authLoading, user, setUser, refreshUser, navigate } = useContext(ShopContext)!;
+  const { token, authLoading, user, setUser, refreshUser, navigate, login } = useContext(ShopContext)!;
 
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
@@ -115,7 +115,9 @@ export default function UserProfile() {
   const changePassword = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      await axiosInstance.put("/api/user/password", passwords);
+      const res = await axiosInstance.put("/api/user/password", passwords);
+      // Other devices are now logged out; keep this one signed in with the new token
+      if (user) login(res.data.token, user);
       setPasswords({ currentPassword: "", newPassword: "" });
       toast.success(t("profile.passwordChanged"));
     } catch (err) {

@@ -3,7 +3,8 @@ import { Redis } from 'ioredis';
 // Redis is what lets several API servers act as one: shared rate-limit counts, the email queue and
 // Socket.io rooms across servers. Without REDIS_URL (local development, tests) each falls back to
 // working inside this one process, which is fine for a single server.
-const url = process.env.REDIS_URL;
+// Unit tests never use Redis, even when .env has a URL
+const url = process.env.NODE_ENV === 'test' ? '' : process.env.REDIS_URL;
 export const isRedisConfigured = () => Boolean(url);
 
 const clients = new Map();
