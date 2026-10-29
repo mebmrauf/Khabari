@@ -73,6 +73,8 @@ export const messages = {
   "This order has no refund due": "এই অর্ডারে কোনো টাকা ফেরত দেওয়ার বাকি নেই।",
   "This order was just updated. Refresh and try again.": "অর্ডারটি এইমাত্র আপডেট হয়েছে। রিফ্রেশ করে আবার চেষ্টা করুন।",
   "This refund is already being processed": "এই রিফান্ড ইতিমধ্যে প্রক্রিয়া করা হচ্ছে।",
+  "Verify your email to pay online": "অনলাইনে পেমেন্ট করতে আপনার ইমেইল যাচাই করুন।",
+  "Verify your email to place another order while this one is open": "এই অর্ডারটি চলাকালীন আরেকটি অর্ডার করতে আপনার ইমেইল যাচাই করুন।",
   "This order is closed and can't be changed": "এই অর্ডারটি বন্ধ হয়ে গেছে, তাই আর বদলানো যাবে না।",
   "Refund recorded": "টাকা ফেরত দেওয়ার তথ্য সেভ হয়েছে।",
   "Refund initiated with payment gateway": "পেমেন্ট গেটওয়ের মাধ্যমে রিফান্ড প্রক্রিয়া শুরু হয়েছে।",

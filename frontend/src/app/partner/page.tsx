@@ -135,12 +135,12 @@ export default function Partner() {
       ) : !token ? (
         <div className="text-center panel p-8">
           <p className="text-stone-700 mb-4">{t("partner.accountFirst")}</p>
-          <Link href="/login" className="btn-primary">{t("partner.signup")}</Link>
+          <Link href="/login?next=/partner" className="btn-primary">{t("partner.signup")}</Link>
         </div>
       ) : !user?.emailVerified ? (
         <div className="text-center panel p-8">
           <p className="text-stone-700 mb-4">{t("partner.verifyFirst")}</p>
-          <Link href="/verify-email" className="btn-primary">{t("partner.verify")}</Link>
+          <Link href="/verify-email?next=/partner" className="btn-primary">{t("partner.verify")}</Link>
         </div>
       ) : user.role !== "user" ? (
         <p className="text-center text-gray-500">{t("partner.ridersCant")}</p>

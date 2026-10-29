@@ -14,6 +14,7 @@ import { useDialog } from "../../components/ui/DialogProvider";
 import { formatAddress, money, shortId } from "../../utils/format";
 import { useT, useCatalogue, useDates, useTranslatorRef } from "../../i18n";
 import type { Order, OrderStatus } from "../../types";
+import { returnHref } from "../../utils/next";
 
 const MapComponent = dynamic(() => import("../../components/MapComponent"), { ssr: false });
 
@@ -79,7 +80,7 @@ export default function Orders() {
 
   useEffect(() => {
     if (authLoading) return;
-    if (!token) { navigate.push("/login"); return; }
+    if (!token) { navigate.push(returnHref("/login")); return; }
     queueMicrotask(() => {
       loadPage(1);
     });

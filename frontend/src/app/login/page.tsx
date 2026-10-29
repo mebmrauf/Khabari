@@ -7,6 +7,7 @@ import Link from "next/link";
 import { getErrorMessage } from "../../utils/errors";
 import { Eye, EyeOff } from "lucide-react";
 import { useT } from "../../i18n";
+import { nextPath } from "../../utils/next";
 
 export default function Login() {
   const [mode, setMode] = useState<"login" | "signup">("login");
@@ -19,10 +20,10 @@ export default function Login() {
   const [showPw, setShowPw] = useState(false);
   const t = useT();
 
-  // Already logged in when arriving here: go home. (After submitting, handleSubmit decides where to go.)
+  // Already logged in when arriving here: go back. (After submitting, handleSubmit decides where to go.)
   const submitted = useRef(false);
   useEffect(() => {
-    if (token && !submitted.current) navigate.push("/");
+    if (token && !submitted.current) navigate.push(nextPath());
   }, [token, navigate]);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -35,13 +36,10 @@ export default function Login() {
       const res = await axiosInstance.post(endpoint, payload);
       if (res.data.success) {
         login(res.data.token, res.data.user);
-        if (!res.data.user.emailVerified) {
-          toast.info(mode === "signup" ? res.data.message : t("auth.verifyToOrder"));
-          navigate.push("/verify-email");
-        } else {
-          toast.success(t("auth.welcome"));
-          navigate.push("/");
-        }
+        // Verification no longer blocks anything right away (cash on delivery works without it),
+        // so new users carry on where they were; the banner asks for the code.
+        toast.success(mode === "signup" ? res.data.message : t("auth.welcome"));
+        navigate.push(nextPath());
       } else {
         toast.error(res.data.message || t("auth.failed"));
       }

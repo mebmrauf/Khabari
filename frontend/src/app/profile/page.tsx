@@ -10,6 +10,7 @@ import LocationPicker from "../../components/LocationPicker";
 import { BadgeCheck, Star, Store, Bike, Handshake, ChevronRight } from "lucide-react";
 import type { ProfileAddress, Recipe } from "../../types";
 import { useContent, useT } from "../../i18n";
+import { returnHref } from "../../utils/next";
 
 const STATUS_STYLE: Record<string, string> = {
   Approved: "badge-green",
@@ -55,7 +56,7 @@ export default function UserProfile() {
   const [application, setApplication] = useState<Application>(null);
 
   useEffect(() => {
-    if (!authLoading && !token) navigate.push("/login");
+    if (!authLoading && !token) navigate.push(returnHref("/login"));
   }, [authLoading, token, navigate]);
 
   useEffect(() => {

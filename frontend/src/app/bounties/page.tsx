@@ -12,6 +12,7 @@ import EmptyState from "../../components/ui/EmptyState";
 import SafeImage from "../../components/ui/SafeImage";
 import { Plus, Trophy, Coins, Check, ChefHat, Send } from "lucide-react";
 import { useContent, useT } from "../../i18n";
+import { returnHref } from "../../utils/next";
 
 type Submission = {
   _id: string;
@@ -66,7 +67,7 @@ export default function Bounties() {
   }, []);
 
   const openSubmitModal = async (bountyId: string) => {
-    if (!token) return navigate.push("/login");
+    if (!token) return navigate.push(returnHref("/login"));
     try {
       const res = await axiosInstance.get("/api/recipe/mine", { params: { status: "Approved" } });
       setMyRecipes(res.data.recipes);
@@ -90,7 +91,7 @@ export default function Bounties() {
   };
 
   const handleCreate = async () => {
-    if (!token) return navigate.push("/login");
+    if (!token) return navigate.push(returnHref("/login"));
     try {
       const res = await axiosInstance.post("/api/bounty/create", createData);
       if (res.data.success) {
@@ -108,7 +109,7 @@ export default function Bounties() {
   };
 
   const handleSubmitRecipe = async () => {
-    if (!token) return navigate.push("/login");
+    if (!token) return navigate.push(returnHref("/login"));
     if (!selectedRecipe) return toast.error(t("bounty.selectRecipe"));
     try {
       const res = await axiosInstance.post("/api/bounty/submit", {
@@ -128,7 +129,7 @@ export default function Bounties() {
   };
 
   const handleAccept = async (bountyId: string, submissionId: string) => {
-    if (!token) return navigate.push("/login");
+    if (!token) return navigate.push(returnHref("/login"));
     try {
       const res = await axiosInstance.post("/api/bounty/accept", {
         bountyId, submissionId
@@ -154,7 +155,7 @@ export default function Bounties() {
         eyebrow={t("bounty.eyebrow")}
         title={t("bounty.title")}
         description={<>{t("bounty.intro")}{user && <span className="block mt-1 font-semibold text-orange-700">{t("bounty.youHave", { points: user.points })}</span>}</>}
-        actions={<button onClick={() => token ? setShowCreateModal(true) : navigate.push("/login")} className="btn-primary"><Plus className="w-5 h-5" aria-hidden />{t("bounty.ask")}</button>}
+        actions={<button onClick={() => token ? setShowCreateModal(true) : navigate.push(returnHref("/login"))} className="btn-primary"><Plus className="w-5 h-5" aria-hidden />{t("bounty.ask")}</button>}
       />
 
       {bounties.length === 0 ? (

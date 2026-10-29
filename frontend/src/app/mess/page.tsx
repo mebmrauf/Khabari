@@ -58,7 +58,7 @@ export default function MessPage() {
     return (
       <div className="page page-narrow">
         <EmptyState icon={UsersRound} title={t("mess.loginTitle")} description={t("mess.loginText")}
-          action={<Link href="/login" className="btn-primary btn-lg">{t("mess.login")}</Link>} />
+          action={<Link href="/login?next=/mess" className="btn-primary btn-lg">{t("mess.login")}</Link>} />
       </div>
     );
   }

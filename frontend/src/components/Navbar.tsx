@@ -7,6 +7,7 @@ import { Bell, ChevronDown, MapPin, Search, ShoppingCart, UserRound, LogOut, Pac
 import { ShopContext } from "../context/ShopContext";
 import axiosInstance from "../utils/axiosInstance";
 import { useT, useDates, type TranslationKey } from "../i18n";
+import { returnHref } from "../utils/next";
 import LocationModal from "./LocationModal";
 import type { Notification } from "../types";
 
@@ -213,7 +214,7 @@ export default function Navbar() {
                     <ChevronDown className="w-4 h-4 text-gray-500" aria-hidden />
                   </button>
                 ) : (
-                  <Link href="/login" className="btn-primary btn-sm ml-1">{t("nav.login")}</Link>
+                  <Link href={returnHref("/login", pathname)} className="btn-primary btn-sm ml-1">{t("nav.login")}</Link>
                 )}
                 {profileOpen && token && (
                   <div className="absolute right-0 top-13 w-64 bg-white rounded-2xl shadow-xl border border-stone-200 py-2 animate-slide-down">
