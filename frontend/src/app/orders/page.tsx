@@ -39,7 +39,7 @@ const ProgressSteps = ({ status }: { status: OrderStatus }) => {
         return (
           <li key={step} className="flex flex-col items-center text-center gap-1.5">
             <span className={`w-full h-1.5 rounded-full ${done ? "bg-orange-600" : "bg-stone-200"}`} />
-            <span className={`text-[11px] sm:text-xs leading-tight break-words ${i === current ? "font-bold text-stone-900" : done ? "text-stone-700" : "text-gray-400"}`}>{t(`orders.step.${step as "Pending"}`)}</span>
+            <span className={`text-[11px] sm:text-xs leading-tight break-words ${i === current ? "font-bold text-stone-900" : done ? "text-stone-700" : "text-gray-500"}`}>{t(`orders.step.${step as "Pending"}`)}</span>
           </li>
         );
       })}

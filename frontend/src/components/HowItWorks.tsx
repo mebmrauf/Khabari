@@ -23,7 +23,7 @@ export default function HowItWorks() {
               <span className="w-11 h-11 rounded-xl bg-orange-50 text-orange-600 flex items-center justify-center">
                 <Icon className="w-6 h-6" aria-hidden />
               </span>
-              <span className="text-sm font-bold text-gray-400">{t("how.step", { n })}</span>
+              <span className="text-sm font-bold text-gray-500">{t("how.step", { n })}</span>
             </div>
             <h3 className="font-bold text-stone-900">{t(`how.${n}.title`)}</h3>
             <p className="text-sm text-gray-500 mt-1">{t(`how.${n}.text`)}</p>

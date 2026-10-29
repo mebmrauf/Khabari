@@ -7,7 +7,7 @@ import { ShoppingCart, Store, ClipboardList, Trash2, Banknote, CreditCard, Alert
 import { ShopContext } from "../../context/ShopContext";
 import axiosInstance from "../../utils/axiosInstance";
 import { getErrorMessage } from "../../utils/errors";
-import { money } from "../../utils/format";
+import { money, newRequestId } from "../../utils/format";
 import AddressForm, { addressFromProfile, isAddressComplete, EMPTY_ADDRESS } from "../../components/AddressForm";
 import QuantityInput from "../../components/QuantityInput";
 import { ShopStatus } from "../../components/ShopCard";
@@ -44,6 +44,11 @@ export default function CartPage() {
   const [paymentMethod, setPaymentMethod] = useState<"COD" | "Online">("COD");
   const [usePoints, setUsePoints] = useState(false);
   const [placing, setPlacing] = useState(false);
+  // Same id for retries of this checkout; a new one once the cart or payment choice changes
+  const [requestId, setRequestId] = useState(newRequestId);
+  useEffect(() => {
+    queueMicrotask(() => setRequestId(newRequestId()));
+  }, [cart, paymentMethod]);
   const t = useT();
   const catalogue = useCatalogue();
 
@@ -119,6 +124,7 @@ export default function CartPage() {
         address,
         paymentMethod,
         usePoints,
+        requestId,
       });
       const order = res.data.order;
 

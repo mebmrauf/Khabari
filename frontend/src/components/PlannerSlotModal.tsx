@@ -121,7 +121,7 @@ export default function PlannerSlotModal({ recipe, date, mealType, onClose, onSa
           <>
             <label className="relative block">
               <span className="sr-only">{t("slot.search")}</span>
-              <Search className="w-5 h-5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" aria-hidden />
+              <Search className="w-5 h-5 text-gray-500 absolute left-3 top-1/2 -translate-y-1/2" aria-hidden />
               <input className="input-field !pl-10" placeholder={t("slot.search")} value={query} onChange={e => setQuery(e.target.value)} />
             </label>
             <div className="space-y-2 max-h-64 overflow-y-auto">

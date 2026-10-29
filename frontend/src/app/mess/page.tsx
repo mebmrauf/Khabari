@@ -78,13 +78,12 @@ export default function MessPage() {
       <PageHeader eyebrow={t("mess.eyebrow")} title={mess.name} />
 
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
-        <div className="flex gap-2 overflow-x-auto scroll-chips pb-1 -mx-4 px-4 sm:mx-0 sm:px-0" role="tablist">
+        <div className="flex gap-2 overflow-x-auto scroll-chips pb-1 -mx-4 px-4 sm:mx-0 sm:px-0" role="group">
           {TABS.map(({ id, key }) => (
             <button
               key={id}
               onClick={() => setTab(id)}
-              role="tab"
-              aria-selected={tab === id}
+              aria-pressed={tab === id}
               className={`btn-sm whitespace-nowrap rounded-full border px-4 font-semibold ${tab === id ? "bg-orange-600 border-orange-600 text-white" : "bg-white border-stone-300 text-stone-700 hover:border-orange-300"}`}
             >
               {t(key)}

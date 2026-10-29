@@ -3,11 +3,10 @@ import { useCallback, useEffect, useState } from "react";
 import { toast } from "react-toastify";
 import axiosInstance from "../../utils/axiosInstance";
 import { getErrorMessage } from "../../utils/errors";
-import { money, latinDigits } from "../../utils/format";
+import { money, latinDigits, newRequestId } from "../../utils/format";
 import { useT, useDates } from "../../i18n";
 import { Search, NotebookPen } from "lucide-react";
 
-const newRequestId = () => crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 
 type Customer = { _id: string; name: string; phone: string; user: string | null; balance: number };
 type Entry = { _id: string; type: "credit" | "payment"; amount: number; note: string; createdAt: string };
@@ -83,23 +82,23 @@ export default function KhataTab() {
         </div>
         <form onSubmit={addCustomer} className="panel p-5 space-y-3">
           <h3 className="font-bold text-gray-900">{t("shop.addCustomer")}</h3>
-          <input required maxLength={80} value={newCustomer.name} onChange={e => setNewCustomer({ ...newCustomer, name: e.target.value })} placeholder={t("shop.customerName")} className="input-field" />
-          <input type="tel" value={newCustomer.phone} onChange={e => setNewCustomer({ ...newCustomer, phone: latinDigits(e.target.value) })} placeholder={t("shop.customerPhone")} className="input-field" />
-          <input type="email" value={newCustomer.email} onChange={e => setNewCustomer({ ...newCustomer, email: e.target.value })} placeholder={t("shop.customerEmail")} className="input-field" />
+          <input required maxLength={80} value={newCustomer.name} onChange={e => setNewCustomer({ ...newCustomer, name: e.target.value })} placeholder={t("shop.customerName")} aria-label={t("shop.customerName")} className="input-field" />
+          <input type="tel" value={newCustomer.phone} onChange={e => setNewCustomer({ ...newCustomer, phone: latinDigits(e.target.value) })} placeholder={t("shop.customerPhone")} aria-label={t("shop.customerPhone")} className="input-field" />
+          <input type="email" value={newCustomer.email} onChange={e => setNewCustomer({ ...newCustomer, email: e.target.value })} placeholder={t("shop.customerEmail")} aria-label={t("shop.customerEmail")} className="input-field" />
           <button type="submit" className="btn-secondary btn-block">{t("shop.addCustomer")}</button>
         </form>
         <div className="panel p-3">
           <label className="relative block mb-2">
             <span className="sr-only">{t("shop.searchCustomers")}</span>
-            <Search className="w-5 h-5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" aria-hidden />
+            <Search className="w-5 h-5 text-gray-500 absolute left-3 top-1/2 -translate-y-1/2" aria-hidden />
             <input value={query} onChange={e => setQuery(e.target.value)} className="input-field !pl-10" />
           </label>
           <ul className="divide-y divide-gray-50 max-h-96 overflow-y-auto">
             {visible.map(c => (
               <li key={c._id}>
                 <button onClick={() => open(c)} className={`w-full flex justify-between px-3 py-2.5 text-sm rounded-lg ${selected?._id === c._id ? "bg-orange-50" : "hover:bg-gray-50"}`}>
-                  <span className="text-left"><b>{c.name}</b>{c.phone ? <span className="block text-xs text-gray-400">{c.phone}</span> : null}</span>
-                  <span className={c.balance > 0 ? "font-bold text-red-600" : "text-gray-400"}>{money(c.balance)}</span>
+                  <span className="text-left"><b>{c.name}</b>{c.phone ? <span className="block text-xs text-gray-500">{c.phone}</span> : null}</span>
+                  <span className={c.balance > 0 ? "font-bold text-red-600" : "text-gray-500"}>{money(c.balance)}</span>
                 </button>
               </li>
             ))}
@@ -118,12 +117,12 @@ export default function KhataTab() {
               <p className="text-right"><span className="block text-xs text-gray-500">{t("shop.owes")}</span><b className={`text-2xl ${selected.balance > 0 ? "text-red-600" : "text-gray-700"}`}>{money(selected.balance)}</b></p>
             </div>
             <form onSubmit={record} className="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
-              <select value={entry.type} onChange={e => { setEntry({ ...entry, type: e.target.value as "credit" | "payment" }); setRequestId(newRequestId()); }} className="input-field sm:col-span-1">
+              <select aria-label={t("shop.entryType")} value={entry.type} onChange={e => { setEntry({ ...entry, type: e.target.value as "credit" | "payment" }); setRequestId(newRequestId()); }} className="input-field sm:col-span-1">
                 <option value="credit">{t("shop.credit")}</option>
                 <option value="payment">{t("shop.paymentReceived")}</option>
               </select>
-              <input required type="number" min="0.01" step="0.01" value={entry.amount} onChange={e => { setEntry({ ...entry, amount: e.target.value }); setRequestId(newRequestId()); }} placeholder={t("shop.amount")} className="input-field" />
-              <input value={entry.note} maxLength={200} onChange={e => setEntry({ ...entry, note: e.target.value })} placeholder={t("shop.note")} className="input-field" />
+              <input required type="number" min="0.01" step="0.01" value={entry.amount} onChange={e => { setEntry({ ...entry, amount: e.target.value }); setRequestId(newRequestId()); }} placeholder={t("shop.amount")} aria-label={t("shop.amount")} className="input-field" />
+              <input value={entry.note} maxLength={200} onChange={e => setEntry({ ...entry, note: e.target.value })} placeholder={t("shop.note")} aria-label={t("shop.note")} className="input-field" />
               <button type="submit" disabled={saving} className="btn-primary">{t("shop.record")}</button>
             </form>
             <h4 className="font-semibold text-gray-700">{t("shop.history")}</h4>
