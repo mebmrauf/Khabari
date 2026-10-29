@@ -35,6 +35,7 @@ export const publicUser = (user) => ({
     role: user.role,
     points: user.points,
     address: user.address,
+    savedAddresses: user.savedAddresses || [],
     preferences: user.preferences,
     riderOf: user.riderOf,
     createdAt: user.createdAt,
@@ -180,7 +181,7 @@ const getUserProfile = asyncHandler(async (req, res) => {
 
 // Name, phone, address and meal-planning preferences
 const updateUserProfile = asyncHandler(async (req, res) => {
-    const { name, phone, address, preferences } = req.body;
+    const { name, phone, address, savedAddresses, preferences } = req.body;
     const user = await userModel.findById(req.user._id);
 
     if (name !== undefined) user.name = name;
@@ -189,6 +190,7 @@ const updateUserProfile = asyncHandler(async (req, res) => {
         user.phone = phone || undefined;
     }
     if (address !== undefined) user.address = address;
+    if (savedAddresses !== undefined) user.savedAddresses = savedAddresses;
     if (preferences !== undefined) user.preferences = preferences;
 
     await user.save();

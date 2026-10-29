@@ -22,9 +22,13 @@ export type User = {
   role: Role;
   points: number;
   address?: ProfileAddress;
+  // Other people's addresses the user orders to, e.g. "Ammu's house"
+  savedAddresses?: SavedAddress[];
   preferences?: { dietaryRestrictions: string[]; budget: number; householdSize: number };
   riderOf?: string | null;
 };
+
+export type SavedAddress = OrderAddress & { label: string };
 
 export type ProductUnit = "kg" | "g" | "l" | "ml" | "pcs" | "dozen" | "pack" | "bundle";
 

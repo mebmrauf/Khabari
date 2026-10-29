@@ -209,3 +209,15 @@ describe('shop item changes', () => {
         await expect(applyItemChanges(order, [{ index: 5, unavailable: true }], find)).rejects.toThrow("isn't in this order");
     });
 });
+
+describe('shop balance per delivered order', () => {
+    it('owes the shop its items and delivery fee online, and charges the fee kept from cash', async () => {
+        const { orderLedgerAmount } = await import('../utils/orders.js');
+        const base = { itemsTotal: 500, deliveryFee: 30, serviceFee: 20 };
+        expect(orderLedgerAmount({ ...base, paymentMethod: 'Online', totalAmount: 550 })).toBe(530);
+        expect(orderLedgerAmount({ ...base, paymentMethod: 'COD', totalAmount: 550 })).toBe(-20);
+        // Points paid ৳30 of a cash order: Khabari owes the shop the ৳10 the service fee didn't cover
+        expect(orderLedgerAmount({ ...base, paymentMethod: 'COD', totalAmount: 520 })).toBe(10);
+        expect(orderLedgerAmount({ ...base, paymentMethod: 'Online', totalAmount: 520 })).toBe(530);
+    });
+});

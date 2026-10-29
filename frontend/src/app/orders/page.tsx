@@ -6,7 +6,7 @@ import { toast } from "react-toastify";
 import { ShopContext } from "../../context/ShopContext";
 import axiosInstance from "../../utils/axiosInstance";
 import { getErrorMessage } from "../../utils/errors";
-import { Package, Store, MapPin, Radio, Star, Check, Bike, CreditCard, X, Phone, MessageSquareWarning } from "lucide-react";
+import { Package, Store, MapPin, Radio, Star, Check, Bike, CreditCard, X, Phone, MessageSquareWarning, RotateCcw, Share2 } from "lucide-react";
 import EmptyState from "../../components/ui/EmptyState";
 import PageHeader from "../../components/ui/PageHeader";
 import SafeImage from "../../components/ui/SafeImage";
@@ -21,6 +21,12 @@ import type { ComplaintReason, Order, OrderStatus } from "../../types";
 import { returnHref } from "../../utils/next";
 
 const MapComponent = dynamic(() => import("../../components/MapComponent"), { ssr: false });
+
+// WhatsApp chat with the person receiving the order (01XXXXXXXXX or +8801XXXXXXXXX)
+const whatsAppLink = (phone: string, text: string) => {
+  const digits = phone.replace(/\D/g, "");
+  return `https://wa.me/${digits.startsWith("88") ? digits : `88${digits}`}?text=${encodeURIComponent(text)}`;
+};
 
 const STATUS_BADGE: Record<OrderStatus, string> = {
   Pending: "badge-yellow",
@@ -57,7 +63,9 @@ const PAGE_SIZE = 10;
 
 export default function Orders() {
   const money = useMoney();
-  const { token, authLoading, navigate, socket, liveVersion } = useContext(ShopContext)!;
+  const { token, authLoading, navigate, socket, liveVersion, cart, replaceCart, user } = useContext(ShopContext)!;
+  // Last 10 digits, so 01XXXXXXXXX and +8801XXXXXXXXX compare equal
+  const phoneKey = (phone?: string) => (phone || "").replace(/\D/g, "").slice(-10);
   const lang = useLang();
   const dialog = useDialog();
   const [orders, setOrders] = useState<Order[]>([]);
@@ -135,6 +143,15 @@ export default function Orders() {
     }
   };
 
+  // Fills the cart with the same products and amounts; the cart shows today's prices and stock
+  const orderAgain = async (order: Order, store: { _id: string; storeName: string }) => {
+    if (cart && Object.keys(cart.items).length && cart.storeId !== store._id
+      && !await dialog.confirm({ title: t("orders.again"), message: t("orders.againReplace", { shop: cart.storeName }), confirmLabel: t("orders.again") })) return;
+    const items = Object.fromEntries(order.items.filter(i => !i.unavailable).map(i => [i.product, i.orderedQuantity ?? i.quantity]));
+    replaceCart({ storeId: store._id, storeName: store.storeName, items });
+    navigate.push("/cart");
+  };
+
   const payNow = async (orderId: string) => {
     try {
       const res = await axiosInstance.post("/api/payment/init", { orderId });
@@ -204,6 +221,13 @@ export default function Orders() {
                     <span className="text-2xl font-bold tracking-[0.3em] text-orange-700">{lang === "bn" ? banglaDigits(order.deliveryCode) : order.deliveryCode}</span>
                   </div>
                 )}
+                {order.deliveryCode && ["Pending", "Accepted", "Preparing", "Out for Delivery"].includes(order.status) && phoneKey(order.address.phone) !== phoneKey(user?.phone) && (
+                  // Ordering for a parent or someone else: they need the code at the door, so send it to them
+                  <a href={whatsAppLink(order.address.phone, t("orders.shareText", { name: order.address.fullName, shop: store?.storeName || "", order: shortId(order._id), code: order.deliveryCode }))}
+                    target="_blank" rel="noreferrer" className="mx-4 sm:mx-5 mt-2 inline-flex items-center gap-1.5 text-sm font-semibold text-green-700">
+                    <Share2 className="w-4 h-4" aria-hidden />{t("orders.shareCode", { name: order.address.fullName })}
+                  </a>
+                )}
                 {!!order.packingPhotos?.length && (
                   <div className="mx-4 sm:mx-5 mt-3">
                     <p className="text-sm font-semibold text-stone-900 mb-2">{t("orders.packingPhotos")}</p>
@@ -268,11 +292,14 @@ export default function Orders() {
                     )}
                   </p>
                   {order.complaint && <ComplaintStatus complaint={order.complaint} />}
-                  {(awaitingPayment || CANCELLABLE.includes(order.status) || (order.status === "Delivered" && store)) && (
+                  {(awaitingPayment || CANCELLABLE.includes(order.status) || (["Delivered", "Cancelled", "Rejected"].includes(order.status) && store)) && (
                     <div className="flex flex-wrap items-center gap-3 pt-2">
                       {awaitingPayment && <button onClick={() => payNow(order._id)} className="btn-primary">{t("orders.payAmount", { amount: money(order.totalAmount) })}</button>}
                       {CANCELLABLE.includes(order.status) && <button onClick={() => cancelOrder(order._id)} className="btn-danger">{t("orders.cancel")}</button>}
                       {order.status === "Delivered" && store && <StoreReview storeId={store._id} />}
+                      {["Delivered", "Cancelled", "Rejected"].includes(order.status) && store && (
+                        <button onClick={() => orderAgain(order, store)} className="btn-secondary"><RotateCcw className="w-4 h-4" aria-hidden />{t("orders.again")}</button>
+                      )}
                       {canReport(order) && <ReportProblem order={order} onDone={() => loadPage(1)} />}
                     </div>
                   )}

@@ -7,7 +7,7 @@ import axiosInstance from "../../utils/axiosInstance";
 import { getErrorMessage } from "../../utils/errors";
 import { latinDigits } from "../../utils/format";
 import LocationPicker from "../../components/LocationPicker";
-import { BadgeCheck, Star, Store, Bike, Handshake, ChevronRight } from "lucide-react";
+import { BadgeCheck, Star, Store, Bike, Handshake, ChevronRight, Trash2 } from "lucide-react";
 import type { ProfileAddress, Recipe } from "../../types";
 import { useContent, useT, useMoney } from "../../i18n";
 import { useDataSaver, setDataSaver } from "../../utils/dataSaver";
@@ -293,6 +293,8 @@ export default function UserProfile() {
         </Section>
       )}
 
+      {!!user?.savedAddresses?.length && <SavedPlaces />}
+
       <DataSaverSetting />
 
       <Section title={t("profile.email")}>
@@ -348,6 +350,37 @@ function DataSaverSetting() {
         <input type="checkbox" checked={on} onChange={e => setDataSaver(e.target.checked)} className="w-5 h-5 accent-orange-600" />
         <span className="font-semibold text-stone-900">{t("profile.dataSaverOn")}</span>
       </label>
+    </Section>
+  );
+}
+
+// Places the user orders to for other people; new ones are added from the location picker
+function SavedPlaces() {
+  const t = useT();
+  const { user, setUser, deliverTo, setDeliverTo } = useContext(ShopContext)!;
+  const places = user?.savedAddresses || [];
+  const remove = async (label: string) => {
+    try {
+      const res = await axiosInstance.put("/api/user/profile", { savedAddresses: places.filter(a => a.label !== label) });
+      setUser(res.data.user);
+      if (deliverTo?.label === label) setDeliverTo(null);
+    } catch (err) {
+      toast.error(getErrorMessage(err));
+    }
+  };
+  return (
+    <Section title={t("profile.places")} description={t("profile.placesHint")}>
+      <ul className="divide-y divide-stone-100">
+        {places.map(a => (
+          <li key={a.label} className="py-3 flex items-center justify-between gap-3">
+            <span>
+              <span className="block font-semibold text-stone-900">{a.label}</span>
+              <span className="block text-sm text-gray-500">{[a.fullName, a.phone, a.street, a.area, a.city].filter(Boolean).join(" · ")}</span>
+            </span>
+            <button onClick={() => remove(a.label)} className="btn-ghost !p-2 !min-h-0" aria-label={t("profile.removePlace", { label: a.label })}><Trash2 className="w-5 h-5" aria-hidden /></button>
+          </li>
+        ))}
+      </ul>
     </Section>
   );
 }

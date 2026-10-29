@@ -9,6 +9,7 @@ import {
     reviewStore,
 } from '../controllers/shopkeeperController.js';
 import { shopComplaints, shopReply } from '../controllers/complaintController.js';
+import { myLedger } from '../controllers/ledgerController.js';
 import authUser, { requireRole, requireVerified } from '../middleware/auth.js';
 import upload from '../middleware/multer.js';
 import {
@@ -48,6 +49,7 @@ shopkeeperRouter.put('/orders/assign', shopkeeper, validateRequest(assignRiderSc
 shopkeeperRouter.put('/orders/status', shopkeeper, validateRequest(shopOrderStatusSchema), updateOrderStatus);
 
 shopkeeperRouter.get('/cash', shopkeeper, cashSummary);
+shopkeeperRouter.get('/ledger', shopkeeper, myLedger);
 shopkeeperRouter.post('/cash/settle', shopkeeper, validateRequest(riderIdSchema), settleCash);
 shopkeeperRouter.get('/stats', shopkeeper, getStats);
 
