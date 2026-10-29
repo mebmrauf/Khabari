@@ -1,9 +1,9 @@
 "use client";
 import { useLang } from "../../../i18n";
-import { useContext, useEffect, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
-import { ShopContext } from "../../../context/ShopContext";
+import { ShopContext, useProducts } from "../../../context/ShopContext";
 import RelatedProducts from "../../../components/RelatedProducts";
 import QuantityInput from "../../../components/QuantityInput";
 import LocationModal from "../../../components/LocationModal";
@@ -20,7 +20,8 @@ type Offer = Shop & { price: number; inStock: boolean };
 
 export default function ProductPage() {
   const { productId } = useParams<{ productId: string }>();
-  const { products, isLoading, addToCart, deliveryLocation } = useContext(ShopContext)!;
+  const { addToCart, deliveryLocation } = useContext(ShopContext)!;
+  const { products, isLoading } = useProducts();
   const [product, setProduct] = useState<Product | null>(null);
   const [notFound, setNotFound] = useState(false);
   const [selectedImage, setSelectedImage] = useState("");
@@ -31,9 +32,14 @@ export default function ProductPage() {
   const lang = useLang();
   const catalogue = useCatalogue();
 
+  // The catalogue is refetched in the background (e.g. after switching to bKash and back); only a
+  // different product resets the chosen quantity and photo
+  const shownId = useRef<string | null>(null);
   useEffect(() => {
     const show = (found: Product) => {
       setProduct(found);
+      if (shownId.current === found._id) return;
+      shownId.current = found._id;
       setSelectedImage(found.image?.[0] || "");
       setQuantity(defaultQuantity(found.unit));
     };
@@ -84,7 +90,7 @@ export default function ProductPage() {
             </div>
           )}
           <div className="flex-1 rounded-2xl overflow-hidden bg-stone-100 border border-stone-200 aspect-square sm:max-h-[520px]">
-            <SafeImage src={selectedImage} alt={catalogue.name(product)} className="w-full h-full object-cover" />
+            <SafeImage width={1000} src={selectedImage} alt={catalogue.name(product)} className="w-full h-full object-cover" />
           </div>
         </div>
 

@@ -7,6 +7,8 @@ import Link from "next/link";
 import { getErrorMessage } from "../../utils/errors";
 import { Eye, EyeOff } from "lucide-react";
 import { useT } from "../../i18n";
+import { nextPath, returnHref } from "../../utils/next";
+import { latinDigits } from "../../utils/format";
 
 export default function Login() {
   const [mode, setMode] = useState<"login" | "signup">("login");
@@ -19,10 +21,10 @@ export default function Login() {
   const [showPw, setShowPw] = useState(false);
   const t = useT();
 
-  // Already logged in when arriving here: go home. (After submitting, handleSubmit decides where to go.)
+  // Already logged in when arriving here: go back. (After submitting, handleSubmit decides where to go.)
   const submitted = useRef(false);
   useEffect(() => {
-    if (token && !submitted.current) navigate.push("/");
+    if (token && !submitted.current) navigate.push(nextPath());
   }, [token, navigate]);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -35,12 +37,13 @@ export default function Login() {
       const res = await axiosInstance.post(endpoint, payload);
       if (res.data.success) {
         login(res.data.token, res.data.user);
-        if (!res.data.user.emailVerified) {
-          toast.info(mode === "signup" ? res.data.message : t("auth.verifyToOrder"));
-          navigate.push("/verify-email");
+        if (mode === "signup") {
+          // The code was just emailed: ask for it now, then carry on to where the user was going
+          toast.success(res.data.message);
+          navigate.push(returnHref("/verify-email", nextPath()));
         } else {
           toast.success(t("auth.welcome"));
-          navigate.push("/");
+          navigate.push(nextPath());
         }
       } else {
         toast.error(res.data.message || t("auth.failed"));
@@ -66,12 +69,11 @@ export default function Login() {
       </div>
 
       <div className="panel overflow-hidden">
-        <div className="grid grid-cols-2 border-b border-stone-200" role="tablist">
+        <div className="grid grid-cols-2 border-b border-stone-200" role="group">
           {(["login", "signup"] as const).map(m => (
             <button
               key={m}
-              role="tab"
-              aria-selected={mode === m}
+              aria-pressed={mode === m}
               onClick={() => switchMode(m)}
               className={`py-3.5 font-semibold border-b-2 -mb-px transition-colors ${mode === m ? "text-orange-700 border-orange-600" : "text-gray-500 border-transparent hover:text-stone-800"}`}
             >
@@ -83,14 +85,15 @@ export default function Login() {
         <form onSubmit={handleSubmit} className="p-5 sm:p-7 space-y-4">
           {mode === "signup" && (
             <>
-              <label className="block">
-                <span className="field-label">{t("auth.fullName")}</span>
-                <input value={name} onChange={e => setName(e.target.value)} required minLength={2} className="input-field" autoComplete="name" />
-              </label>
-              <label className="block">
-                <span className="field-label">{t("auth.phone")} <span className="font-normal text-gray-500">{t("auth.optional")}</span></span>
-                <input type="tel" inputMode="tel" value={phone} onChange={e => setPhone(e.target.value)} className="input-field" placeholder="01XXXXXXXXX" autoComplete="tel" />
-              </label>
+              {/* Explicit for/id (like the password field) so every screen reader names these fields */}
+              <div>
+                <label htmlFor="signup-name" className="field-label">{t("auth.fullName")}</label>
+                <input id="signup-name" value={name} onChange={e => setName(e.target.value)} required minLength={2} className="input-field" autoComplete="name" />
+              </div>
+              <div>
+                <label htmlFor="signup-phone" className="field-label">{t("auth.phone")} <span className="font-normal text-gray-500">{t("auth.optional")}</span></label>
+                <input id="signup-phone" type="tel" inputMode="tel" value={phone} onChange={e => setPhone(latinDigits(e.target.value))} className="input-field" placeholder="01XXXXXXXXX" autoComplete="tel" />
+              </div>
             </>
           )}
 

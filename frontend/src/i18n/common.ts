@@ -23,6 +23,7 @@ export const en = {
   "common.search": "Search",
   "common.seeAll": "See all",
   "common.retry": "Try again",
+  "common.checkConnection": "Check your internet connection, then try again.",
   "common.or": "or",
   "common.optional": "optional",
   "common.decrease": "Decrease quantity",
@@ -31,6 +32,7 @@ export const en = {
   "common.quantityOf": "Quantity of {name}",
   "common.homeLink": "Khabari home",
   "common.somethingWrong": "Something went wrong. Please try again.",
+  "common.connectionProblem": "Couldn't load your account. Check your internet connection and reload the page.",
 
   "home.eyebrow": "What's cooking today?",
   "home.titleStart": "Plan your meals. Get your",
@@ -136,6 +138,7 @@ export const bn: Record<keyof typeof en, string> = {
   "common.search": "খুঁজুন",
   "common.seeAll": "সব দেখুন",
   "common.retry": "আবার চেষ্টা করুন",
+  "common.checkConnection": "ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন।",
   "common.or": "অথবা",
   "common.optional": "ঐচ্ছিক",
   "common.decrease": "পরিমাণ কমান",
@@ -144,6 +147,7 @@ export const bn: Record<keyof typeof en, string> = {
   "common.quantityOf": "{name}-এর পরিমাণ",
   "common.homeLink": "খাবারি হোম",
   "common.somethingWrong": "কিছু একটা সমস্যা হয়েছে। আবার চেষ্টা করুন।",
+  "common.connectionProblem": "আপনার অ্যাকাউন্ট লোড করা যায়নি। ইন্টারনেট সংযোগ দেখে পেজটি রিলোড করুন।",
 
   "home.eyebrow": "আজকে কী রান্না হবে?",
   "home.titleStart": "খাবারের পরিকল্পনা করুন। পাশের দোকান থেকে",

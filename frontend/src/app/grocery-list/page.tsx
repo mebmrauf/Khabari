@@ -14,6 +14,7 @@ import EmptyState from "../../components/ui/EmptyState";
 import { ClipboardList, CalendarDays, MapPin, Store, AlertTriangle, ShoppingCart } from "lucide-react";
 import { useDialog } from "../../components/ui/DialogProvider";
 import type { GroceryItem, GroceryQuote } from "../../types";
+import { returnHref } from "../../utils/next";
 
 type GroceryList = { items: GroceryItem[]; unmatched: { name: string; quantity: number; unit: string }[] };
 
@@ -42,7 +43,7 @@ export default function GroceryListPage() {
 
   useEffect(() => {
     if (authLoading) return;
-    if (!token) { navigate.push("/login"); return; }
+    if (!token) { navigate.push(returnHref("/login")); return; }
     queueMicrotask(() => {
       load();
     });
@@ -99,7 +100,7 @@ export default function GroceryListPage() {
               <label key={item._id} className={`px-4 py-3.5 flex items-center justify-between gap-3 cursor-pointer ${item.checked ? "bg-stone-50" : "hover:bg-orange-50/50"}`}>
                 <span className="flex items-center gap-3">
                   <input type="checkbox" checked={item.checked} onChange={() => toggle(item)} className="w-5 h-5 accent-orange-600" />
-                  <span className={item.checked ? "text-gray-400 line-through" : "font-semibold text-stone-900"}>{catalogue.name(item)}</span>
+                  <span className={item.checked ? "text-gray-500 line-through" : "font-semibold text-stone-900"}>{catalogue.name(item)}</span>
                 </span>
                 <span className="text-gray-500">{catalogue.qty(item.quantity, item.unit)}</span>
               </label>

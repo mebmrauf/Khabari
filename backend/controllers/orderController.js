@@ -9,12 +9,13 @@ import { isOpenNow, deliversTo } from "../utils/shops.js";
 import { orderRef } from "../utils/mailer.js";
 import { notify } from "../utils/notify.js";
 import {
-    round2, pushStatus, releaseOrderFunds, notifyShopOfNewOrder, notifyCustomer, markDelivered,
+    round2, addNote, pushStatus, releaseOrderFunds, returnPoints, notifyShopOfNewOrder, notifyCustomer, markDelivered,
 } from "../utils/orders.js";
 import {
-    SERVICE_FEE, POINTS, WHOLE_NUMBER_UNITS, CUSTOMER_CANCELLABLE_STATUSES,
+    SERVICE_FEE, POINTS, WHOLE_NUMBER_UNITS, CUSTOMER_CANCELLABLE_STATUSES, CLOSED_ORDER_STATUSES,
 } from "../config/constants.js";
-import { initiateRefund, isPaymentConfigured } from "./paymentController.js";
+import { initiateRefund, isRefundAccepted, isPaymentConfigured } from "./paymentController.js";
+import { normalizePhone } from "../middleware/validator.js";
 
 const CUSTOMER_POPULATE = [
     { path: 'store', select: 'storeName phone address' },
@@ -33,7 +34,13 @@ const getFees = (req, res) => {
 
 // Places an order with one shop. Prices come from the shop's inventory, never from the client.
 const placeOrder = asyncHandler(async (req, res) => {
-    const { storeId, items, address, paymentMethod, usePoints, source } = req.body;
+    const { storeId, items, address, paymentMethod, usePoints, source, requestId } = req.body;
+
+    // On a slow network the app may resend the same checkout after a timeout: answer with that order
+    if (requestId) {
+        const existing = await orderModel.findOne({ user: req.user._id, requestId });
+        if (existing) return res.json({ success: true, message: "Order placed", order: existing });
+    }
 
     const store = await storeModel.findOne({ _id: storeId, status: 'Active' });
     if (!store) throw new HttpError(404, "This shop is not available");
@@ -94,6 +101,7 @@ const placeOrder = asyncHandler(async (req, res) => {
         address,
         paymentMethod,
         paymentStatus: paymentMethod === 'COD' ? 'Unpaid' : 'Pending',
+        requestId,
     });
     pushStatus(order, 'Pending');
 
@@ -101,6 +109,11 @@ const placeOrder = asyncHandler(async (req, res) => {
         await order.save();
     } catch (error) {
         if (pointsUsed) await userModel.updateOne({ _id: req.user._id }, { $inc: { points: pointsUsed } });
+        // Two copies of the same checkout arrived together: the other one created the order
+        if (error.code === 11000 && requestId) {
+            const existing = await orderModel.findOne({ user: req.user._id, requestId });
+            if (existing) return res.json({ success: true, message: "Order placed", order: existing });
+        }
         throw error;
     }
 
@@ -129,9 +142,10 @@ const cancelOrder = asyncHandler(async (req, res) => {
     }
 
     const shopKnew = order.paymentMethod === 'COD' || order.paymentStatus === 'Paid';
-    await releaseOrderFunds(order);
+    const points = releaseOrderFunds(order);
     pushStatus(order, 'Cancelled', 'Cancelled by customer');
     await order.save();
+    await returnPoints(order.user, points);
 
     if (shopKnew) {
         const store = await storeModel.findById(order.store).select('shopkeeper');
@@ -146,11 +160,27 @@ const cancelOrder = asyncHandler(async (req, res) => {
 
 // --- Admin ---
 
+const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+// Admin filters. ?q matches a full order id, the customer's email or phone, or a shop name; each is
+// an indexed lookup (order id, user email/phone, then orders by user or store), never a scan of orders.
+const adminOrderFilter = async (query) => {
+    const filter = {};
+    if (query.status) filter.status = String(query.status);
+    if (query.paymentStatus) filter.paymentStatus = String(query.paymentStatus);
+    const q = String(query.q || '').trim();
+    if (!q) return filter;
+    if (/^[0-9a-f]{24}$/i.test(q)) return { ...filter, _id: q };
+    const [users, stores] = await Promise.all([
+        userModel.find({ $or: [{ email: q.toLowerCase() }, { phone: normalizePhone(q) }] }).select('_id').limit(20),
+        storeModel.find({ storeName: new RegExp(escapeRegex(q), 'i') }).select('_id').limit(20),
+    ]);
+    return { ...filter, $or: [{ user: { $in: users.map(u => u._id) } }, { store: { $in: stores.map(s => s._id) } }] };
+};
+
 const allOrders = asyncHandler(async (req, res) => {
     const pagination = getPagination(req.query, { defaultLimit: 50, maxLimit: 200 });
-    const filter = {};
-    if (req.query.status) filter.status = String(req.query.status);
-    if (req.query.paymentStatus) filter.paymentStatus = String(req.query.paymentStatus);
+    const filter = await adminOrderFilter(req.query);
 
     const [orders, total] = await Promise.all([
         orderModel.find(filter).populate(ADMIN_POPULATE).sort({ createdAt: -1 }).skip(pagination.skip).limit(pagination.limit),
@@ -159,19 +189,45 @@ const allOrders = asyncHandler(async (req, res) => {
     res.json({ success: true, orders, pagination: paginationMeta(total, pagination) });
 });
 
+// Orders as CSV for accounting, with the same filters as the list. Rows are streamed from a cursor,
+// so memory stays flat however many orders match.
+// shortcut: capped at 50,000 rows per file; export month by month (or move to a reporting database) beyond that
+const csvCell = (value) => `"${String(value ?? '').replace(/"/g, '""')}"`;
+const exportOrders = asyncHandler(async (req, res) => {
+    const filter = await adminOrderFilter(req.query);
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="khabari-orders-${new Date().toISOString().slice(0, 10)}.csv"`);
+    // Byte-order mark so Excel opens Bangla text correctly
+    res.write('\uFEFF' + ['Order', 'Placed', 'Status', 'Shop', 'Customer', 'Phone', 'Payment', 'Payment status', 'Items', 'Delivery fee', 'Service fee', 'Points discount', 'Total', 'Refund due', 'Delivered'].join(',') + '\n');
+    const cursor = orderModel.find(filter).populate(ADMIN_POPULATE).sort({ createdAt: -1 }).limit(50_000).lean().cursor();
+    for await (const o of cursor) {
+        res.write([
+            orderRef(o), o.createdAt?.toISOString(), o.status, o.store?.storeName, o.user?.name, o.address?.phone,
+            o.paymentMethod, o.paymentStatus, o.itemsTotal, o.deliveryFee, o.serviceFee, o.pointsDiscount, o.totalAmount, o.refundDue,
+            o.deliveredAt?.toISOString() || '',
+        ].map(csvCell).join(',') + '\n');
+    }
+    res.end();
+});
+
 // Admin override, e.g. to cancel a stuck order or resolve a dispute
 const adminUpdateStatus = asyncHandler(async (req, res) => {
     const { orderId, status } = req.body;
     const order = await orderModel.findById(orderId);
     if (!order) throw new HttpError(404, "Order not found");
     if (order.status === status) return res.json({ success: true, message: "No change", order });
+    // Closing an order settles its money (bonus, points, refund), so reopening it would settle it twice
+    if (CLOSED_ORDER_STATUSES.includes(order.status)) {
+        throw new HttpError(400, "This order is closed and can't be changed");
+    }
 
     if (status === 'Delivered') {
         await markDelivered(req, order);
     } else {
-        if (['Cancelled', 'Rejected'].includes(status)) await releaseOrderFunds(order);
+        const points = ['Cancelled', 'Rejected'].includes(status) ? releaseOrderFunds(order) : 0;
         pushStatus(order, status, 'Updated by admin');
         await order.save();
+        await returnPoints(order.user, points);
         await notifyCustomer(req, order, `Your order ${orderRef(order)} is now: ${status}`, { email: true });
     }
     res.json({ success: true, message: "Status updated", order });
@@ -179,33 +235,54 @@ const adminUpdateStatus = asyncHandler(async (req, res) => {
 
 // Admin processes a refund (initiating gateway refund if paid online via SSLCommerz, or recording it)
 const markRefunded = asyncHandler(async (req, res) => {
-    const order = await orderModel.findOne({ _id: req.body.orderId, refundDue: { $gt: 0 } });
-    if (!order) throw new HttpError(400, "This order has no refund due");
+    const found = await orderModel.findOne({ _id: req.body.orderId, refundDue: { $gt: 0 } });
+    if (!found) throw new HttpError(400, "This order has no refund due");
 
-    const amount = order.refundDue;
+    const amount = found.refundDue;
+    const refundTransId = found.refundTransId || `r${found._id.toString().slice(-16)}${Date.now().toString(36)}`;
+
+    // Claim the refund atomically, so a double click or a second admin can't send the money twice
+    const order = await orderModel.findOneAndUpdate(
+        { _id: found._id, refundDue: amount, __v: found.__v },
+        { $set: { refundDue: 0, refundTransId }, $inc: { __v: 1 } },
+        { new: true },
+    );
+    if (!order) throw new HttpError(409, "This refund is already being processed");
+    const giveBack = (set) => orderModel.updateOne({ _id: order._id }, { $inc: { refundDue: amount, __v: 1 }, $set: set });
+
+    const done = { refundTransId: '' };
     let gatewayResult = null;
 
     // If order was paid online with bank transaction id, execute automated gateway refund
     if (order.paymentMethod === 'Online' && order.bankTranId && isPaymentConfigured()) {
-        const result = await initiateRefund({
-            bankTranId: order.bankTranId,
-            amount,
-            remarks: req.body.remarks || `Refund for order ${orderRef(order)}`,
-            orderId: order._id.toString(),
-        });
-        if (result.status === 'failed' || result.APIConnect === 'FAILED') {
-            throw new HttpError(502, `Gateway refund failed: ${result.errorReason || result.failedreason || 'Gateway rejected refund'}`);
+        let result;
+        try {
+            result = await initiateRefund({
+                bankTranId: order.bankTranId,
+                amount,
+                remarks: req.body.remarks || `Refund for order ${orderRef(order)}`,
+                refundTransId,
+            });
+        } catch (error) {
+            // Outcome unknown: keep refundTransId so a retry can't create a second refund
+            await giveBack({ refundRemarks: addNote(order.refundRemarks, 'The gateway did not answer. Check the SSLCommerz panel before retrying.') });
+            throw error;
         }
-        order.refundRef = result.refund_ref_id || result.trans_id || '';
-        order.refundRemarks = req.body.remarks || 'Automated SSLCommerz refund';
+        if (!isRefundAccepted(result)) {
+            await giveBack({ refundTransId: '' });
+            throw new HttpError(502, `Gateway refund failed: ${result.errorReason || result.failedreason || result.APIConnect || 'Gateway rejected refund'}`);
+        }
+        done.refundRef = addNote(order.refundRef, result.refund_ref_id || result.trans_id || '');
+        done.refundRemarks = addNote(order.refundRemarks, req.body.remarks || `Automated SSLCommerz refund of ৳${amount}`);
         gatewayResult = result;
     }
 
-    order.refundDue = 0;
-    if (order.paymentStatus === 'Refund Due') order.paymentStatus = 'Refunded';
-    await order.save();
-    await notifyCustomer(req, order, `৳${amount} for order ${orderRef(order)} has been refunded.`, { email: true });
-    res.json({ success: true, message: gatewayResult ? "Refund initiated with payment gateway" : "Refund recorded", order, gateway: gatewayResult });
+    // Money has moved: write the result without a version check so a concurrent edit can't hide it
+    await orderModel.updateOne({ _id: order._id }, { $set: done, $inc: { __v: 1 } });
+    await orderModel.updateOne({ _id: order._id, paymentStatus: 'Refund Due' }, { $set: { paymentStatus: 'Refunded' } });
+    const updated = await orderModel.findById(order._id);
+    await notifyCustomer(req, updated, `৳${amount} for order ${orderRef(updated)} has been refunded.`, { email: true });
+    res.json({ success: true, message: gatewayResult ? "Refund initiated with payment gateway" : "Refund recorded", order: updated, gateway: gatewayResult });
 });
 
-export { getFees, placeOrder, userOrders, cancelOrder, allOrders, adminUpdateStatus, markRefunded };
+export { getFees, placeOrder, userOrders, cancelOrder, allOrders, exportOrders, adminUpdateStatus, markRefunded };

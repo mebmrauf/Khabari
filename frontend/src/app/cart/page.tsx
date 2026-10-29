@@ -7,7 +7,7 @@ import { ShoppingCart, Store, ClipboardList, Trash2, Banknote, CreditCard, Alert
 import { ShopContext } from "../../context/ShopContext";
 import axiosInstance from "../../utils/axiosInstance";
 import { getErrorMessage } from "../../utils/errors";
-import { money } from "../../utils/format";
+import { money, newRequestId } from "../../utils/format";
 import AddressForm, { addressFromProfile, isAddressComplete, EMPTY_ADDRESS } from "../../components/AddressForm";
 import QuantityInput from "../../components/QuantityInput";
 import { ShopStatus } from "../../components/ShopCard";
@@ -16,6 +16,7 @@ import EmptyState from "../../components/ui/EmptyState";
 import PageHeader from "../../components/ui/PageHeader";
 import type { OrderAddress, Product, Shop } from "../../types";
 import { useT, useCatalogue, type TranslationKey } from "../../i18n";
+import { returnHref } from "../../utils/next";
 
 const Step = ({ number, title, children }: { number: number; title: string; children: React.ReactNode }) => (
   <section className="panel p-4 sm:p-6">
@@ -34,7 +35,7 @@ const PAYMENT_OPTIONS: { value: "COD" | "Online"; icon: typeof Banknote; label: 
 
 export default function CartPage() {
   const router = useRouter();
-  const { token, user, authLoading, fees, cart, setCartQuantity, clearCart, deliveryLocation, setUser } = useContext(ShopContext)!;
+  const { token, user, authLoading, fees, cart, setCartQuantity, clearCart, deliveryLocation, setUser, feesReady } = useContext(ShopContext)!;
 
   const [shop, setShop] = useState<Shop | null>(null);
   const [shopProducts, setShopProducts] = useState<Product[]>([]);
@@ -43,6 +44,11 @@ export default function CartPage() {
   const [paymentMethod, setPaymentMethod] = useState<"COD" | "Online">("COD");
   const [usePoints, setUsePoints] = useState(false);
   const [placing, setPlacing] = useState(false);
+  // Same id for retries of this checkout; a new one once the cart or payment choice changes
+  const [requestId, setRequestId] = useState(newRequestId);
+  useEffect(() => {
+    queueMicrotask(() => setRequestId(newRequestId()));
+  }, [cart, paymentMethod]);
   const t = useT();
   const catalogue = useCatalogue();
 
@@ -57,15 +63,25 @@ export default function CartPage() {
   // Load the shop and its current prices
   const cartStoreId = cart?.storeId;
   const addressLocation = address.location;
+  // Moving the pin re-checks delivery and fee; an older, slower answer must not overwrite a newer one
   useEffect(() => {
     if (!cartStoreId) return;
-    axiosInstance.get(`/api/stores/${cartStoreId}`, { params: addressLocation || {} })
+    const request = new AbortController();
+    axiosInstance.get(`/api/stores/${cartStoreId}`, { params: addressLocation || {}, signal: request.signal })
       .then(res => setShop(res.data.store))
-      .catch(() => setShop(null));
-    axiosInstance.get("/api/product/list", { params: { storeId: cartStoreId, limit: 500 } })
-      .then(res => setShopProducts(res.data.products))
-      .catch(() => setShopProducts([]));
+      .catch(() => { if (!request.signal.aborted) setShop(null); });
+    return () => request.abort();
   }, [cartStoreId, addressLocation]);
+
+  // Prices don't depend on the pin, so they load once per shop
+  useEffect(() => {
+    if (!cartStoreId) return;
+    const request = new AbortController();
+    axiosInstance.get("/api/product/list", { params: { storeId: cartStoreId, limit: 500 }, signal: request.signal })
+      .then(res => setShopProducts(res.data.products))
+      .catch(() => { if (!request.signal.aborted) setShopProducts([]); });
+    return () => request.abort();
+  }, [cartStoreId]);
 
   const lines = useMemo(() => Object.entries(cart?.items || {}).map(([productId, quantity]) => {
     const product = shopProducts.find(p => p._id === productId);
@@ -80,18 +96,20 @@ export default function CartPage() {
   const pointsDiscount = Math.round(pointsToUse * fees.pointValue * 100) / 100;
   const total = itemsTotal > 0 ? Math.round((itemsTotal + deliveryFee + fees.serviceFee - pointsDiscount) * 100) / 100 : 0;
   const belowMinimum = shop ? itemsTotal < shop.minOrder : false;
-  const cannotOrder = placing || itemsTotal === 0 || belowMinimum || !shop?.isOpen || shop?.deliversHere === false;
+  // Without the fees the total would show less than the server charges
+  const cannotOrder = placing || !feesReady || itemsTotal === 0 || belowMinimum || !shop?.isOpen || shop?.deliversHere === false;
 
   const checkout = async () => {
     if (!token) {
       toast.info(t("cart.loginFirst"));
-      return router.push("/login");
+      return router.push(returnHref("/login"));
     }
+    // Every order needs a verified email; the code screen brings the customer back here, cart intact
     if (!user?.emailVerified) {
       toast.info(t("cart.verifyFirst"));
-      return router.push("/verify-email");
+      return router.push(returnHref("/verify-email"));
     }
-    if (!cart || !shop) return;
+    if (!cart || !shop || !user) return;
     if (unavailable.length) return toast.error(t("cart.removeUnavailable"));
     if (!isAddressComplete(address)) {
       document.getElementById("delivery-step")?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -106,6 +124,7 @@ export default function CartPage() {
         address,
         paymentMethod,
         usePoints,
+        requestId,
       });
       const order = res.data.order;
 
@@ -180,7 +199,7 @@ export default function CartPage() {
                       : <p className="text-sm font-semibold text-red-700">{t("cart.unavailable")}</p>)}
                   </div>
                   <div className="flex items-center gap-3 w-full sm:w-auto justify-between">
-                    {product && <QuantityInput value={quantity} unit={product.unit} label={catalogue.name(product)} onChange={v => setCartQuantity(productId, v)} />}
+                    {product && <QuantityInput value={quantity} unit={product.unit} min={0} label={catalogue.name(product)} onChange={v => setCartQuantity(productId, v)} />}
                     <p className="w-20 text-right font-bold text-stone-900">{money(lineTotal)}</p>
                     <button onClick={() => setCartQuantity(productId, 0)} className="btn-ghost !p-2 !min-h-0" aria-label={t("cart.removeItem", { name: product ? catalogue.name(product) : t("cart.item") })}>
                       <Trash2 className="w-5 h-5" aria-hidden />

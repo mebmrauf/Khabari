@@ -81,7 +81,10 @@ const generateCart = asyncHandler(async (req, res) => {
 // Prices the unchecked items at every shop that delivers to the user, best coverage first
 const quoteShops = async (cart, location) => {
     const wanted = cart.items.filter(i => !i.checked);
-    const nearby = await findDeliveringStores(location);
+    const wantedIds = wanted.map(i => i.product);
+    const nearby = await findDeliveringStores(location, {
+        inventory: { $filter: { input: { $ifNull: ['$inventory', []] }, cond: { $and: ['$$this.inStock', { $in: ['$$this.product', wantedIds] }] } } },
+    });
 
     return nearby.map(({ store, distanceKm }) => {
         const inventory = new Map(store.inventory.filter(i => i.inStock).map(i => [i.product.toString(), i.price]));

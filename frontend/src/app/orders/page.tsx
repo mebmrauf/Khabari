@@ -14,6 +14,7 @@ import { useDialog } from "../../components/ui/DialogProvider";
 import { formatAddress, money, shortId } from "../../utils/format";
 import { useT, useCatalogue, useDates, useTranslatorRef } from "../../i18n";
 import type { Order, OrderStatus } from "../../types";
+import { returnHref } from "../../utils/next";
 
 const MapComponent = dynamic(() => import("../../components/MapComponent"), { ssr: false });
 
@@ -38,7 +39,7 @@ const ProgressSteps = ({ status }: { status: OrderStatus }) => {
         return (
           <li key={step} className="flex flex-col items-center text-center gap-1.5">
             <span className={`w-full h-1.5 rounded-full ${done ? "bg-orange-600" : "bg-stone-200"}`} />
-            <span className={`text-[11px] sm:text-xs leading-tight break-words ${i === current ? "font-bold text-stone-900" : done ? "text-stone-700" : "text-gray-400"}`}>{t(`orders.step.${step as "Pending"}`)}</span>
+            <span className={`text-[11px] sm:text-xs leading-tight break-words ${i === current ? "font-bold text-stone-900" : done ? "text-stone-700" : "text-gray-500"}`}>{t(`orders.step.${step as "Pending"}`)}</span>
           </li>
         );
       })}
@@ -51,7 +52,7 @@ const CANCELLABLE: OrderStatus[] = ["Pending", "Accepted"];
 const PAGE_SIZE = 10;
 
 export default function Orders() {
-  const { token, authLoading, navigate, socket } = useContext(ShopContext)!;
+  const { token, authLoading, navigate, socket, liveVersion } = useContext(ShopContext)!;
   const dialog = useDialog();
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
@@ -79,7 +80,7 @@ export default function Orders() {
 
   useEffect(() => {
     if (authLoading) return;
-    if (!token) { navigate.push("/login"); return; }
+    if (!token) { navigate.push(returnHref("/login")); return; }
     queueMicrotask(() => {
       loadPage(1);
     });
@@ -94,6 +95,11 @@ export default function Orders() {
     else toast.error(translateRef.current("orders.payFailedReturn"));
     window.history.replaceState(null, "", "/orders");
   }, [translateRef]);
+
+  // Reload status changes missed while the live connection was down
+  useEffect(() => {
+    if (liveVersion) queueMicrotask(() => loadPage(1));
+  }, [liveVersion, loadPage]);
 
   // Live updates: status changes arrive as notifications, driver positions as locationUpdate
   useEffect(() => {
@@ -226,9 +232,14 @@ export default function Orders() {
                   <p className="flex items-center gap-1.5 text-sm">
                     <CreditCard className="w-4 h-4 text-gray-500" aria-hidden />
                     <span className="text-gray-500">{order.paymentMethod === "COD" ? t("orders.cod") : t("orders.online")}:</span>
-                    <span className={`font-semibold ${order.paymentStatus === "Failed" ? "text-red-700" : order.paymentStatus === "Paid" ? "text-green-700" : "text-stone-800"}`}>
-                      {t(`orders.pay.${order.paymentStatus}`)}{order.refundDue > 0 && ` (${money(order.refundDue)})`}
-                    </span>
+                    {/* A cancelled or rejected order that was never paid owes nothing: not "Pay on delivery" or "Payment failed" */}
+                    {["Cancelled", "Rejected"].includes(order.status) && ["Unpaid", "Pending", "Failed"].includes(order.paymentStatus) ? (
+                      <span className="font-semibold text-stone-800">{t("orders.pay.nothing")}</span>
+                    ) : (
+                      <span className={`font-semibold ${order.paymentStatus === "Failed" ? "text-red-700" : order.paymentStatus === "Paid" ? "text-green-700" : "text-stone-800"}`}>
+                        {t(`orders.pay.${order.paymentStatus}`)}{order.refundDue > 0 && ` (${money(order.refundDue)})`}
+                      </span>
+                    )}
                   </p>
                   {(awaitingPayment || CANCELLABLE.includes(order.status) || (order.status === "Delivered" && store)) && (
                     <div className="flex flex-wrap items-center gap-3 pt-2">

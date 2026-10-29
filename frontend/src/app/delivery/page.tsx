@@ -6,16 +6,16 @@ import axiosInstance from "../../utils/axiosInstance";
 import { getErrorMessage } from "../../utils/errors";
 import { formatAddress, money, shortId } from "../../utils/format";
 import { useCatalogue, useT, useTranslatorRef, type TranslationKey } from "../../i18n";
-import { useLocationSharing } from "../../components/useLocationSharing";
+import { useLocationSharing, stopSharingUnless } from "../../components/useLocationSharing";
 import { useDialog } from "../../components/ui/DialogProvider";
-import { Store, Phone, Navigation, Radio, X, CheckCircle2, Bike, RefreshCw, Wallet } from "lucide-react";
+import { Store, Phone, Navigation, Radio, X, CheckCircle2, Bike, RefreshCw, Wallet, WifiOff } from "lucide-react";
 import EmptyState from "../../components/ui/EmptyState";
 import type { Order } from "../../types";
 
 type RiderOrder = Omit<Order, "store"> & { store: { storeName: string; phone: string; address: { street: string; area: string } } };
 
 export default function RiderDashboard() {
-  const { role, authLoading, token, socket } = useContext(ShopContext)!;
+  const { role, authLoading, token, socket, liveVersion } = useContext(ShopContext)!;
   const t = useT();
   const catalogue = useCatalogue();
   const translateRef = useTranslatorRef();
@@ -23,11 +23,15 @@ export default function RiderDashboard() {
   const [data, setData] = useState<{ store: { storeName: string } | null; active: RiderOrder[]; recent: RiderOrder[]; cashToHandOver: number } | null>(null);
   const { sharingOrder, start, stop } = useLocationSharing();
 
+  const [loadFailed, setLoadFailed] = useState(false);
   const load = useCallback(async () => {
+    setLoadFailed(false);
     try {
       const res = await axiosInstance.get("/api/rider/deliveries");
       setData(res.data);
+      stopSharingUnless(res.data.active);
     } catch (err) {
+      setLoadFailed(true);
       toast.error(getErrorMessage(err, translateRef.current("rider.loadFailed")));
     }
   }, [translateRef]);
@@ -39,6 +43,11 @@ export default function RiderDashboard() {
       });
     }
   }, [authLoading, token, role, load]);
+
+  // Reload deliveries assigned while the live connection was down
+  useEffect(() => {
+    if (liveVersion) queueMicrotask(() => load());
+  }, [liveVersion, load]);
 
   // The shop assigning a new delivery arrives as a notification
   useEffect(() => {
@@ -64,6 +73,14 @@ export default function RiderDashboard() {
 
   if (authLoading) return <div className="page page-narrow"><div className="skeleton h-40 rounded-2xl" /></div>;
   if (role !== "delivery") return <div className="page page-narrow"><EmptyState icon={Bike} title={t("rider.forRiders")} description={t("rider.forRidersText")} /></div>;
+  if (!data && loadFailed) {
+    return (
+      <div className="page page-narrow">
+        <EmptyState icon={WifiOff} title={t("rider.loadFailed")} description={t("common.checkConnection")}
+          action={<button onClick={load} className="btn-primary">{t("common.retry")}</button>} />
+      </div>
+    );
+  }
   if (!data) return <div className="page page-narrow"><div className="skeleton h-40 rounded-2xl" /></div>;
 
   return (

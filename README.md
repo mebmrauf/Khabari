@@ -37,6 +37,40 @@ npm run dev
 
 At minimum `backend/.env` needs `MONGODB_URI`, `JWT_SECRET`, `ADMIN_EMAIL` and `ADMIN_PASSWORD`. Every variable is documented in the `.env.example` files.
 
+### Redis (rate limits, email queue, live updates)
+
+Not needed for local development. Set `REDIS_URL` before running **more than one API server**: without it each server keeps its own rate-limit counts, sends emails inside the request, and only delivers live updates to users connected to that same server.
+
+With Redis:
+
+- Rate limits are shared by all servers and survive deploys.
+- Emails go through a queue (BullMQ): requests don't wait for the email provider, failed sends are retried 6 times over about 5 minutes, and sending is paced to `EMAIL_RATE_PER_SECOND` across all servers.
+- Socket.io messages (new orders, rider location) reach users on any server. Clients connect with WebSocket only, so the load balancer needs no sticky sessions.
+
+If Redis goes down, the API keeps working: rate limits let requests through, emails are sent directly, and live updates still reach users on the same server.
+
+**Local:**
+
+```bash
+brew install redis
+brew services start redis
+redis-cli ping                       # PONG
+```
+
+Then set `REDIS_URL=redis://localhost:6379` in `backend/.env` and restart the API.
+
+**Production:** use a managed Redis in the same region as the API (for example Singapore for Bangladesh):
+
+| Option | Notes |
+| --- | --- |
+| Render Key Value / Railway Redis | Simplest if the API is hosted there; private network, fixed monthly price |
+| Redis Cloud (fixed plan) or AWS ElastiCache | Good at large scale |
+| Upstash | Free tier is fine for testing, but it bills per command and BullMQ polls Redis constantly, so a fixed-price plan is cheaper in production |
+
+Whichever you choose: set the eviction policy to **`noeviction`** (BullMQ requires it), use the TLS URL (`rediss://`), and keep it on a private network if the host offers one.
+
+To send emails from a separate process (scale sending apart from the API), set `RUN_WORKERS=false` on the API servers and run `npm run worker --prefix backend`.
+
 ### Email
 
 Emails are sent through Resend's HTTPS API (not SMTP), so they work on hosts that block SMTP ports. Set `RESEND_API_KEY` (a "sending access" key is enough) and `EMAIL_FROM` using your verified domain.
@@ -45,7 +79,7 @@ Emails are sent through Resend's HTTPS API (not SMTP), so they work on hosts tha
 
 Set `SSLCOMMERZ_STORE_ID`, `SSLCOMMERZ_STORE_PASSWORD` and keep `SSLCOMMERZ_IS_LIVE=false` for the sandbox. `BACKEND_URL` must be reachable by SSLCommerz in production (it calls `/api/payment/ipn`), and `FRONTEND_URL` is where customers return after paying. Every payment is checked with SSLCommerz's validation API before an order is marked paid.
 
-Refunds (for rejected or cancelled orders that were paid online, or items a shop couldn't supply) are listed in the admin panel. Send the money from the SSLCommerz merchant panel, then click **Mark refunded**.
+Refunds (for rejected or cancelled orders that were paid online, items a shop couldn't supply, or a customer who paid twice) are listed in the admin panel. **Process refund** sends them through the SSLCommerz refund API; it only counts as refunded when SSLCommerz confirms it, and the refund reference is kept on the order. Ask SSLCommerz to enable the refund API on your live store.
 
 ## Roles
 
@@ -54,7 +88,7 @@ Refunds (for rejected or cancelled orders that were paid online, or items a shop
 | **Customer** | Sign up with email (verified by a 6-digit code). Phone number and address are optional and editable on the profile. | Browse shops near them, order (cash or online), plan meals, get bazar lists, share recipes, post bounties, rate shops, see their *baki* with shops |
 | **Shopkeeper** | A verified customer applies at **/partner** (shop details, map pin, NID, optional trade licence, photos). The admin approves it in **Shops & Applications**. | Set prices for catalogue products, accept or reject orders (or accept without missing items), assign riders or deliver themselves, collect riders' cash, track sales, keep a *baki khata* |
 | **Rider** | Invited by a shopkeeper by email; accepts the invitation from their profile. Riders deliver for one shop. | See assigned deliveries, update status, share live location, see cash to hand over |
-| **Admin** | The single account in `ADMIN_EMAIL` / `ADMIN_PASSWORD` | Review shop applications, suspend shops, manage the catalogue and categories, moderate recipes, view all orders, record refunds, read contact messages |
+| **Admin** | The single account in `ADMIN_EMAIL` / `ADMIN_PASSWORD` (a bcrypt hash in production) | Review shop applications, suspend shops and users, manage the catalogue and categories, moderate recipes, search and export orders (CSV), process refunds, read contact messages. Every admin change is recorded in the **Activity log**. |
 
 The customer, shopkeeper, rider and admin screens can be switched between English and Bangla with the language button. The choice is saved in the browser and a `khabari_lang` cookie so the initial page, metadata and install description use the same language. API clients may send `Accept-Language: bn` for Bangla messages. Signed-in users’ language is also saved for later emails. Product and recipe translations are optional fields; contributed content keeps its original text when no translation is supplied.
 
@@ -94,11 +128,20 @@ All routes are under `/api`. Authenticated routes expect the login token in a `t
 | Planner & bazar list | `GET /planner/my-plan`, `POST /planner/create`, `PUT/DELETE /planner/slot`, `POST /cart/generate`, `GET /cart/my-cart`, `PUT /cart/update` |
 | AI | `POST /ai/suggest-plan`, `POST /ai/refine-plan`, `POST /ai/suggest-variety` |
 | Bounties | `GET /bounty`, `POST /bounty/create`, `/submit`, `/accept`, `/cancel` |
-| Mess | `GET /mess`, `POST /mess/create`, `POST /mess/join`, `POST /mess/leave`, `PUT /mess`, `POST /mess/members`, `PUT /mess/members/:memberId`, `GET /mess/month/:month`, `PUT /mess/meals`, `POST /mess/entries`, `DELETE /mess/entries/:entryId`, `GET /mess/orders`, `POST /mess/orders` |
-| Admin | `POST /user/admin` (login); `GET /admin/dashboard`, `/users`, `/recipes`, `/stores`, `/orders`, `/messages`; `PUT /admin/recipe/status`, `/store`, `/order/status`, `/order/refunded`, `/message/read` |
+| Mess | `GET /mess`, `POST /mess`, `POST /mess/join`, `POST /mess/leave`, `PUT /mess`, `POST /mess/members`, `PUT /mess/members/:memberId`, `GET /mess/month/:month`, `PUT /mess/meals`, `POST /mess/entries`, `DELETE /mess/entries/:entryId`, `GET /mess/orders`, `POST /mess/orders` |
+| Admin | `POST /user/admin` (login); `GET /admin/dashboard`, `/users`, `/recipes`, `/stores` (`?q`, paged), `/orders` (`?q` order id, customer email/phone or shop), `/orders/export` (CSV), `/messages`, `/activity`; `PUT /admin/recipe/status`, `/store`, `/order/status`, `/order/refunded`, `/user/suspend`, `/message/read` |
 | Contact | `POST /contact` |
+
+## Deploying
+
+- **The backend imports `shared/`** (translations), so deploy from the repository root, not from `backend/` alone. On Render or Railway: root directory = repo root, build `npm install --prefix backend`, start `npm start --prefix backend`. Same for the worker (`npm run worker --prefix backend`).
+- The customer site and admin panel are separate Next.js apps (`frontend/`, `admin/`); they also read `shared/`, so build them from the repo root too (`npm run build --prefix frontend`).
+- Before going live, follow the production checklist in `backend/.env.example`: `NODE_ENV=production`, a new `JWT_SECRET` (and optionally `ADMIN_JWT_SECRET`), `ADMIN_PASSWORD` as a bcrypt hash, real `CORS_ORIGINS` / `FRONTEND_URL` / `BACKEND_URL`, `TRUST_PROXY=1` behind a proxy, `REDIS_URL` for more than one API server, and `NEXT_PUBLIC_MAP_TILE_URL` for a commercial map tile provider.
 
 ## Not included yet
 
-- Phone number verification (needs a paid SMS provider)
-- Automatic refunds through the SSLCommerz refund API (refunds are recorded manually after sending them)
+- Phone number login and SMS (needs a paid SMS provider)
+- Address search by typing (planned with Barikoi); today the customer drops a pin
+- Web push notifications (free; in-app and email notifications work today)
+- Two-factor login for the admin
+- VAT receipts

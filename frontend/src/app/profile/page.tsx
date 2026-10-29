@@ -5,11 +5,12 @@ import { toast } from "react-toastify";
 import { ShopContext } from "../../context/ShopContext";
 import axiosInstance from "../../utils/axiosInstance";
 import { getErrorMessage } from "../../utils/errors";
-import { money } from "../../utils/format";
+import { money, latinDigits } from "../../utils/format";
 import LocationPicker from "../../components/LocationPicker";
 import { BadgeCheck, Star, Store, Bike, Handshake, ChevronRight } from "lucide-react";
 import type { ProfileAddress, Recipe } from "../../types";
 import { useContent, useT } from "../../i18n";
+import { returnHref } from "../../utils/next";
 
 const STATUS_STYLE: Record<string, string> = {
   Approved: "badge-green",
@@ -17,7 +18,7 @@ const STATUS_STYLE: Record<string, string> = {
   Rejected: "badge-red",
 };
 
-const EMPTY_ADDRESS: ProfileAddress = { street: "", area: "", city: "Dhaka", postcode: "", notes: "" };
+const EMPTY_ADDRESS: ProfileAddress = { street: "", area: "", city: "", postcode: "", notes: "" };
 
 type KhataAccount = { _id: string; balance: number; store: { storeName: string; phone: string } | null };
 type Invite = { _id: string; storeName: string; address: { area: string; city: string } };
@@ -34,7 +35,7 @@ const Section = ({ title, description, children }: { title: string; description?
 const Label = ({ children }: { children: React.ReactNode }) => <span className="field-label">{children}</span>;
 
 export default function UserProfile() {
-  const { token, authLoading, user, setUser, refreshUser, navigate } = useContext(ShopContext)!;
+  const { token, authLoading, user, setUser, refreshUser, navigate, login } = useContext(ShopContext)!;
 
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
@@ -55,7 +56,7 @@ export default function UserProfile() {
   const [application, setApplication] = useState<Application>(null);
 
   useEffect(() => {
-    if (!authLoading && !token) navigate.push("/login");
+    if (!authLoading && !token) navigate.push(returnHref("/login"));
   }, [authLoading, token, navigate]);
 
   useEffect(() => {
@@ -114,7 +115,9 @@ export default function UserProfile() {
   const changePassword = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      await axiosInstance.put("/api/user/password", passwords);
+      const res = await axiosInstance.put("/api/user/password", passwords);
+      // Other devices are now logged out; keep this one signed in with the new token
+      if (user) login(res.data.token, user);
       setPasswords({ currentPassword: "", newPassword: "" });
       toast.success(t("profile.passwordChanged"));
     } catch (err) {
@@ -189,7 +192,7 @@ export default function UserProfile() {
             </div>
             <div>
               <Label>{t("profile.phone")}</Label>
-              <input type="tel" value={phone} onChange={e => setPhone(e.target.value)} className="input-field" placeholder="01XXXXXXXXX" />
+              <input type="tel" value={phone} onChange={e => setPhone(latinDigits(e.target.value))} className="input-field" placeholder="01XXXXXXXXX" />
             </div>
           </div>
         </Section>
@@ -239,7 +242,7 @@ export default function UserProfile() {
                 {dietaryRestrictions.map(tag => (
                   <span key={tag} className="bg-gray-100 text-gray-700 px-3 py-1 rounded-full text-sm font-medium flex items-center gap-2">
                     {tag}
-                    <button type="button" onClick={() => setDietaryRestrictions(dietaryRestrictions.filter(t => t !== tag))} className="text-gray-400 hover:text-red-500" aria-label={t("profile.removeTag", { tag })}>×</button>
+                    <button type="button" onClick={() => setDietaryRestrictions(dietaryRestrictions.filter(t => t !== tag))} className="text-gray-500 hover:text-red-500" aria-label={t("profile.removeTag", { tag })}>×</button>
                   </span>
                 ))}
                 <input value={dietaryInput} maxLength={40} onChange={e => setDietaryInput(e.target.value)} onKeyDown={addTag} placeholder={t("profile.dietPlaceholder")} className="flex-1 outline-none min-w-[120px] bg-transparent" />

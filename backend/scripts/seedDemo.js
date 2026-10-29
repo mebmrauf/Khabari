@@ -32,11 +32,11 @@ const PRODUCTS = [
     ["Fresh Milk", "তরল দুধ", 95, "l", "dairy_eggs", "milk", ["milk", "dudh"], "photo-1563636619-e9143da7973b", false],
     ["Onion", "পেঁয়াজ", 95, "kg", "fresh_produce", "vegetables", ["piyaj", "onions"], "photo-1618512496248-a07fe83aa8cb", true],
     ["Potato", "আলু", 45, "kg", "fresh_produce", "vegetables", ["alu", "potatoes"], "photo-1518977676601-b53f82aba655", false],
-    ["Tomato", "টমেটো", 80, "kg", "fresh_produce", "vegetables", ["tomatoes"], "photo-1546470427-e26264be0b0d", false],
+    ["Tomato", "টমেটো", 80, "kg", "fresh_produce", "vegetables", ["tomatoes"], null, false],
     ["Green Chilli", "কাঁচা মরিচ", 120, "kg", "fresh_produce", "vegetables", ["chilli", "morich"], "photo-1588252303782-cb80119abd6d", false],
     ["Banana", "কলা", 10, "pcs", "fresh_produce", "fruits", ["bananas", "kola"], "photo-1571771894821-ce9b6c11b08e", false],
     ["Broiler Chicken", "ব্রয়লার মুরগি", 210, "kg", "meat_fish", "chicken", ["chicken", "murgi"], "photo-1604503468506-a8da13d82791", true],
-    ["Rui Fish", "রুই মাছ", 380, "kg", "meat_fish", "fish", ["rui", "fish", "mach"], "photo-1534043464124-3be32fe000c9", false],
+    ["Rui Fish", "রুই মাছ", 380, "kg", "meat_fish", "fish", ["rui", "fish", "mach"], null, false],
 ];
 
 const SHOPS = [
@@ -80,7 +80,8 @@ const seed = async () => {
         name, nameBn, price, unit, category, subCategory, aliases, bestseller,
         description: `${name} (${nameBn}), sold per ${unit}.`,
         descriptionBn: `${nameBn}। প্রতি ${UNIT_BN[unit] || unit} হিসেবে বিক্রি হয়।`,
-        image: [img(photo)],
+        // null: the stock photo was wrong or dead; the app shows a placeholder until a real one is uploaded
+        image: photo ? [img(photo)] : [],
         date: Date.now() - i * 1000,
     })));
     const byName = new Map(products.map(p => [p.name, p]));

@@ -6,6 +6,7 @@ import axiosInstance from "./utils/axiosInstance";
 import { getErrorMessage } from "./utils/errors";
 import type { Recipe } from "./types";
 import { useT } from "./i18n";
+import { returnHref } from "./utils/next";
 
 // Like / save toggles shared by the recipe feed and detail pages
 export const useRecipeActions = (onUpdated: (recipe: Recipe) => void) => {
@@ -15,7 +16,7 @@ export const useRecipeActions = (onUpdated: (recipe: Recipe) => void) => {
   const toggle = async (recipe: Recipe, action: "like" | "save") => {
     if (!token) {
       toast.info(t("recipes.loginToLike"));
-      return navigate.push("/login");
+      return navigate.push(returnHref("/login"));
     }
     try {
       const res = await axiosInstance.post(`/api/recipe/${recipe._id}/${action}`);

@@ -1,9 +1,10 @@
+import mongoose from "mongoose";
 import orderModel from "../models/orderModel.js";
 import userModel from "../models/userModel.js";
 import asyncHandler from "../utils/asyncHandler.js";
 import HttpError from "../utils/httpError.js";
 import { orderRef } from "../utils/mailer.js";
-import { notifyShopOfNewOrder, notifyCustomer } from "../utils/orders.js";
+import { round2, addNote, notifyShopOfNewOrder, notifyCustomer } from "../utils/orders.js";
 
 // SSLCommerz hosted checkout: we create a session, the customer pays on SSLCommerz's page,
 // then SSLCommerz posts back to /success|/fail|/cancel (browser) and /ipn (server to server).
@@ -96,36 +97,68 @@ const validatePayment = async (valId) => {
     }
 };
 
+// tran_id is `${orderId}_${timestamp}`. A customer can start several checkout sessions for one order,
+// so the order is found by its id, not by the latest tran_id: a payment to an older session still counts.
+export const orderIdFromTran = (tranId) => {
+    const id = String(tranId || '').split('_')[0];
+    return mongoose.isValidObjectId(id) ? id : null;
+};
+
+const PAID_STATUSES = ['Paid', 'Refund Due', 'Refunded'];
+
 // Applies a validated payment to its order. Safe to call more than once (success page + IPN).
-const settlePayment = async (req, valId, tranId) => {
-    const order = await orderModel.findOne({ transactionId: tranId });
+const settlePayment = async (req, valId, tranId, retries = 2) => {
+    const orderId = orderIdFromTran(tranId);
+    const order = orderId && await orderModel.findById(orderId);
     if (!order) return null;
-    if (['Paid', 'Refund Due', 'Refunded'].includes(order.paymentStatus)) return order;
+    const alreadyPaid = PAID_STATUSES.includes(order.paymentStatus);
+    if (alreadyPaid && (order.transactionId === tranId || order.duplicateTranIds.includes(tranId))) return order;
 
     const validation = await validatePayment(valId);
+    const paidAmount = Number(validation?.currency_amount ?? validation?.amount);
     const valid = validation
         && ['VALID', 'VALIDATED'].includes(validation.status)
         && validation.tran_id === tranId
         && validation.currency_type === 'BDT'
-        && Number(validation.currency_amount ?? validation.amount) + 0.01 >= order.totalAmount;
+        && paidAmount + 0.01 >= order.totalAmount;
     if (!valid) {
         console.error(`Payment for order ${order._id} did not validate:`, validation?.status);
         return order;
     }
 
-    order.paidAt = new Date();
-    order.bankTranId = validation.bank_tran_id || '';
-    order.valId = valId || '';
-    if (order.status === 'Pending') {
-        order.paymentStatus = 'Paid';
+    let notifyShop = false;
+    if (alreadyPaid) {
+        // A second checkout session for this order was paid too: that money goes back to the customer.
+        // shortcut: refunded against the first payment's bank_tran_id (same amount and customer); refund by hand if that fails
+        order.duplicateTranIds.push(tranId);
+        order.refundDue = round2(order.refundDue + paidAmount);
+        order.refundRemarks = addNote(order.refundRemarks, `Duplicate payment ${validation.bank_tran_id || tranId}`);
+        if (order.paymentStatus === 'Refunded') order.paymentStatus = 'Refund Due';
+    } else {
+        order.transactionId = tranId;
+        order.paidAt = new Date();
+        order.bankTranId = validation.bank_tran_id || '';
+        order.valId = valId || '';
+        if (order.status === 'Pending') {
+            order.paymentStatus = 'Paid';
+            notifyShop = true;
+        } else {
+            // The order was cancelled while the customer was paying
+            order.paymentStatus = 'Refund Due';
+            order.refundDue = round2(order.refundDue + order.totalAmount);
+        }
+    }
+
+    try {
         await order.save();
+    } catch (error) {
+        // The success page and the IPN arrived together: re-read and apply this payment to the fresh order
+        if (error.name === 'VersionError' && retries > 0) return settlePayment(req, valId, tranId, retries - 1);
+        throw error;
+    }
+    if (notifyShop) {
         await notifyShopOfNewOrder(req, order);
         await notifyCustomer(req, order, `Payment received for order ${orderRef(order)}. The shop has your order.`);
-    } else {
-        // The order was cancelled while the customer was paying
-        order.paymentStatus = 'Refund Due';
-        order.refundDue = order.totalAmount;
-        await order.save();
     }
     return order;
 };
@@ -160,11 +193,14 @@ const paymentIpn = asyncHandler(async (req, res) => {
 });
 
 // Initiates an automated refund via the SSLCommerz Refund API
-const initiateRefund = async ({ bankTranId, amount, remarks, orderId }) => {
+// SSLCommerz answers APIConnect DONE / INVALID_REQUEST / FAILED / INACTIVE; only DONE with a success or
+// processing status means the refund was taken. Anything else, including a missing status, is a failure.
+export const isRefundAccepted = (result) => result?.APIConnect === 'DONE' && ['success', 'processing'].includes(result?.status);
+
+const initiateRefund = async ({ bankTranId, amount, remarks, refundTransId }) => {
     if (!isPaymentConfigured()) {
         throw new HttpError(503, "Payment gateway is not configured for automatic refunds.");
     }
-    const refundTransId = `ref_${orderId}_${Date.now()}`.slice(0, 30);
     const query = new URLSearchParams({
         ...credentials(),
         bank_tran_id: bankTranId,

@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "react-toastify";
 import axiosInstance from "../../utils/axiosInstance";
 import { getErrorMessage } from "../../utils/errors";
@@ -9,6 +9,7 @@ import { useDialog } from "../ui/DialogProvider";
 import { Check, Search } from "lucide-react";
 import type { Product } from "../../types";
 import type { MyShop } from "./types";
+import { sizedImage } from "../ui/SafeImage";
 
 type Row = { productId: string; price: string; inStock: boolean };
 
@@ -21,9 +22,20 @@ export default function InventoryTab({ store, onChange }: { store: MyShop; onCha
   const [results, setResults] = useState<Product[]>([]);
   const [saving, setSaving] = useState(false);
 
+  // The inventory reloads after adding or removing a product or pausing the shop. Keep rows the
+  // shopkeeper has edited but not saved; take the fresh values for the rest.
+  const serverRows = useRef<Record<string, Row>>({});
   useEffect(() => {
+    const fresh: Record<string, Row> = Object.fromEntries(store.inventory.map(i => [i.product._id, { productId: i.product._id, price: String(i.price), inStock: i.inStock }]));
+    const previous = serverRows.current;
+    serverRows.current = fresh;
     queueMicrotask(() => {
-      setRows(Object.fromEntries(store.inventory.map(i => [i.product._id, { productId: i.product._id, price: String(i.price), inStock: i.inStock }])));
+      setRows(current => Object.fromEntries(Object.entries(fresh).map(([id, row]) => {
+        const mine = current[id];
+        const before = previous[id];
+        const edited = mine && before && (mine.price !== before.price || mine.inStock !== before.inStock);
+        return [id, edited ? mine : row];
+      })));
     });
   }, [store.inventory]);
 
@@ -96,7 +108,7 @@ export default function InventoryTab({ store, onChange }: { store: MyShop; onCha
         <h3 className="font-bold text-stone-900 mb-3">{t("shop.addProduct")}</h3>
         <label className="relative block">
           <span className="sr-only">{t("shop.searchCatalogue")}</span>
-          <Search className="w-5 h-5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" aria-hidden />
+          <Search className="w-5 h-5 text-gray-500 absolute left-3 top-1/2 -translate-y-1/2" aria-hidden />
           <input className="input-field !pl-10" value={query} onChange={e => setQuery(e.target.value)} placeholder={t("shop.searchCatalogue")} />
         </label>
         {results.length > 0 && (
@@ -104,7 +116,7 @@ export default function InventoryTab({ store, onChange }: { store: MyShop; onCha
             {results.map(p => (
               <li key={p._id} className="flex items-center justify-between gap-3 px-3 py-2">
                 <span className="flex items-center gap-3 min-w-0">
-                  {p.image?.[0] && <img src={p.image[0]} alt="" className="w-10 h-10 rounded-lg object-cover" />}
+                  {p.image?.[0] && <img src={sizedImage(p.image[0], 96)} loading="lazy" alt="" className="w-10 h-10 rounded-lg object-cover" />}
                   <span className="min-w-0">
                     <span className="block text-sm font-semibold truncate">{catalogue.name(p)}</span>
                     <span className="block text-xs text-gray-500">~{money(p.price)} / {catalogue.unit(p.unit)}</span>
@@ -129,7 +141,7 @@ export default function InventoryTab({ store, onChange }: { store: MyShop; onCha
               if (!row) return null;
               return (
                 <li key={item._id} className="flex flex-wrap items-center gap-3 px-4 py-3">
-                  {item.product.image?.[0] && <img src={item.product.image[0]} alt="" className="w-10 h-10 rounded-lg object-cover" />}
+                  {item.product.image?.[0] && <img src={sizedImage(item.product.image[0], 96)} loading="lazy" alt="" className="w-10 h-10 rounded-lg object-cover" />}
                   <div className="flex-1 min-w-[8rem]">
                     <p className="font-semibold text-gray-900 text-sm">{catalogue.name(item.product)}</p>
                   </div>

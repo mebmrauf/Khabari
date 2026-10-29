@@ -1,8 +1,11 @@
 "use client";
 import { useT, useLocale } from "../../i18n";
 import { useEffect, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "react-toastify";
 import axiosInstance from "../../utils/axiosInstance";
+import { getErrorMessage } from "../../utils/errors";
+import { useDialog } from "../../components/ui/DialogProvider";
 import { BadgeCheck } from "lucide-react";
 
 type User = {
@@ -16,6 +19,7 @@ type User = {
   riderOf?: { storeName: string } | null;
   address?: { area?: string; city?: string };
   createdAt: string;
+  suspended?: boolean;
 };
 
 const ROLE_STYLE: Record<string, string> = {
@@ -42,7 +46,26 @@ export default function Users() {
     return () => clearTimeout(timer);
   }, [search]);
 
-  const { data, isLoading } = useQuery({
+  const dialog = useDialog();
+  const queryClient = useQueryClient();
+  // Suspending ends the account's sessions at once; restoring lets them log in again
+  const suspend = useMutation({
+    mutationFn: async ({ id, suspended }: { id: string; suspended: boolean }) => (await axiosInstance.put("/api/admin/user/suspend", { id, suspended })).data,
+    onSuccess: (data) => { toast.success(data.message); queryClient.invalidateQueries({ queryKey: ["adminUsers"] }); },
+    onError: (err) => toast.error(getErrorMessage(err)),
+  });
+  const toggleSuspended = async (user: User) => {
+    const suspended = !user.suspended;
+    const ok = await dialog.confirm({
+      title: t(suspended ? `Suspend ${user.name}?` : `Restore ${user.name}?`),
+      message: t(suspended ? "They are logged out everywhere and can't log in until restored." : "They can log in and order again."),
+      confirmLabel: t(suspended ? "Suspend" : "Restore"),
+      danger: suspended,
+    });
+    if (ok) suspend.mutate({ id: user._id, suspended });
+  };
+
+  const { data, isLoading, isError, error } = useQuery({
     queryKey: ["adminUsers", query, role, page],
     queryFn: async () => (await axiosInstance.get("/api/admin/users", { params: { q: query || undefined, role: role || undefined, page, limit: PAGE_SIZE } })).data as { users: User[]; pagination: { pages: number; total: number } },
   });
@@ -53,7 +76,7 @@ export default function Users() {
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
-        <h1 className="text-2xl font-bold text-gray-900"> {t("Users")} <span className="text-gray-400 text-lg">({data?.pagination.total ?? 0})</span></h1>
+        <h1 className="text-2xl font-bold text-gray-900"> {t("Users")} <span className="text-gray-500 text-lg">({data?.pagination.total ?? 0})</span></h1>
         <div className="flex flex-wrap gap-2">
           <select value={role} onChange={e => { setRole(e.target.value); setPage(1); }} className="input-field !w-auto">
             <option value=""> {t("All roles")} </option>
@@ -75,11 +98,14 @@ export default function Users() {
               <th className="p-4"> {t("Points")} </th>
               <th className="p-4"> {t("Role")} </th>
               <th className="p-4"> {t("Joined")} </th>
+              <th className="p-4"><span className="sr-only">{t("Actions")}</span></th>
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-100">
             {isLoading ? (
-              <tr><td colSpan={7} className="p-8 text-center text-gray-500"> {t("Loading users...")} </td></tr>
+              <tr><td colSpan={8} className="p-8 text-center text-gray-500"> {t("Loading users...")} </td></tr>
+            ) : isError ? (
+              <tr><td colSpan={8} className="p-8 text-center text-red-700">{getErrorMessage(error)}</td></tr>
             ) : users.map((user) => (
               <tr key={user._id} className="hover:bg-gray-50">
                 <td className="p-4 font-bold text-gray-800">{user.name}</td>
@@ -89,13 +115,19 @@ export default function Users() {
                 <td className="p-4 text-gray-600">{user.points}</td>
                 <td className="p-4">
                   <span className={`px-3 py-1 rounded-full text-xs font-bold ${ROLE_STYLE[user.role]}`}>{t(ROLE_LABEL[user.role])}</span>
-                  {user.riderOf && <span className="block text-xs text-gray-400 mt-1"> {t("for")} {user.riderOf.storeName}</span>}
+                  {user.riderOf && <span className="block text-xs text-gray-500 mt-1"> {t("for")} {user.riderOf.storeName}</span>}
                 </td>
                 <td className="p-4 text-gray-500">{new Date(user.createdAt).toLocaleDateString(locale)}</td>
+                <td className="p-4 text-right">
+                  {user.suspended && <span className="block text-xs font-bold text-red-700 mb-1">{t("Suspended")}</span>}
+                  <button disabled={suspend.isPending} onClick={() => toggleSuspended(user)} className={`px-3 py-1.5 rounded-lg text-xs font-bold border disabled:opacity-50 ${user.suspended ? "border-gray-300 text-gray-700" : "border-red-200 text-red-700 hover:bg-red-50"}`}>
+                    {t(user.suspended ? "Restore" : "Suspend")}
+                  </button>
+                </td>
               </tr>
             ))}
-            {!isLoading && users.length === 0 && (
-              <tr><td colSpan={7} className="p-8 text-center text-gray-500"> {t("No users found.")} </td></tr>
+            {!isLoading && !isError && users.length === 0 && (
+              <tr><td colSpan={8} className="p-8 text-center text-gray-500"> {t("No users found.")} </td></tr>
             )}
           </tbody>
         </table>

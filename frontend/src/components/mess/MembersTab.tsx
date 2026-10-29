@@ -97,7 +97,7 @@ export default function MembersTab({ mess, onChange }: { mess: Mess; onChange: (
           <div className="flex gap-2">
             <label className="flex-1">
               <span className="sr-only">{t("mess.memberName")}</span>
-              <input required maxLength={60} value={newName} onChange={e => setNewName(e.target.value)} placeholder={t("mess.memberName")} className="input-field" />
+              <input required maxLength={60} value={newName} onChange={e => setNewName(e.target.value)} placeholder={t("mess.memberName")} aria-label={t("mess.memberName")} className="input-field" />
             </label>
             <button type="submit" className="btn-primary"><UserPlus className="w-5 h-5" aria-hidden /><span className="sr-only sm:not-sr-only">{t("mess.add")}</span></button>
           </div>

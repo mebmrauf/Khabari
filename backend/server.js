@@ -3,6 +3,10 @@ import app from './app.js';
 import connectDB from "./config/mongodb.js";
 import connectCloudinary from "./config/cloudinary.js";
 import setupSocket from './socket.js';
+import { startEmailWorker } from './utils/emailQueue.js';
+import { startOrderExpiry } from './utils/orderExpiry.js';
+import { deliverEmail } from './utils/mailer.js';
+import { isRedisConfigured, closeRedis } from './config/redis.js';
 
 const port = process.env.PORT || 5005;
 
@@ -15,6 +19,7 @@ const start = async () => {
         process.exit(1);
     }
     if (!process.env.GROQ_API_KEY) console.warn("GROQ_API_KEY is not set: AI meal planning will be unavailable.");
+    if (!isRedisConfigured()) console.warn("REDIS_URL is not set: rate limits, emails and live updates work on this server only. Fine for one server.");
 
     connectCloudinary();
     await connectDB();
@@ -22,7 +27,20 @@ const start = async () => {
     const server = http.createServer(app);
     app.set('io', setupSocket(server));
 
+    // RUN_WORKERS=false when background work runs in a separate `npm run worker` process
+    const runWorkers = process.env.RUN_WORKERS !== 'false';
+    const worker = runWorkers ? startEmailWorker(deliverEmail) : null;
+    if (runWorkers) startOrderExpiry();
+
     server.listen(port, () => console.log(`Server started on port ${port}`));
+
+    // On deploy, let the worker finish the email it's sending; anything unfinished is retried later
+    process.once('SIGTERM', async () => {
+        server.close();
+        await worker?.close();
+        await closeRedis();
+        process.exit(0);
+    });
 };
 
 start().catch((error) => {
