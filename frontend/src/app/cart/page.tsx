@@ -40,7 +40,7 @@ const PAYMENT_OPTIONS: { value: PaymentChoice; icon: typeof Banknote; label: Tra
 export default function CartPage() {
   const money = useMoney();
   const router = useRouter();
-  const { token, user, authLoading, fees, cart, setCartQuantity, clearCart, deliveryLocation, setUser, feesReady } = useContext(ShopContext)!;
+  const { token, user, authLoading, fees, cart, setCartQuantity, clearCart, deliveryLocation, setUser, feesReady, deliverTo } = useContext(ShopContext)!;
 
   const [shop, setShop] = useState<Shop | null>(null);
   const [shopProducts, setShopProducts] = useState<Product[]>([]);
@@ -62,13 +62,15 @@ export default function CartPage() {
   const t = useT();
   const catalogue = useCatalogue();
 
-  // Prefill the address once the profile is known
+  // Prefill the address once the profile is known: the chosen saved place, or the user's own address
   useEffect(() => {
     if (!authLoading) {
-      queueMicrotask(() => setAddress(addressFromProfile(user, deliveryLocation)));
+      queueMicrotask(() => setAddress(deliverTo
+        ? { fullName: deliverTo.fullName, phone: deliverTo.phone, street: deliverTo.street, area: deliverTo.area, city: deliverTo.city, notes: deliverTo.notes, location: deliverTo.location }
+        : addressFromProfile(user, deliveryLocation)));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [authLoading, user?._id]);
+  }, [authLoading, user?._id, deliverTo?.label]);
 
   // Load the shop and its current prices
   const cartStoreId = cart?.storeId;
@@ -142,7 +144,13 @@ export default function CartPage() {
       });
       const order = res.data.order;
 
-      if (saveAddress) {
+      if (deliverTo && user) {
+        // Remember the person's name, phone and street for the next order to this place
+        const place = { ...deliverTo, ...address, area: address.area || "", notes: address.notes || "" };
+        axiosInstance.put("/api/user/profile", { savedAddresses: (user.savedAddresses || []).map(a => a.label === deliverTo.label ? place : a) })
+          .then(r => setUser(r.data.user))
+          .catch(() => {});
+      } else if (saveAddress) {
         const profileAddress = { street: address.street, area: address.area || "", city: address.city, postcode: user.address?.postcode || "", notes: address.notes || "", location: address.location };
         axiosInstance.put("/api/user/profile", { address: profileAddress, ...(user.phone ? {} : { phone: address.phone }) })
           .then(r => setUser(r.data.user))
@@ -234,8 +242,9 @@ export default function CartPage() {
 
           <div id="delivery-step" className="scroll-mt-24">
             <Step number={2} title={t("cart.address")}>
+              {deliverTo && <p className="mb-3 rounded-xl bg-blue-50 border border-blue-100 text-blue-900 text-sm px-3 py-2">{t("cart.deliveringTo", { label: deliverTo.label })}</p>}
               <AddressForm value={address} onChange={setAddress} />
-              {token && (
+              {token && !deliverTo && (
                 <label className="flex items-center gap-3 mt-4 text-stone-700 cursor-pointer">
                   <input type="checkbox" checked={saveAddress} onChange={e => setSaveAddress(e.target.checked)} className="w-5 h-5 accent-orange-600" />
                   {t("cart.saveAddress")}

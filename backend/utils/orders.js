@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import crypto from 'crypto';
 import userModel from '../models/userModel.js';
 import orderModel from '../models/orderModel.js';
+import ledgerModel from '../models/ledgerModel.js';
 import storeModel from '../models/storeModel.js';
 import { notify } from './notify.js';
 import HttpError from './httpError.js';
@@ -21,8 +22,9 @@ export const pushStatus = (order, status, note = '') => {
 
 // Saves the order and moves the customer's points (positive: give back, negative: spend) in one
 // transaction, so a crash or a conflicting save between the two can't lose or double points.
-export const saveWithPoints = async (order, points) => {
-    if (!points) return order.save();
+// `alsoInTransaction(session)` runs other writes that must happen together with the save (ledger entries)
+export const saveWithPoints = async (order, points, alsoInTransaction) => {
+    if (!points && !alsoInTransaction) return order.save();
     // connection.transaction() also resets the document if MongoDB retries the transaction
     await mongoose.connection.transaction(async (session) => {
         const spend = points < 0;
@@ -33,7 +35,22 @@ export const saveWithPoints = async (order, points) => {
         );
         if (spend && result.modifiedCount === 0) throw new HttpError(409, "Your points balance changed. Please try again.");
         await order.save({ session });
+        if (alsoInTransaction) await alsoInTransaction(session);
     });
+};
+
+// Adds a ledger entry and moves the shop's balance with it (inside the caller's transaction)
+export const ledgerWrite = (entry) => async (session) => {
+    await ledgerModel.create([{ ...entry, amount: round2(entry.amount) }], { session });
+    await storeModel.updateOne({ _id: entry.store }, { $inc: { balance: round2(entry.amount) } }, { session });
+};
+
+// The shop earns the items and its delivery fee; Khabari keeps the service fee and pays for points discounts.
+// Online, Khabari collected everything and owes the shop its share; cash, the shop collected everything and
+// owes Khabari the rest (negative when a points discount was bigger than the service fee).
+export const orderLedgerAmount = (order) => {
+    const shopShare = order.itemsTotal + order.deliveryFee;
+    return order.paymentMethod === 'Online' ? shopShare : shopShare - order.totalAmount;
 };
 
 // Recomputes totals after items were marked unavailable. The points discount may not exceed
@@ -189,7 +206,8 @@ export const markDelivered = async (req, order) => {
         // Cash a rider collected is owed to the shop until settled
         order.cashSettled = !order.rider;
     }
-    await saveWithPoints(order, order.totalAmount >= POINTS.ORDER_BONUS_MIN_AMOUNT ? POINTS.ORDER_BONUS : 0);
+    await saveWithPoints(order, order.totalAmount >= POINTS.ORDER_BONUS_MIN_AMOUNT ? POINTS.ORDER_BONUS : 0,
+        ledgerWrite({ store: order.store, kind: 'order', order: order._id, amount: orderLedgerAmount(order), note: `Order ${orderRef(order)}` }));
     await recordDeliveryTime(order);
     await notifyCustomer(req, order, `Your order ${orderRef(order)} was delivered. Enjoy!`, { email: true });
 };

@@ -143,6 +143,17 @@ export const profileUpdateSchema = z.object({
     // Empty string removes the phone number
     phone: z.union([phoneField, z.literal('')]).optional(),
     address: profileAddressSchema.optional(),
+    // The whole list is sent each time; at most 5
+    savedAddresses: z.array(z.object({
+        label: text(40, 'Label'),
+        fullName: z.string().trim().max(80).default(''),
+        phone: z.union([phoneField, z.literal('')]).default(''),
+        street: z.string().trim().max(200).default(''),
+        area: z.string().trim().max(80).default(''),
+        city: z.string().trim().max(60).default(''),
+        notes: z.string().trim().max(300).default(''),
+        location: locationField.optional(),
+    })).max(5, "You can save up to 5 addresses").optional(),
     preferences: z.object({
         dietaryRestrictions: z.array(z.string().trim().min(1).max(40)).max(20).default([]),
         budget: z.coerce.number().min(0).max(1_000_000).default(0),
@@ -427,6 +438,14 @@ export const riderStatusSchema = z.object({
     orderId: objectId,
     status: z.enum(['Out for Delivery', 'Delivered']),
     code: deliveryCode,
+});
+
+export const payoutSchema = z.object({
+    storeId: objectId,
+    // paid: Khabari sent money to the shop; received: the shop paid Khabari (fees it kept from cash orders)
+    direction: z.enum(['paid', 'received']),
+    amount: z.coerce.number().positive().max(10_000_000),
+    note: text(200, 'Reference'),
 });
 
 export const storeVerifySchema = z.object({ id: objectId, verified: z.boolean() });

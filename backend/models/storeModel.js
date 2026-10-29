@@ -57,6 +57,8 @@ const storeSchema = new mongoose.Schema({
     // Minutes from order to door for the last 30 deliveries; their median is shown as "usually ~35 min"
     deliveryMinutes: { type: [Number], default: [] },
     usualDeliveryMinutes: { type: Number, default: null },
+    // What Khabari owes the shop (negative: the shop owes Khabari); see ledgerModel
+    balance: { type: Number, default: 0 },
     // Set by the admin after visiting the shop in person
     verified: { type: Boolean, default: false },
     verifiedAt: { type: Date },
@@ -64,6 +66,9 @@ const storeSchema = new mongoose.Schema({
 
 storeSchema.index({ location: '2dsphere' });
 storeSchema.index({ status: 1 });
+
+// Admin payouts list: shops with the most money to settle first
+storeSchema.index({ balance: -1 });
 
 const storeModel = mongoose.models.store || mongoose.model('store', storeSchema);
 export default storeModel;
