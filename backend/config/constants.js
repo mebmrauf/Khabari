@@ -10,6 +10,15 @@ export const MEAL_TYPES = ['Breakfast', 'Lunch', 'Dinner', 'Snack'];
 // Catalogue selling units. Count-based units are always ordered in whole numbers.
 export const PRODUCT_UNITS = ['kg', 'g', 'l', 'ml', 'pcs', 'dozen', 'pack', 'bundle'];
 export const WHOLE_NUMBER_UNITS = ['pcs', 'dozen', 'pack', 'bundle'];
+// Fish, meat and vegetables never weigh exactly what was ordered; the shop enters the real amount within this share
+export const WEIGHED_UNITS = ['kg', 'g', 'l', 'ml'];
+export const WEIGHT_VARIANCE = 0.1;
+// What the customer wants when an item is out of stock
+export const IF_MISSING = ['call', 'similar', 'remove'];
+export const COMPLAINT_REASONS = ['missing', 'damaged', 'wrong', 'quality', 'other'];
+export const COMPLAINT_STATUSES = ['Open', 'Shop replied', 'Resolved', 'Rejected'];
+// How long after delivery a problem can be reported
+export const COMPLAINT_WINDOW_HOURS = 24;
 
 // Order lifecycle: placed -> shop accepts (or rejects) -> preparing -> out for delivery -> delivered
 export const ORDER_STATUSES = ['Pending', 'Accepted', 'Preparing', 'Out for Delivery', 'Delivered', 'Cancelled', 'Rejected'];

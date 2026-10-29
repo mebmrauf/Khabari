@@ -1,5 +1,6 @@
 import orderModel from "../models/orderModel.js";
 import productModel from "../models/productModel.js";
+import complaintModel from "../models/complaintModel.js";
 import storeModel from "../models/storeModel.js";
 import userModel from "../models/userModel.js";
 import asyncHandler from "../utils/asyncHandler.js";
@@ -98,6 +99,7 @@ const placeOrder = asyncHandler(async (req, res) => {
         paymentMethod,
         paymentStatus: paymentMethod === 'COD' ? 'Unpaid' : 'Pending',
         requestId,
+        ifMissing: req.body.ifMissing,
     });
     pushStatus(order, 'Pending');
 
@@ -127,7 +129,15 @@ const userOrders = asyncHandler(async (req, res) => {
         orderModel.find(filter).populate(CUSTOMER_POPULATE).sort({ createdAt: -1 }).skip(pagination.skip).limit(pagination.limit),
         orderModel.countDocuments(filter),
     ]);
-    res.json({ success: true, orders, pagination: paginationMeta(total, pagination) });
+    // Each order's reported problem, if any, so the order card can show its progress
+    const complaints = await complaintModel.find({ order: { $in: orders.map(o => o._id) } })
+        .select('order reason status shopReply adminNote refundAmount createdAt').lean();
+    const byOrder = new Map(complaints.map(c => [c.order.toString(), c]));
+    res.json({
+        success: true,
+        orders: orders.map(o => ({ ...o.toJSON(), complaint: byOrder.get(o._id.toString()) || null })),
+        pagination: paginationMeta(total, pagination),
+    });
 });
 
 const cancelOrder = asyncHandler(async (req, res) => {

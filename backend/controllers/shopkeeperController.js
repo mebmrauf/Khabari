@@ -14,7 +14,7 @@ import { emails, orderRef } from "../utils/mailer.js";
 import { publicStore } from "../utils/shops.js";
 import { getPagination, paginationMeta } from "../utils/paginate.js";
 import {
-    round2, pushStatus, recalculateTotals, releaseOrderFunds, saveWithPoints, notifyCustomer, markDelivered,
+    round2, pushStatus, recalculateTotals, applyItemChanges, releaseOrderFunds, saveWithPoints, notifyCustomer, markDelivered,
 } from "../utils/orders.js";
 import { CLOSED_ORDER_STATUSES } from "../config/constants.js";
 
@@ -198,27 +198,54 @@ const getOrders = asyncHandler(async (req, res) => {
     res.json({ success: true, orders, pagination: paginationMeta(total, pagination) });
 });
 
-// Accept, optionally marking items the shop can't supply (the total is reduced)
+// An in-stock product from this shop's inventory, to replace an item that ran out
+const replacementFinder = (store) => async (productId) => {
+    const entry = store.inventory.find(i => i.product.toString() === productId && i.inStock);
+    if (!entry) return null;
+    const product = await productModel.findById(productId).select('name nameBn unit image');
+    return product && { product, price: entry.price };
+};
+
+// Applies item changes and saves; returns whether the bill changed
+const changeItems = async (store, order, changes) => {
+    const before = order.totalAmount;
+    await applyItemChanges(order, changes, replacementFinder(store));
+    if (order.items.every(i => i.unavailable)) throw new HttpError(400, "If you can't supply any item, reject the order instead");
+    const freedPoints = recalculateTotals(order);
+    return { freedPoints, changed: changes.length > 0 || order.totalAmount !== before };
+};
+
+// Accept, optionally with items the shop can't supply, real weights or replacements (the total is recalculated)
 const acceptOrder = asyncHandler(async (req, res) => {
     const store = await loadOwnStore(req.user._id);
     const order = await loadShopOrder(store, req.body.orderId);
     if (order.status !== 'Pending') throw new HttpError(400, `This order is already ${order.status.toLowerCase()}`);
 
+    // `unavailable` (product ids) is the older form of a change
     const unavailable = new Set(req.body.unavailable);
-    order.items.forEach(item => { item.unavailable = unavailable.has(item.product.toString()); });
-    if (order.items.every(i => i.unavailable)) throw new HttpError(400, "If you can't supply any item, reject the order instead");
-
-    const freedPoints = recalculateTotals(order);
+    const changes = [...order.items.flatMap((item, index) => unavailable.has(item.product.toString()) ? [{ index, unavailable: true }] : []), ...req.body.changes];
+    const { freedPoints, changed } = await changeItems(store, order, changes);
     order.shopNote = req.body.note;
     pushStatus(order, 'Accepted', req.body.note);
     await saveWithPoints(order, freedPoints);
 
-    const missing = order.items.filter(i => i.unavailable).map(i => i.name);
-    await notifyCustomer(req, order,
-        `${store.storeName} accepted your order ${orderRef(order)}` +
-        (missing.length ? `, without: ${missing.join(', ')}. New total ৳${order.totalAmount}.` : '.'),
-        { email: missing.length > 0 });
+    await notifyCustomer(req, order, changed
+        ? `${store.storeName} accepted your order ${orderRef(order)} with changes. New total ৳${order.totalAmount}.`
+        : `${store.storeName} accepted your order ${orderRef(order)}.`,
+        { email: changed });
     res.json({ success: true, message: "Order accepted", order });
+});
+
+// After weighing or finding an item out of stock while packing
+const adjustOrder = asyncHandler(async (req, res) => {
+    const store = await loadOwnStore(req.user._id);
+    const order = await loadShopOrder(store, req.body.orderId);
+    if (!['Accepted', 'Preparing'].includes(order.status)) throw new HttpError(400, "Items can only be changed before the order leaves the shop");
+
+    const { freedPoints } = await changeItems(store, order, req.body.changes);
+    await saveWithPoints(order, freedPoints);
+    await notifyCustomer(req, order, `${store.storeName} updated the items in your order ${orderRef(order)}. New total ৳${order.totalAmount}.`);
+    res.json({ success: true, message: "Order updated", order });
 });
 
 const rejectOrder = asyncHandler(async (req, res) => {
@@ -448,7 +475,7 @@ export {
     applyForShop, getMyApplication, getStore, updateSettings,
     setInventoryItem, bulkUpdateInventory, removeInventoryItem,
     inviteRider, cancelRiderInvite, removeRider,
-    getOrders, acceptOrder, rejectOrder, assignRider, updateOrderStatus,
+    getOrders, acceptOrder, adjustOrder, rejectOrder, assignRider, updateOrderStatus,
     cashSummary, settleCash, getStats,
     listKhata, addKhataCustomer, getKhataEntries, addKhataEntry,
     reviewStore,

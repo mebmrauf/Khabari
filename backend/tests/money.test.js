@@ -159,3 +159,53 @@ describe('refund status from SSLCommerz', () => {
         expect(refundOutcome(null)).toBe(null);
     });
 });
+
+describe('shop item changes', () => {
+    const product = (id, unit = 'kg') => ({ _id: new mongoose.Types.ObjectId(id), name: `P${id.slice(-1)}`, nameBn: '', unit, image: [] });
+    const katla = product('000000000000000000000002');
+    const eggs = product('000000000000000000000003', 'dozen');
+    const find = async (id) => ({ [katla._id]: { product: katla, price: 600 }, [eggs._id]: { product: eggs, price: 150 } })[id] || null;
+    const make = (paymentMethod = 'COD', ifMissing = 'call') => new orderModel({
+        user: new mongoose.Types.ObjectId(), store: new mongoose.Types.ObjectId(), paymentMethod, ifMissing,
+        items: [{ product: new mongoose.Types.ObjectId(), name: 'Rui', unit: 'kg', quantity: 1, price: 500, lineTotal: 500 },
+            { product: new mongoose.Types.ObjectId(), name: 'Rice', unit: 'pcs', quantity: 2, price: 50, lineTotal: 100 }],
+        itemsTotal: 600, deliveryFee: 30, serviceFee: 20, totalAmount: 650,
+        address: { fullName: 'R', phone: '1', street: 'S', city: 'Dhaka' },
+    });
+    let applyItemChanges;
+    beforeAll(async () => { ({ applyItemChanges } = await import('../utils/orders.js')); });
+
+    it('charges the real weight on cash orders, within 10%', async () => {
+        const order = make();
+        await applyItemChanges(order, [{ index: 0, quantity: 1.08 }], find);
+        expect(order.items[0].lineTotal).toBe(540);
+        expect(order.items[0].orderedQuantity).toBe(1);
+        await expect(applyItemChanges(make(), [{ index: 0, quantity: 1.2 }], find)).rejects.toThrow('within 10%');
+        await expect(applyItemChanges(make(), [{ index: 1, quantity: 2.1 }], find)).rejects.toThrow('weight or volume');
+    });
+
+    it('never charges more than was paid online, but lowers the bill', async () => {
+        const order = make('Online');
+        await applyItemChanges(order, [{ index: 0, quantity: 1.08 }], find);
+        expect(order.items[0].lineTotal).toBe(500);
+        await applyItemChanges(order, [{ index: 0, quantity: 0.92 }], find);
+        expect(order.items[0].lineTotal).toBe(460);
+    });
+
+    it('replaces with a same-unit product, never dearer than the original', async () => {
+        const order = make();
+        await applyItemChanges(order, [{ index: 0, replaceWith: String(katla._id) }], find);
+        expect(order.items[0]).toMatchObject({ name: katla.name, replacedFrom: 'Rui', price: 600, lineTotal: 500 });
+        await expect(applyItemChanges(order, [{ index: 0, replaceWith: String(katla._id) }], find)).rejects.toThrow('already replaced');
+        await expect(applyItemChanges(make(), [{ index: 0, replaceWith: String(eggs._id) }], find)).rejects.toThrow('same unit');
+        await expect(applyItemChanges(make('COD', 'remove'), [{ index: 0, replaceWith: String(katla._id) }], find)).rejects.toThrow('remove missing items');
+    });
+
+    it('keeps a missing item off the bill', async () => {
+        const order = make();
+        await applyItemChanges(order, [{ index: 0, unavailable: true }], find);
+        await applyItemChanges(order, [{ index: 0, quantity: 1.05 }], find);
+        expect(order.items[0]).toMatchObject({ unavailable: true, quantity: 1 });
+        await expect(applyItemChanges(order, [{ index: 5, unavailable: true }], find)).rejects.toThrow("isn't in this order");
+    });
+});

@@ -1,5 +1,5 @@
 import mongoose from "mongoose";
-import { ORDER_STATUSES, PAYMENT_METHODS, PAYMENT_STATUSES } from "../config/constants.js";
+import { ORDER_STATUSES, PAYMENT_METHODS, PAYMENT_STATUSES, IF_MISSING } from "../config/constants.js";
 
 const orderItemSchema = new mongoose.Schema({
     product: { type: mongoose.Schema.Types.ObjectId, ref: 'product', required: true },
@@ -12,6 +12,11 @@ const orderItemSchema = new mongoose.Schema({
     lineTotal: { type: Number, required: true },
     // Set by the shop when accepting an order it can only partly fill
     unavailable: { type: Boolean, default: false },
+    // Set when the shop first changes the item: what the customer ordered, to cap and explain the change
+    orderedQuantity: { type: Number },
+    orderedLineTotal: { type: Number },
+    // Name of the product this one replaced (out of stock)
+    replacedFrom: { type: String, default: '' },
 }, { _id: false });
 
 const addressSchema = new mongoose.Schema({
@@ -52,6 +57,7 @@ const orderSchema = new mongoose.Schema({
         note: { type: String, default: '' },
     }],
     shopNote: { type: String, default: '' },
+    ifMissing: { type: String, enum: IF_MISSING, default: 'call' },
 
     paymentMethod: { type: String, enum: PAYMENT_METHODS, required: true },
     paymentStatus: { type: String, enum: PAYMENT_STATUSES, default: 'Unpaid' },

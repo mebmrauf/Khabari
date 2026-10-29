@@ -4,9 +4,10 @@ import {
     getStores, decideStore, getMessages, markMessageRead, getActivity, setUserSuspended,
 } from '../controllers/adminController.js';
 import { allOrders, exportOrders, adminUpdateStatus, markRefunded } from '../controllers/orderController.js';
+import { adminComplaints, adminDecide } from '../controllers/complaintController.js';
 import adminAuth from '../middleware/adminAuth.js';
 import {
-    validateRequest, recipeStatusSchema, storeDecisionSchema, idSchema, adminOrderStatusSchema, orderIdSchema, userSuspendSchema,
+    validateRequest, recipeStatusSchema, storeDecisionSchema, idSchema, adminOrderStatusSchema, orderIdSchema, userSuspendSchema, complaintDecisionSchema,
 } from '../middleware/validator.js';
 
 const adminRouter = express.Router();
@@ -24,6 +25,8 @@ adminRouter.get('/orders', allOrders);
 adminRouter.get('/orders/export', exportOrders);
 adminRouter.put('/order/status', validateRequest(adminOrderStatusSchema), adminUpdateStatus);
 adminRouter.put('/order/refunded', validateRequest(orderIdSchema), markRefunded);
+adminRouter.get('/complaints', adminComplaints);
+adminRouter.put('/complaint', validateRequest(complaintDecisionSchema), adminDecide);
 adminRouter.get('/messages', getMessages);
 adminRouter.get('/activity', getActivity);
 adminRouter.put('/message/read', validateRequest(idSchema), markMessageRead);

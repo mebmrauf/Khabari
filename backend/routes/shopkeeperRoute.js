@@ -3,16 +3,17 @@ import {
     applyForShop, getMyApplication, getStore, updateSettings,
     setInventoryItem, bulkUpdateInventory, removeInventoryItem,
     inviteRider, cancelRiderInvite, removeRider,
-    getOrders, acceptOrder, rejectOrder, assignRider, updateOrderStatus,
+    getOrders, acceptOrder, adjustOrder, rejectOrder, assignRider, updateOrderStatus,
     cashSummary, settleCash, getStats,
     listKhata, addKhataCustomer, getKhataEntries, addKhataEntry,
     reviewStore,
 } from '../controllers/shopkeeperController.js';
+import { shopComplaints, shopReply } from '../controllers/complaintController.js';
 import authUser, { requireRole, requireVerified } from '../middleware/auth.js';
 import upload from '../middleware/multer.js';
 import {
     validateRequest, shopApplicationSchema, shopSettingsSchema, inventoryItemSchema, inventoryBulkSchema, productIdSchema,
-    riderInviteSchema, riderIdSchema, acceptOrderSchema, rejectOrderSchema, assignRiderSchema, shopOrderStatusSchema,
+    riderInviteSchema, riderIdSchema, acceptOrderSchema, adjustOrderSchema, complaintDecisionSchema, rejectOrderSchema, assignRiderSchema, shopOrderStatusSchema,
     khataCustomerSchema, khataEntrySchema, reviewSchema,
 } from '../middleware/validator.js';
 
@@ -38,6 +39,9 @@ shopkeeperRouter.delete('/riders', shopkeeper, validateRequest(riderIdSchema), r
 
 shopkeeperRouter.get('/orders', shopkeeper, getOrders);
 shopkeeperRouter.put('/orders/accept', shopkeeper, validateRequest(acceptOrderSchema), acceptOrder);
+shopkeeperRouter.put('/orders/adjust', shopkeeper, validateRequest(adjustOrderSchema), adjustOrder);
+shopkeeperRouter.get('/complaints', shopkeeper, shopComplaints);
+shopkeeperRouter.put('/complaints/reply', shopkeeper, validateRequest(complaintDecisionSchema), shopReply);
 shopkeeperRouter.put('/orders/reject', shopkeeper, validateRequest(rejectOrderSchema), rejectOrder);
 shopkeeperRouter.put('/orders/assign', shopkeeper, validateRequest(assignRiderSchema), assignRider);
 shopkeeperRouter.put('/orders/status', shopkeeper, validateRequest(shopOrderStatusSchema), updateOrderStatus);
