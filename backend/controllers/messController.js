@@ -207,7 +207,7 @@ const importableOrders = asyncHandler(async (req, res) => {
     const since = new Date(Date.now() - 60 * 24 * 60 * 60 * 1000);
     const [orders, used] = await Promise.all([
         orderModel.find({ user: req.user._id, status: 'Delivered', createdAt: { $gte: since } })
-            .select('store totalAmount refundDue createdAt updatedAt items.name')
+            .select('store totalAmount createdAt updatedAt deliveredAt items.name')
             .populate('store', 'storeName')
             .sort({ createdAt: -1 })
             .lean(),
@@ -219,9 +219,10 @@ const importableOrders = asyncHandler(async (req, res) => {
         orders: orders.filter(o => !usedIds.has(String(o._id))).map(o => ({
             _id: o._id,
             storeName: o.store?.storeName || 'Shop',
-            amount: Math.round((o.totalAmount - (o.refundDue || 0)) * 100) / 100,
+            // totalAmount is already lowered for items the shop couldn't supply; refundDue is that same money
+            amount: o.totalAmount,
             itemCount: o.items.length,
-            deliveredAt: o.updatedAt,
+            deliveredAt: o.deliveredAt || o.updatedAt,
         })),
     });
 });
@@ -231,7 +232,7 @@ const addOrderAsBazar = asyncHandler(async (req, res) => {
     const order = await orderModel.findOne({ _id: req.body.orderId, user: req.user._id, status: 'Delivered' }).populate('store', 'storeName');
     if (!order) throw new HttpError(404, "Delivered order not found");
 
-    const amount = Math.round((order.totalAmount - (order.refundDue || 0)) * 100) / 100;
+    const amount = order.totalAmount;
     if (amount <= 0) throw new HttpError(400, "This order has nothing left to add");
     const day = req.body.day;
 

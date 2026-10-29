@@ -123,3 +123,22 @@ describe('Login tokens after a password change', () => {
         }
     });
 });
+
+describe('Rejected uploads', () => {
+    it('delete the temp files', async () => {
+        const fs = await import('fs');
+        const os = await import('os');
+        const path = await import('path');
+        const before = new Set(fs.readdirSync(os.tmpdir()));
+        process.env.ADMIN_EMAIL ||= 'admin@example.com';
+        const adminToken = jwt.sign({ id: 'env-admin', role: 'admin', email: process.env.ADMIN_EMAIL }, process.env.JWT_SECRET);
+        // Fails validation (no name), after multer has already saved the photo
+        const res = await request(app).post('/api/product/add').set('token', adminToken)
+            .attach('image1', Buffer.from([0xff, 0xd8, 0xff, 0xd9]), { filename: 'x.jpg', contentType: 'image/jpeg' });
+        expect(res.statusCode).toBe(400); // reached validation, so multer had saved the file
+        await new Promise(resolve => setTimeout(resolve, 100));
+        const leftover = fs.readdirSync(os.tmpdir()).filter(f => !before.has(f) && /^\d+-[0-9a-f-]{36}\.jpg$/.test(f));
+        expect(leftover).toEqual([]);
+        leftover.forEach(f => fs.unlinkSync(path.join(os.tmpdir(), f)));
+    });
+});

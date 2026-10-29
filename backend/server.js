@@ -4,6 +4,7 @@ import connectDB from "./config/mongodb.js";
 import connectCloudinary from "./config/cloudinary.js";
 import setupSocket from './socket.js';
 import { startEmailWorker } from './utils/emailQueue.js';
+import { startOrderExpiry } from './utils/orderExpiry.js';
 import { deliverEmail } from './utils/mailer.js';
 import { isRedisConfigured, closeRedis } from './config/redis.js';
 
@@ -26,8 +27,10 @@ const start = async () => {
     const server = http.createServer(app);
     app.set('io', setupSocket(server));
 
-    // RUN_WORKERS=false when emails are sent by a separate `npm run worker` process
-    const worker = process.env.RUN_WORKERS !== 'false' ? startEmailWorker(deliverEmail) : null;
+    // RUN_WORKERS=false when background work runs in a separate `npm run worker` process
+    const runWorkers = process.env.RUN_WORKERS !== 'false';
+    const worker = runWorkers ? startEmailWorker(deliverEmail) : null;
+    if (runWorkers) startOrderExpiry();
 
     server.listen(port, () => console.log(`Server started on port ${port}`));
 

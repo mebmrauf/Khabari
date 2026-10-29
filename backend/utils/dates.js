@@ -10,6 +10,7 @@ export const addDays = (day, count) => {
     return toDayKey(date);
 };
 
-export const todayKey = () => toDayKey(new Date());
+// Today in Bangladesh: UTC would still say yesterday between midnight and 6 am in Dhaka
+export const todayKey = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dhaka' }).format(new Date());
 
 export const dayRange = (startDay, days) => Array.from({ length: days }, (_, i) => addDays(startDay, i));

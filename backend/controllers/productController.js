@@ -1,3 +1,4 @@
+import mongoose from "mongoose";
 import productModel from "../models/productModel.js";
 import storeModel from "../models/storeModel.js";
 import asyncHandler from "../utils/asyncHandler.js";
@@ -96,7 +97,11 @@ const productOffers = asyncHandler(async (req, res) => {
     const location = parseLocation(req.query);
     if (!location) throw new HttpError(400, "Set your delivery location to see shop prices");
 
-    const nearby = await findDeliveringStores(location);
+    if (!mongoose.isValidObjectId(req.params.id)) throw new HttpError(400, "Invalid value for id");
+    const productId = new mongoose.Types.ObjectId(String(req.params.id));
+    const nearby = await findDeliveringStores(location, {
+        inventory: { $filter: { input: { $ifNull: ['$inventory', []] }, cond: { $eq: ['$$this.product', productId] } } },
+    });
     const offers = nearby
         .map(({ store, distanceKm }) => {
             const item = store.inventory.find(i => i.product.toString() === req.params.id);

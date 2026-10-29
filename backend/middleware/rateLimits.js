@@ -73,6 +73,11 @@ export const authLimiter = limiter('auth', { windowMs: 15 * 60 * 1000, limit: 30
 // Password or reset-code guesses against one account, from any number of IPs
 export const credentialLimiter = limiter('credential', { windowMs: 15 * 60 * 1000, limit: 10, keyGenerator: perEmail });
 
+// 6-digit codes: each code allows a few wrong guesses, but asking for a new code starts over, so
+// without a daily cap one account's code could be guessed thousands of times a day
+export const resetCodeDailyLimiter = limiter('reset-day', { windowMs: 24 * 60 * 60 * 1000, limit: 30, keyGenerator: perEmail });
+export const verifyCodeDailyLimiter = limiter('verify-day', { windowMs: 24 * 60 * 60 * 1000, limit: 30, keyGenerator: perUser });
+
 // AI calls cost money
 export const aiLimiter = limiter('ai', { windowMs: 60 * 60 * 1000, limit: 30, keyGenerator: perUser });
 

@@ -1,3 +1,4 @@
+import fs from 'fs/promises';
 import multer from 'multer';
 import HttpError from '../utils/httpError.js';
 
@@ -5,7 +6,16 @@ export const notFound = (req, res, next) => {
     next(new HttpError(404, `Route not found: ${req.method} ${req.originalUrl}`));
 };
 
+// Uploaded photos are written to a temp folder before validation runs; a rejected request must
+// delete them, or repeated bad uploads slowly fill the server's disk.
+export const removeUploads = (req) => {
+    const files = Array.isArray(req.files) ? req.files : Object.values(req.files || {}).flat();
+    if (req.file) files.push(req.file);
+    for (const file of files) fs.unlink(file.path).catch(() => {});
+};
+
 const errorHandler = (err, req, res, next) => {
+    removeUploads(req);
     let status = err.status || err.statusCode || 500;
     let message = err.message || 'Something went wrong';
 

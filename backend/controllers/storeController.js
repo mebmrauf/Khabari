@@ -9,13 +9,12 @@ const nearbyStores = asyncHandler(async (req, res) => {
     const location = parseLocation(req.query);
     if (!location) throw new HttpError(400, "Set your delivery location to find shops near you");
 
-    const nearby = await findDeliveringStores(location);
+    const nearby = await findDeliveringStores(location, {
+        productCount: { $size: { $filter: { input: { $ifNull: ['$inventory', []] }, cond: '$$this.inStock' } } },
+    });
     res.json({
         success: true,
-        stores: nearby.map(({ store, distanceKm }) => publicStore(store, {
-            distanceKm,
-            productCount: store.inventory.filter(i => i.inStock).length,
-        })),
+        stores: nearby.map(({ store, distanceKm }) => publicStore(store, { distanceKm, productCount: store.productCount })),
     });
 });
 

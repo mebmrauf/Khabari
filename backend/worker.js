@@ -2,15 +2,20 @@ import 'dotenv/config';
 import { startEmailWorker } from './utils/emailQueue.js';
 import { deliverEmail } from './utils/mailer.js';
 import { closeRedis } from './config/redis.js';
+import connectDB from './config/mongodb.js';
+import { startOrderExpiry } from './utils/orderExpiry.js';
 
-// Sends queued emails on its own, so sending can be scaled apart from the API.
+// Runs background work on its own (queued emails, expiring unpaid orders), so it can be scaled
+// apart from the API.
 // Run with `npm run worker` and set RUN_WORKERS=false on the API servers.
 const worker = startEmailWorker(deliverEmail);
 if (!worker) {
     console.error("REDIS_URL is not set: there is no queue to work on. See backend/.env.example.");
     process.exit(1);
 }
-console.log('Email worker started');
+await connectDB();
+startOrderExpiry();
+console.log('Worker started: emails and unpaid-order expiry');
 
 for (const signal of ['SIGTERM', 'SIGINT']) {
     process.once(signal, async () => {
