@@ -6,7 +6,8 @@
     "dev": "next dev -p 3000",
     "build": "next build --webpack",
     "start": "next start -p 3000",
-    "lint": "eslint"
+    "lint": "eslint",
+    "icons": "node scripts/brand-icons.mjs"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.101.1",

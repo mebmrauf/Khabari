@@ -10,6 +10,7 @@ import { useT, useDates, type TranslationKey } from "../i18n";
 import { returnHref } from "../utils/next";
 import LocationModal from "./LocationModal";
 import usePushNotifications from "./usePushNotifications";
+import Logo from "./Logo";
 import type { Notification } from "../types";
 
 const NAV_LINKS: { href: string; key: TranslationKey }[] = [
@@ -117,7 +118,7 @@ export default function Navbar() {
           <div className="flex items-center h-16 gap-2 sm:gap-4">
             {/* Logo */}
             <Link href="/" className="flex items-center gap-2 flex-shrink-0" aria-label={t("common.homeLink")}>
-              <span className="w-9 h-9 bg-orange-600 rounded-xl flex items-center justify-center text-white font-black">K</span>
+              <Logo className="w-9 h-9" />
               <span className="font-bold text-xl text-stone-900 tracking-tight hidden sm:inline">
                 {lang === "bn" ? <>খা<span className="text-orange-600">বারি</span></> : <>Kha<span className="text-orange-600">bari</span></>}
               </span>

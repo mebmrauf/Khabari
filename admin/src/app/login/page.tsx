@@ -7,8 +7,8 @@ import { toast } from "react-toastify";
 import axiosInstance from "../../utils/axiosInstance";
 import { ShopContext } from "../../context/ShopContext";
 import { getErrorMessage } from "../../utils/errors";
+import Logo from "../../components/Logo";
 import PasswordInput from "../../components/ui/PasswordInput";
-import { ShieldCheck } from "lucide-react";
 
 export default function Login() {
   const t = useT();
@@ -49,7 +49,7 @@ export default function Login() {
       <div className="w-full max-w-sm">
         <div className="flex justify-end mb-4"><LanguageButton /></div>
         <div className="text-center mb-6">
-          <span className="inline-flex w-12 h-12 bg-orange-600 rounded-2xl items-center justify-center text-white"><ShieldCheck className="w-6 h-6" aria-hidden /></span>
+          <Logo className="inline-block w-12 h-12" />
           <h1 className="text-2xl font-bold text-stone-900 mt-4"> {t("Khabari Admin")} </h1>
           <p className="text-gray-500 mt-1"> {t("Sign in to manage shops, orders and the catalogue.")} </p>
         </div>

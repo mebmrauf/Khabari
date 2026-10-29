@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { Menu, Plus, X } from "lucide-react";
+import Logo from "./Logo";
 import { AdminNav } from "./Sidebar";
 
 export default function Navbar() {
@@ -25,7 +26,7 @@ export default function Navbar() {
             <Menu className="w-6 h-6" aria-hidden />
           </button>
           <Link href="/" className="flex items-center gap-2.5">
-            <span className="w-9 h-9 bg-orange-600 rounded-xl flex items-center justify-center text-white font-black">K</span>
+            <Logo className="w-9 h-9" />
             <span className="font-bold text-lg text-stone-900"> {t("Khabari")} <span className="text-orange-600 font-medium"> {t("Admin")} </span></span>
           </Link>
         </div>
