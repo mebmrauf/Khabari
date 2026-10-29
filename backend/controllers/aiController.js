@@ -62,6 +62,8 @@ const askModel = async (payload) => {
         return JSON.parse(content);
     } catch (error) {
         if (error instanceof HttpError) throw error;
+        // The free Groq plan has a shared per-minute limit; tell the user to wait rather than "failed"
+        if (error.status === 429) throw new HttpError(503, "The AI planner is busy right now. Try again in a minute.");
         console.error("Groq Error:", error.message);
         throw new HttpError(502, "The AI planner could not create a plan right now, please try again");
     }
