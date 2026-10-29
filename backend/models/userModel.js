@@ -20,6 +20,8 @@ const userSchema = new mongoose.Schema({
     emailVerified: { type: Boolean, default: false },
     preferredLanguage: { type: String, enum: ['en', 'bn'], default: 'en' },
     password: { type: String, required: true },
+    // Part of every login token; raising it (password change or reset) ends all other sessions
+    tokenVersion: { type: Number, default: 0 },
     // Optional and not verified; unique when present
     phone: { type: String, unique: true, sparse: true },
     role: { type: String, enum: ROLES, default: 'user' },

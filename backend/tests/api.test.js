@@ -1,3 +1,4 @@
+import { jest } from '@jest/globals';
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
 import app from '../app.js';
@@ -101,5 +102,24 @@ describe('Mess', () => {
     it('requires login', async () => {
         const res = await request(app).get('/api/mess');
         expect(res.statusCode).toBe(401);
+    });
+});
+
+describe('Login tokens after a password change', () => {
+    it('rejects a token from before the change', async () => {
+        const { resolveUser } = await import('../middleware/auth.js');
+        const { default: userModel } = await import('../models/userModel.js');
+        const id = '6ad9c92cc07053ffe263156f';
+        const findById = jest.spyOn(userModel, 'findById').mockReturnValue({ select: async () => ({ _id: id, role: 'user', name: 'A', tokenVersion: 1 }) });
+        try {
+            const old = jwt.sign({ id, role: 'user' }, process.env.JWT_SECRET);
+            const stale = jwt.sign({ id, role: 'user', v: 0 }, process.env.JWT_SECRET);
+            const fresh = jwt.sign({ id, role: 'user', v: 1 }, process.env.JWT_SECRET);
+            expect(await resolveUser(old)).toBeNull();
+            expect(await resolveUser(stale)).toBeNull();
+            expect(await resolveUser(fresh)).toMatchObject({ role: 'user' });
+        } finally {
+            findById.mockRestore();
+        }
     });
 });

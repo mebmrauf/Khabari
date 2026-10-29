@@ -13,7 +13,10 @@ import { ENV_ADMIN_ID } from "../middleware/adminAuth.js";
 
 const TOKEN_TTL = process.env.JWT_EXPIRES_IN || '7d';
 
-const createToken = (user) => jwt.sign({ id: user._id, role: user.role }, process.env.JWT_SECRET, { expiresIn: TOKEN_TTL });
+// Closes the user's open live-update connections on every server; devices with a valid token reconnect
+const endLiveSessions = (req, user) => req.app.get('io')?.in(user._id.toString()).disconnectSockets(true);
+
+const createToken = (user) => jwt.sign({ id: user._id, role: user.role, v: user.tokenVersion || 0 }, process.env.JWT_SECRET, { expiresIn: TOKEN_TTL });
 
 // Same message for unknown email and wrong password, so accounts can't be enumerated
 const INVALID_CREDENTIALS = "Invalid email or password";
@@ -116,9 +119,11 @@ const resetPassword = asyncHandler(async (req, res) => {
 
     await consumeCode(user._id, 'reset-password', code);
     user.password = await bcrypt.hash(newPassword, 10);
+    user.tokenVersion = (user.tokenVersion || 0) + 1;
     // Receiving the code proves the user owns the address
     user.emailVerified = true;
     await user.save();
+    endLiveSessions(req, user);
     res.json({ success: true, message: "Password updated. You can log in now.", token: createToken(user), user: publicUser(user) });
 });
 
@@ -194,8 +199,11 @@ const changePassword = asyncHandler(async (req, res) => {
     }
 
     user.password = await bcrypt.hash(newPassword, 10);
+    // Logs out every other device (a stolen phone, a shared mess phone); this one gets a fresh token
+    user.tokenVersion = (user.tokenVersion || 0) + 1;
     await user.save();
-    res.json({ success: true, message: "Password changed successfully" });
+    endLiveSessions(req, user);
+    res.json({ success: true, message: "Password changed successfully", token: createToken(user) });
 });
 
 // Route for getting user notifications

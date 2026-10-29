@@ -4,7 +4,7 @@ import orderModel from "../models/orderModel.js";
 import asyncHandler from "../utils/asyncHandler.js";
 import HttpError from "../utils/httpError.js";
 import { notify } from "../utils/notify.js";
-import { generateInviteCode, splitMonth } from "../utils/mess.js";
+import { generateInviteCode, splitMonth, setMemberActive } from "../utils/mess.js";
 
 const monthOf = (day) => day.slice(0, 7);
 
@@ -58,7 +58,7 @@ const createMess = asyncHandler(async (req, res) => {
         name: req.body.name,
         inviteCode: await uniqueCode(),
         createdBy: req.user._id,
-        members: [{ user: req.user._id, name: req.user.name, isManager: true }],
+        members: [{ user: req.user._id, name: req.user.name, isManager: true, periods: [{ from: new Date() }] }],
     });
     res.status(201).json({ success: true, message: "Mess created", mess: publicMess(mess, mess.members[0]) });
 });
@@ -70,9 +70,9 @@ const joinMess = asyncHandler(async (req, res) => {
 
     // Someone who left earlier comes back as the same member, with their history
     let member = mess.members.find(m => m.user?.equals(req.user._id));
-    if (member) member.active = true;
+    if (member) setMemberActive(member, true);
     else {
-        mess.members.push({ user: req.user._id, name: req.user.name });
+        mess.members.push({ user: req.user._id, name: req.user.name, periods: [{ from: new Date() }] });
         member = mess.members[mess.members.length - 1];
     }
     await mess.save();
@@ -89,7 +89,7 @@ const leaveMess = asyncHandler(async (req, res) => {
     if (me.isManager && others.length > 0 && !others.some(m => m.isManager && m.user)) {
         throw new HttpError(400, "Make another member a manager before you leave");
     }
-    me.active = false;
+    setMemberActive(me, false);
     me.isManager = false;
     await mess.save();
     res.json({ success: true, message: `You left ${mess.name}` });
@@ -108,7 +108,7 @@ const updateMess = asyncHandler(async (req, res) => {
 const addMember = asyncHandler(async (req, res) => {
     const { mess, me } = await loadMyMess(req.user._id);
     requireManager(me);
-    mess.members.push({ name: req.body.name });
+    mess.members.push({ name: req.body.name, periods: [{ from: new Date() }] });
     await mess.save();
     res.status(201).json({ success: true, message: `${req.body.name} added`, mess: publicMess(mess, me) });
 });
@@ -130,7 +130,7 @@ const updateMember = asyncHandler(async (req, res) => {
             const elsewhere = await messModel.exists({ _id: { $ne: mess._id }, members: { $elemMatch: { user: member.user, active: true } } });
             if (elsewhere) throw new HttpError(409, `${member.name} has joined another mess`);
         }
-        member.active = active;
+        setMemberActive(member, active);
         if (!active) member.isManager = false;
     }
     if (!mess.members.some(m => m.active && m.isManager)) throw new HttpError(400, "The mess needs at least one manager");
@@ -147,7 +147,7 @@ const getMonth = asyncHandler(async (req, res) => {
         messMealModel.find({ mess: mess._id, month }).select('member day count').lean(),
         messEntryModel.find({ mess: mess._id, month }).sort({ day: -1, createdAt: -1 }).lean(),
     ]);
-    const summary = splitMonth({ members: mess.members, meals, entries });
+    const summary = splitMonth({ members: mess.members, meals, entries, month });
     res.json({ success: true, mess: publicMess(mess, me), month, summary, meals, entries });
 });
 

@@ -1,3 +1,4 @@
+import mongoose from "mongoose";
 import { translateText } from "../../shared/messages.mjs";
 import storeModel from "../models/storeModel.js";
 import orderModel from "../models/orderModel.js";
@@ -347,10 +348,11 @@ const listKhata = asyncHandler(async (req, res) => {
 const addKhataCustomer = asyncHandler(async (req, res) => {
     const store = await loadOwnStore(req.user._id);
     const { name, phone, email } = req.body;
-    const linkedUser = email
-        ? await userModel.findOne({ email }).select('_id')
-        : phone ? await userModel.findOne({ phone }).select('_id') : null;
-    if (email && !linkedUser) throw new HttpError(404, "No Khabari account uses that email. Leave it empty to add them anyway.");
+    // Link to an app account only by an email that account has verified. Phone numbers aren't
+    // verified (no SMS yet), so matching by phone would show a customer's debts to whoever typed
+    // that number into their own profile.
+    const linkedUser = email ? await userModel.findOne({ email, emailVerified: true }).select('_id') : null;
+    if (email && !linkedUser) throw new HttpError(404, "No verified Khabari account uses that email. Leave it empty to add them anyway.");
 
     const customer = await khataCustomerModel.create({ store: store._id, name, phone, user: linkedUser?._id || null });
     res.status(201).json({ success: true, message: "Customer added", customer });
@@ -366,16 +368,31 @@ const getKhataEntries = asyncHandler(async (req, res) => {
 
 const addKhataEntry = asyncHandler(async (req, res) => {
     const store = await loadOwnStore(req.user._id);
-    const { customerId, type, amount, note } = req.body;
+    const { customerId, type, amount, note, requestId } = req.body;
     const change = type === 'credit' ? amount : -amount;
 
-    const customer = await khataCustomerModel.findOneAndUpdate(
-        { _id: customerId, store: store._id },
-        { $inc: { balance: change } },
-        { new: true }
-    );
-    if (!customer) throw new HttpError(404, "Customer not found");
-    await khataEntryModel.create({ store: store._id, customer: customer._id, type, amount, note });
+    // The entry and the balance change are saved together. On a slow network the app may resend the
+    // same entry (same requestId); the unique index rejects the copy and the balance isn't changed twice.
+    let customer;
+    const session = await mongoose.startSession();
+    try {
+        await session.withTransaction(async () => {
+            customer = await khataCustomerModel.findOneAndUpdate(
+                { _id: customerId, store: store._id },
+                { $inc: { balance: change } },
+                { new: true, session }
+            );
+            if (!customer) throw new HttpError(404, "Customer not found");
+            await khataEntryModel.create([{ store: store._id, customer: customer._id, type, amount, note, requestId }], { session });
+        });
+    } catch (error) {
+        if (error.code !== 11000) throw error;
+        // Already recorded by the first attempt: answer as if this one succeeded
+        customer = await khataCustomerModel.findOne({ _id: customerId, store: store._id });
+        return res.json({ success: true, message: type === 'credit' ? "Credit recorded" : "Payment recorded", customer });
+    } finally {
+        await session.endSession();
+    }
 
     if (customer.user) {
         await notify(req, customer.user, type === 'credit'

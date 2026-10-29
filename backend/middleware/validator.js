@@ -144,20 +144,29 @@ export const changePasswordSchema = z.object({
 
 // --- Products & categories ---
 
-export const productSchema = z.object({
+const productShape = z.object({
     name: text(120, 'Name'),
-    nameBn: z.string().trim().max(120).default(''),
+    nameBn: z.string().trim().max(120),
     description: text(2000, 'Description'),
-    descriptionBn: z.string().trim().max(2000).default(''),
+    descriptionBn: z.string().trim().max(2000),
     price: z.coerce.number().positive("Typical price must be greater than 0"),
     unit: z.enum(PRODUCT_UNITS),
     category: text(60, 'Category'),
     subCategory: text(60, 'Sub-category'),
-    bestseller: boolField.default(false),
-    aliases: jsonField(z.array(z.string().trim().min(1).max(60)).max(20)).default([]),
+    bestseller: boolField,
+    aliases: jsonField(z.array(z.string().trim().min(1).max(60)).max(20)),
 });
 
-export const productUpdateSchema = productSchema.partial().extend({ id: objectId });
+// Defaults apply only when adding a product: an edit that leaves a field out must keep its current
+// value (Bangla name, aliases used for recipe matching, bestseller flag), not reset it.
+export const productSchema = productShape.extend({
+    nameBn: productShape.shape.nameBn.default(''),
+    descriptionBn: productShape.shape.descriptionBn.default(''),
+    bestseller: productShape.shape.bestseller.default(false),
+    aliases: productShape.shape.aliases.default([]),
+});
+
+export const productUpdateSchema = productShape.partial().extend({ id: objectId });
 
 export const idSchema = z.object({ id: objectId });
 
@@ -388,6 +397,8 @@ export const khataEntrySchema = z.object({
     type: z.enum(['credit', 'payment']),
     amount: z.coerce.number().positive("Amount must be greater than 0").max(10_000_000),
     note: z.string().trim().max(200).default(''),
+    // Idempotency key from the app (see addKhataEntry)
+    requestId: z.string().trim().min(8).max(64).optional(),
 });
 
 // --- Mess ---

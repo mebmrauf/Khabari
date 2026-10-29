@@ -118,7 +118,7 @@ export const messages = {
   "You'll deliver this order yourself": "এই অর্ডার আপনি নিজেই ডেলিভারি দেবেন।",
   "Customer added": "ক্রেতা যোগ করা হয়েছে।",
   "Customer not found": "ক্রেতা পাওয়া যায়নি।",
-  "No Khabari account uses that email. Leave it empty to add them anyway.": "এই ইমেইলে খাবারি অ্যাকাউন্ট নেই। ইমেইল খালি রেখেও যোগ করতে পারেন।",
+  "No verified Khabari account uses that email. Leave it empty to add them anyway.": "এই ইমেইলে কোনো যাচাই করা খাবারি অ্যাকাউন্ট নেই। ইমেইল খালি রেখেও যোগ করতে পারেন।",
   "Credit recorded": "বাকির হিসাব লেখা হয়েছে।",
   "Payment recorded": "পেমেন্টের হিসাব লেখা হয়েছে।",
   "You can only review shops you have received an order from": "যে দোকান থেকে অর্ডার পেয়েছেন, শুধু সেটিকে রিভিউ দিতে পারবেন।",

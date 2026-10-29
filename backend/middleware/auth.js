@@ -21,7 +21,9 @@ export const resolveUser = async (token) => {
     }
     if (!decoded?.id || !mongoose.isValidObjectId(decoded.id)) return null;
 
-    const user = await userModel.findById(decoded.id).select('role name emailVerified riderOf preferredLanguage');
+    const user = await userModel.findById(decoded.id).select('role name emailVerified riderOf preferredLanguage tokenVersion');
+    // Tokens from before a password change no longer work (tokens older than this check count as version 0)
+    if (!user || (decoded.v || 0) !== (user.tokenVersion || 0)) return null;
     return user ? { _id: user._id, role: user.role, name: user.name, emailVerified: user.emailVerified, riderOf: user.riderOf, preferredLanguage: user.preferredLanguage } : null;
 };
 
