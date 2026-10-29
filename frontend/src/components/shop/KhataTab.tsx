@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { toast } from "react-toastify";
 import axiosInstance from "../../utils/axiosInstance";
 import { getErrorMessage } from "../../utils/errors";
-import { money } from "../../utils/format";
+import { money, latinDigits } from "../../utils/format";
 import { useT, useDates } from "../../i18n";
 import { Search, NotebookPen } from "lucide-react";
 
@@ -84,7 +84,7 @@ export default function KhataTab() {
         <form onSubmit={addCustomer} className="panel p-5 space-y-3">
           <h3 className="font-bold text-gray-900">{t("shop.addCustomer")}</h3>
           <input required maxLength={80} value={newCustomer.name} onChange={e => setNewCustomer({ ...newCustomer, name: e.target.value })} placeholder={t("shop.customerName")} className="input-field" />
-          <input type="tel" value={newCustomer.phone} onChange={e => setNewCustomer({ ...newCustomer, phone: e.target.value })} placeholder={t("shop.customerPhone")} className="input-field" />
+          <input type="tel" value={newCustomer.phone} onChange={e => setNewCustomer({ ...newCustomer, phone: latinDigits(e.target.value) })} placeholder={t("shop.customerPhone")} className="input-field" />
           <input type="email" value={newCustomer.email} onChange={e => setNewCustomer({ ...newCustomer, email: e.target.value })} placeholder={t("shop.customerEmail")} className="input-field" />
           <button type="submit" className="btn-secondary btn-block">{t("shop.addCustomer")}</button>
         </form>

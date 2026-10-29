@@ -11,6 +11,7 @@ import { ShoppingCart, NotebookPen, Bike, Wallet, CheckCircle2, Clock, AlertTria
 import type { LatLng } from "../../types";
 import { useT } from "../../i18n";
 import { shrinkImage } from "../../utils/shrinkImage";
+import { latinDigits } from "../../utils/format";
 
 type Application = {
   storeName: string;
@@ -79,7 +80,7 @@ export default function Partner() {
 
   const field = (key: keyof typeof form) => ({
     value: form[key],
-    onChange: (e: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, [key]: e.target.value }),
+    onChange: (e: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, [key]: ["phone", "nidNumber"].includes(key) ? latinDigits(e.target.value) : e.target.value }),
   });
 
   const submit = async (e: React.FormEvent) => {

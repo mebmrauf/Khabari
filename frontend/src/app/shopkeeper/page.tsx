@@ -8,7 +8,8 @@ import { ShopContext } from "../../context/ShopContext";
 import axiosInstance from "../../utils/axiosInstance";
 import { getErrorMessage } from "../../utils/errors";
 import { useT, useTranslatorRef, type TranslationKey } from "../../i18n";
-import { Clock, Star } from "lucide-react";
+import { Clock, Star, WifiOff } from "lucide-react";
+import EmptyState from "../../components/ui/EmptyState";
 import OverviewTab from "../../components/shop/OverviewTab";
 import OrdersTab from "../../components/shop/OrdersTab";
 import InventoryTab from "../../components/shop/InventoryTab";
@@ -36,12 +37,16 @@ export default function ShopDashboard() {
   const [store, setStore] = useState<MyShop | null>(null);
   const [tab, setTab] = useState("overview");
   const [newOrders, setNewOrders] = useState(0);
+  // Shown instead of an endless loading skeleton when the shop couldn't be loaded
+  const [loadFailed, setLoadFailed] = useState(false);
 
   const loadStore = useCallback(async () => {
+    setLoadFailed(false);
     try {
       const res = await axiosInstance.get("/api/shopkeeper/store");
       setStore(res.data.store);
     } catch (err) {
+      setLoadFailed(true);
       toast.error(getErrorMessage(err, translateRef.current("shop.loadFailed")));
     }
   }, [translateRef]);
@@ -83,6 +88,14 @@ export default function ShopDashboard() {
       <div className="page page-narrow text-center space-y-4">
         <p>{t("shop.onlyPartners")}</p>
         <Link href="/partner" className="btn-primary">{t("shop.applyPartner")}</Link>
+      </div>
+    );
+  }
+  if (!store && loadFailed) {
+    return (
+      <div className="page">
+        <EmptyState icon={WifiOff} title={t("shop.loadFailed")} description={t("common.checkConnection")}
+          action={<button onClick={loadStore} className="btn-primary">{t("common.retry")}</button>} />
       </div>
     );
   }

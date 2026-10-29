@@ -2,6 +2,7 @@
 import LocationPicker from "./LocationPicker";
 import { useT } from "../i18n";
 import type { OrderAddress, User, LatLng } from "../types";
+import { latinDigits } from "../utils/format";
 
 export const EMPTY_ADDRESS: OrderAddress = { fullName: "", phone: "", street: "", area: "", city: "Dhaka", notes: "" };
 
@@ -31,7 +32,7 @@ export default function AddressForm({ value, onChange }: { value: OrderAddress; 
   const optional = t("address.optional");
   const field = (key: keyof Omit<OrderAddress, "location">) => ({
     value: value[key] || "",
-    onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => onChange({ ...value, [key]: e.target.value }),
+    onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => onChange({ ...value, [key]: ["phone"].includes(key) ? latinDigits(e.target.value) : e.target.value }),
   });
 
   return (

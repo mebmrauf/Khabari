@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "react-toastify";
 import axiosInstance from "../../utils/axiosInstance";
 import { getErrorMessage } from "../../utils/errors";
@@ -22,9 +22,20 @@ export default function InventoryTab({ store, onChange }: { store: MyShop; onCha
   const [results, setResults] = useState<Product[]>([]);
   const [saving, setSaving] = useState(false);
 
+  // The inventory reloads after adding or removing a product or pausing the shop. Keep rows the
+  // shopkeeper has edited but not saved; take the fresh values for the rest.
+  const serverRows = useRef<Record<string, Row>>({});
   useEffect(() => {
+    const fresh: Record<string, Row> = Object.fromEntries(store.inventory.map(i => [i.product._id, { productId: i.product._id, price: String(i.price), inStock: i.inStock }]));
+    const previous = serverRows.current;
+    serverRows.current = fresh;
     queueMicrotask(() => {
-      setRows(Object.fromEntries(store.inventory.map(i => [i.product._id, { productId: i.product._id, price: String(i.price), inStock: i.inStock }])));
+      setRows(current => Object.fromEntries(Object.entries(fresh).map(([id, row]) => {
+        const mine = current[id];
+        const before = previous[id];
+        const edited = mine && before && (mine.price !== before.price || mine.inStock !== before.inStock);
+        return [id, edited ? mine : row];
+      })));
     });
   }, [store.inventory]);
 

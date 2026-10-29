@@ -21,6 +21,8 @@ type ShopContextType = {
   categories: Category[];
   currency: string;
   fees: Fees;
+  // False until the fees have loaded; checkout waits for them
+  feesReady: boolean;
   search: string;
   setSearch: React.Dispatch<React.SetStateAction<string>>;
   showSearch: boolean;
@@ -137,6 +139,7 @@ const ShopContextProvider = ({ children }: { children: ReactNode }) => {
     setUser(null);
     // Mess, recipes and anything else cached belonged to this account
     queryClient.clear();
+    window.dispatchEvent(new Event("auth:logout"));
   }, [queryClient]);
 
   // Logging out on purpose also clears the cart and saved location: phones are often shared in a mess.
@@ -278,7 +281,7 @@ const ShopContextProvider = ({ children }: { children: ReactNode }) => {
     : guestLocation?.label || "";
 
   const value: ShopContextType = {
-    categories, currency, fees,
+    categories, currency, fees, feesReady: Boolean(feesData),
     search, setSearch, showSearch, setShowSearch,
     cart, addToCart, setCartQuantity, replaceCart, clearCart, getCartCount,
     deliveryLocation, locationLabel, setGuestLocation,

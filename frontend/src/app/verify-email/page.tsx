@@ -7,6 +7,7 @@ import { getErrorMessage } from "../../utils/errors";
 import { MailCheck } from "lucide-react";
 import { useT } from "../../i18n";
 import { nextPath, returnHref } from "../../utils/next";
+import { latinDigits } from "../../utils/format";
 
 export default function VerifyEmail() {
   const { user, token, authLoading, navigate, setUser } = useContext(ShopContext)!;
@@ -67,7 +68,7 @@ export default function VerifyEmail() {
         <input
           id="code"
           value={code}
-          onChange={e => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+          onChange={e => setCode(latinDigits(e.target.value).replace(/\D/g, "").slice(0, 6))}
           inputMode="numeric"
           autoComplete="one-time-code"
           placeholder="000000"
