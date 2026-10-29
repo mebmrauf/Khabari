@@ -108,7 +108,7 @@ export default function InventoryTab({ store, onChange }: { store: MyShop; onCha
         <h3 className="font-bold text-stone-900 mb-3">{t("shop.addProduct")}</h3>
         <label className="relative block">
           <span className="sr-only">{t("shop.searchCatalogue")}</span>
-          <Search className="w-5 h-5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" aria-hidden />
+          <Search className="w-5 h-5 text-gray-500 absolute left-3 top-1/2 -translate-y-1/2" aria-hidden />
           <input className="input-field !pl-10" value={query} onChange={e => setQuery(e.target.value)} placeholder={t("shop.searchCatalogue")} />
         </label>
         {results.length > 0 && (

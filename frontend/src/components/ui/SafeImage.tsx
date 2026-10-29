@@ -15,7 +15,7 @@ export default function SafeImage({ src, alt = "", className = "", fallbackIcon:
   const [failed, setFailed] = useState(false);
   if (!src || failed) {
     return (
-      <div className={`${className} flex items-center justify-center bg-stone-100 text-stone-400`} role={alt ? "img" : undefined} aria-label={alt || undefined}>
+      <div className={`${className} flex items-center justify-center bg-stone-100 text-stone-500`} role={alt ? "img" : undefined} aria-label={alt || undefined}>
         <Icon className="w-1/4 h-1/4 max-w-10 max-h-10" aria-hidden />
       </div>
     );

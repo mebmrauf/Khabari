@@ -1,6 +1,6 @@
 "use client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import ShopContextProvider from "../context/ShopContext";
 import { LanguageProvider, useLanguage } from "../context/LanguageContext";
 import { DialogProvider } from "./ui/DialogProvider";
@@ -8,6 +8,11 @@ import { ToastContainer, type ToastContainerProps } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 
 export default function Providers({ children, initialLang }: { children: React.ReactNode; initialLang: "en" | "bn" }) {
+  // Offline fallback page and home-screen install (see public/sw.js)
+  useEffect(() => {
+    navigator.serviceWorker?.register("/sw.js").catch(() => {});
+  }, []);
+
   const [queryClient] = useState(
     () => new QueryClient({
       defaultOptions: {

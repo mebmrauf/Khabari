@@ -62,7 +62,7 @@ function Catalogue() {
         <div className="flex flex-col sm:flex-row gap-3">
           <label className="relative flex-1">
             <span className="sr-only">{t("catalogue.search")}</span>
-            <Search className="w-5 h-5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" aria-hidden />
+            <Search className="w-5 h-5 text-gray-500 absolute left-3 top-1/2 -translate-y-1/2" aria-hidden />
             <input
               className="input-field !pl-10 !pr-10"
               placeholder={t("catalogue.searchPlaceholder")}

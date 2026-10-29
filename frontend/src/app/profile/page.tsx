@@ -18,7 +18,7 @@ const STATUS_STYLE: Record<string, string> = {
   Rejected: "badge-red",
 };
 
-const EMPTY_ADDRESS: ProfileAddress = { street: "", area: "", city: "Dhaka", postcode: "", notes: "" };
+const EMPTY_ADDRESS: ProfileAddress = { street: "", area: "", city: "", postcode: "", notes: "" };
 
 type KhataAccount = { _id: string; balance: number; store: { storeName: string; phone: string } | null };
 type Invite = { _id: string; storeName: string; address: { area: string; city: string } };
@@ -242,7 +242,7 @@ export default function UserProfile() {
                 {dietaryRestrictions.map(tag => (
                   <span key={tag} className="bg-gray-100 text-gray-700 px-3 py-1 rounded-full text-sm font-medium flex items-center gap-2">
                     {tag}
-                    <button type="button" onClick={() => setDietaryRestrictions(dietaryRestrictions.filter(t => t !== tag))} className="text-gray-400 hover:text-red-500" aria-label={t("profile.removeTag", { tag })}>×</button>
+                    <button type="button" onClick={() => setDietaryRestrictions(dietaryRestrictions.filter(t => t !== tag))} className="text-gray-500 hover:text-red-500" aria-label={t("profile.removeTag", { tag })}>×</button>
                   </span>
                 ))}
                 <input value={dietaryInput} maxLength={40} onChange={e => setDietaryInput(e.target.value)} onKeyDown={addTag} placeholder={t("profile.dietPlaceholder")} className="flex-1 outline-none min-w-[120px] bg-transparent" />

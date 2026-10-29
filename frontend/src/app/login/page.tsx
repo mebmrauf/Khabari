@@ -69,12 +69,11 @@ export default function Login() {
       </div>
 
       <div className="panel overflow-hidden">
-        <div className="grid grid-cols-2 border-b border-stone-200" role="tablist">
+        <div className="grid grid-cols-2 border-b border-stone-200" role="group">
           {(["login", "signup"] as const).map(m => (
             <button
               key={m}
-              role="tab"
-              aria-selected={mode === m}
+              aria-pressed={mode === m}
               onClick={() => switchMode(m)}
               className={`py-3.5 font-semibold border-b-2 -mb-px transition-colors ${mode === m ? "text-orange-700 border-orange-600" : "text-gray-500 border-transparent hover:text-stone-800"}`}
             >

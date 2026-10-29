@@ -8,6 +8,7 @@ import LocationPicker from "./LocationPicker";
 import Modal from "./ui/Modal";
 import type { LatLng } from "../types";
 import { useT } from "../i18n";
+import { cityNear } from "../utils/cities";
 
 // Sets where orders are delivered. Logged-in users save it to their profile address.
 export default function LocationModal({ onClose }: { onClose: () => void }) {
@@ -23,7 +24,7 @@ export default function LocationModal({ onClose }: { onClose: () => void }) {
     setSaving(true);
     try {
       if (user) {
-        const address = { street: "", city: "Dhaka", postcode: "", notes: "", ...user.address, area: area.trim(), location };
+        const address = { street: "", postcode: "", notes: "", ...user.address, city: user.address?.city || cityNear(location), area: area.trim(), location };
         const res = await axiosInstance.put("/api/user/profile", { address });
         setUser(res.data.user);
       } else {

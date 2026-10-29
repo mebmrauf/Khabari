@@ -18,6 +18,10 @@ export const quantityStep = (unit: ProductUnit) =>
 // Starting amount when adding to the cart: one unit, or 250 g / 250 ml
 export const defaultQuantity = (unit: ProductUnit) => unit === "g" || unit === "ml" ? 250 : 1;
 
+// One id per action the server must not record twice (an order, a baki entry): if a slow network
+// times out and the user taps again, the resend carries the same id
+export const newRequestId = () => crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+
 // Bangla keyboards type ০-৯; phone numbers, NID and codes need 0-9
 export const latinDigits = (text: string) => text.replace(/[০-৯]/g, d => String(d.charCodeAt(0) - 0x09e6));
 

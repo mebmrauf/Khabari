@@ -12,6 +12,7 @@ import type { LatLng } from "../../types";
 import { useT } from "../../i18n";
 import { shrinkImage } from "../../utils/shrinkImage";
 import { latinDigits } from "../../utils/format";
+import { cityNear } from "../../utils/cities";
 
 type Application = {
   storeName: string;
@@ -45,7 +46,7 @@ export default function Partner() {
   const [photos, setPhotos] = useState<File[]>([]);
   const t = useT();
   const [form, setForm] = useState({
-    storeName: "", phone: "", street: "", area: "", city: "Dhaka", nidNumber: "", tradeLicense: "",
+    storeName: "", phone: "", street: "", area: "", city: "", nidNumber: "", tradeLicense: "",
     deliveryRadiusKm: "3", deliveryFee: "60", minOrder: "0", openTime: "08:00", closeTime: "22:00",
   });
 
@@ -162,7 +163,7 @@ export default function Partner() {
             <Field label={t("partner.area")}><input maxLength={80} className="input-field" placeholder={t("partner.areaPlaceholder")} {...field("area")} /></Field>
             <Field label={t("partner.city")}><input required maxLength={60} className="input-field" {...field("city")} /></Field>
             <Field label={t("partner.map")} wide plain>
-              <LocationPicker value={location} onChange={setLocation} radiusKm={Number(form.deliveryRadiusKm) || undefined} />
+              <LocationPicker value={location} onChange={pin => { setLocation(pin); if (!form.city) setForm({ ...form, city: cityNear(pin) }); }} radiusKm={Number(form.deliveryRadiusKm) || undefined} />
             </Field>
           </div>
 

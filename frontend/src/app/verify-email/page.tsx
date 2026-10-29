@@ -80,7 +80,7 @@ export default function VerifyEmail() {
         </button>
         <p className="text-gray-500">
           {t("verify.noCode")}{" "}
-          <button type="button" onClick={resend} disabled={cooldown > 0} className="font-semibold text-orange-700 hover:underline disabled:text-gray-400 disabled:no-underline">
+          <button type="button" onClick={resend} disabled={cooldown > 0} className="font-semibold text-orange-700 hover:underline disabled:text-gray-500 disabled:no-underline">
             {cooldown > 0 ? t("verify.resendIn", { s: cooldown }) : t("verify.resend")}
           </button>
         </p>
