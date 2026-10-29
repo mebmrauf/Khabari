@@ -83,7 +83,7 @@ export default function Dashboard() {
             <Link href="/orders" className="inline-flex items-center gap-1 text-sm font-semibold text-orange-700 hover:underline"> {t("View all")} <ArrowRight className="w-4 h-4" aria-hidden /></Link>
           </div>
           {recentOrders.length === 0 ? (
-            <p className="py-10 text-center text-gray-400"> {t("No orders yet.")} </p>
+            <p className="py-10 text-center text-gray-500"> {t("No orders yet.")} </p>
           ) : (
             <ul className="divide-y divide-gray-100">
               {recentOrders.map(order => (
@@ -107,7 +107,7 @@ export default function Dashboard() {
           <div className="space-y-3">
             {attention.map(item => (
               <Link key={item.href} href={item.href} className="flex gap-4 items-center p-3 rounded-xl hover:bg-gray-50">
-                <span className={`w-9 h-9 rounded-full flex items-center justify-center font-bold ${item.count ? "bg-orange-100 text-orange-700" : "bg-gray-100 text-gray-400"}`}>{item.count}</span>
+                <span className={`w-9 h-9 rounded-full flex items-center justify-center font-bold ${item.count ? "bg-orange-100 text-orange-700" : "bg-gray-100 text-gray-500"}`}>{item.count}</span>
                 <p className="text-sm text-gray-600">{t(item.label)}</p>
               </Link>
             ))}

@@ -19,6 +19,21 @@ const toPublicRecipe = (recipe, userId) => {
     };
 };
 
+// Likes and saves are arrays of user ids that grow with popularity (100k likes is ~2.4 MB per recipe),
+// so lists count and check them in the database instead of loading every id
+const listRecipes = async (filter, userId, { skip = 0, limit = 0 } = {}) => {
+    const has = (field) => userId ? { $in: [userId, { $ifNull: [`$${field}`, []] }] } : false;
+    const recipes = await recipeModel.aggregate([
+        { $match: filter },
+        { $sort: { createdAt: -1 } },
+        ...(skip ? [{ $skip: skip }] : []),
+        ...(limit ? [{ $limit: limit }] : []),
+        { $addFields: { likesCount: { $size: { $ifNull: ['$likes', []] } }, likedByMe: has('likes'), savedByMe: has('saves') } },
+        { $unset: ['likes', 'saves', 'pointsAwarded'] },
+    ]);
+    return recipeModel.populate(recipes, { path: 'author', select: 'name' });
+};
+
 // Upload a new recipe
 const uploadRecipe = asyncHandler(async (req, res) => {
     const images = await uploadImages(req.files || [], 'khabari/recipes');
@@ -42,28 +57,22 @@ const getFeed = asyncHandler(async (req, res) => {
     }
 
     const [recipes, total] = await Promise.all([
-        recipeModel.find(filter).populate('author', 'name').sort({ createdAt: -1 }).skip(pagination.skip).limit(pagination.limit),
+        listRecipes(filter, req.user?._id, pagination),
         recipeModel.countDocuments(filter),
     ]);
 
-    res.json({
-        success: true,
-        recipes: recipes.map(r => toPublicRecipe(r, req.user?._id)),
-        pagination: paginationMeta(total, pagination),
-    });
+    res.json({ success: true, recipes, pagination: paginationMeta(total, pagination) });
 });
 
 // All of the current user's own recipes, any status
 const getMyRecipes = asyncHandler(async (req, res) => {
     const filter = { author: req.user._id };
     if (req.query.status) filter.status = String(req.query.status);
-    const recipes = await recipeModel.find(filter).sort({ createdAt: -1 });
-    res.json({ success: true, recipes: recipes.map(r => toPublicRecipe(r, req.user._id)) });
+    res.json({ success: true, recipes: await listRecipes(filter, req.user._id) });
 });
 
 const getSavedRecipes = asyncHandler(async (req, res) => {
-    const recipes = await recipeModel.find({ saves: req.user._id, status: 'Approved' }).populate('author', 'name').sort({ createdAt: -1 });
-    res.json({ success: true, recipes: recipes.map(r => toPublicRecipe(r, req.user._id)) });
+    res.json({ success: true, recipes: await listRecipes({ saves: req.user._id, status: 'Approved' }, req.user._id) });
 });
 
 // Get recipe details: approved recipes are public, others only for their author

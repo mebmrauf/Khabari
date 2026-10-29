@@ -59,7 +59,7 @@ export default function Categories() {
               <div className="flex justify-between items-start mb-3">
                 <div>
                   <p className="font-bold text-gray-900">{name(cat)}</p>
-                  <p className="text-xs text-gray-400 font-mono">{cat.value}</p>
+                  <p className="text-xs text-gray-500 font-mono">{cat.value}</p>
                 </div>
                 <div className="space-x-3 text-sm">
                   <button onClick={() => setForm({ id: cat._id, name: cat.name, nameBn: cat.nameBn || "", value: cat.value, subCategories: cat.subCategories.map(({ name, nameBn, value }) => ({ name, nameBn: nameBn || "", value })) })} className="text-blue-600 font-bold hover:underline"> {t("Edit")} </button>
@@ -68,7 +68,7 @@ export default function Categories() {
               </div>
               <div className="flex flex-wrap gap-2">
                 {cat.subCategories.map(sub => <span key={sub.value} className="px-2 py-1 bg-gray-100 rounded-lg text-xs text-gray-600">{name(sub)}</span>)}
-                {cat.subCategories.length === 0 && <span className="text-xs text-gray-400"> {t("No sub-categories")} </span>}
+                {cat.subCategories.length === 0 && <span className="text-xs text-gray-500"> {t("No sub-categories")} </span>}
               </div>
             </div>
           ))}
@@ -108,8 +108,8 @@ export default function Categories() {
                   <div key={i} className="flex gap-2 items-center">
                     <input className="input-field" placeholder={t("Name")} value={sub.name} onChange={e => updateSub(i, e.target.value)} />
                     <input className="input-field" lang="bn" placeholder="বাংলা নাম" aria-label={t("Bangla name")} value={sub.nameBn || ""} onChange={e => setForm({ ...form, subCategories: form.subCategories.map((s, j) => j === i ? { ...s, nameBn: e.target.value } : s) })} />
-                    <span className="text-xs text-gray-400 font-mono w-32 truncate">{sub.value}</span>
-                    <button type="button" onClick={() => setForm({ ...form, subCategories: form.subCategories.filter((_, j) => j !== i) })} className="text-gray-400 hover:text-red-500 px-2">×</button>
+                    <span className="text-xs text-gray-500 font-mono w-32 truncate">{sub.value}</span>
+                    <button type="button" onClick={() => setForm({ ...form, subCategories: form.subCategories.filter((_, j) => j !== i) })} className="text-gray-500 hover:text-red-500 px-2">×</button>
                   </div>
                 ))}
               </div>

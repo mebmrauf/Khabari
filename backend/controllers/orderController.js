@@ -15,6 +15,7 @@ import {
     SERVICE_FEE, POINTS, WHOLE_NUMBER_UNITS, CUSTOMER_CANCELLABLE_STATUSES, CLOSED_ORDER_STATUSES,
 } from "../config/constants.js";
 import { initiateRefund, isRefundAccepted, isPaymentConfigured } from "./paymentController.js";
+import { normalizePhone } from "../middleware/validator.js";
 
 const CUSTOMER_POPULATE = [
     { path: 'store', select: 'storeName phone address' },
@@ -33,7 +34,13 @@ const getFees = (req, res) => {
 
 // Places an order with one shop. Prices come from the shop's inventory, never from the client.
 const placeOrder = asyncHandler(async (req, res) => {
-    const { storeId, items, address, paymentMethod, usePoints, source } = req.body;
+    const { storeId, items, address, paymentMethod, usePoints, source, requestId } = req.body;
+
+    // On a slow network the app may resend the same checkout after a timeout: answer with that order
+    if (requestId) {
+        const existing = await orderModel.findOne({ user: req.user._id, requestId });
+        if (existing) return res.json({ success: true, message: "Order placed", order: existing });
+    }
 
     const store = await storeModel.findOne({ _id: storeId, status: 'Active' });
     if (!store) throw new HttpError(404, "This shop is not available");
@@ -94,6 +101,7 @@ const placeOrder = asyncHandler(async (req, res) => {
         address,
         paymentMethod,
         paymentStatus: paymentMethod === 'COD' ? 'Unpaid' : 'Pending',
+        requestId,
     });
     pushStatus(order, 'Pending');
 
@@ -101,6 +109,11 @@ const placeOrder = asyncHandler(async (req, res) => {
         await order.save();
     } catch (error) {
         if (pointsUsed) await userModel.updateOne({ _id: req.user._id }, { $inc: { points: pointsUsed } });
+        // Two copies of the same checkout arrived together: the other one created the order
+        if (error.code === 11000 && requestId) {
+            const existing = await orderModel.findOne({ user: req.user._id, requestId });
+            if (existing) return res.json({ success: true, message: "Order placed", order: existing });
+        }
         throw error;
     }
 
@@ -147,17 +160,54 @@ const cancelOrder = asyncHandler(async (req, res) => {
 
 // --- Admin ---
 
+const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+// Admin filters. ?q matches a full order id, the customer's email or phone, or a shop name; each is
+// an indexed lookup (order id, user email/phone, then orders by user or store), never a scan of orders.
+const adminOrderFilter = async (query) => {
+    const filter = {};
+    if (query.status) filter.status = String(query.status);
+    if (query.paymentStatus) filter.paymentStatus = String(query.paymentStatus);
+    const q = String(query.q || '').trim();
+    if (!q) return filter;
+    if (/^[0-9a-f]{24}$/i.test(q)) return { ...filter, _id: q };
+    const [users, stores] = await Promise.all([
+        userModel.find({ $or: [{ email: q.toLowerCase() }, { phone: normalizePhone(q) }] }).select('_id').limit(20),
+        storeModel.find({ storeName: new RegExp(escapeRegex(q), 'i') }).select('_id').limit(20),
+    ]);
+    return { ...filter, $or: [{ user: { $in: users.map(u => u._id) } }, { store: { $in: stores.map(s => s._id) } }] };
+};
+
 const allOrders = asyncHandler(async (req, res) => {
     const pagination = getPagination(req.query, { defaultLimit: 50, maxLimit: 200 });
-    const filter = {};
-    if (req.query.status) filter.status = String(req.query.status);
-    if (req.query.paymentStatus) filter.paymentStatus = String(req.query.paymentStatus);
+    const filter = await adminOrderFilter(req.query);
 
     const [orders, total] = await Promise.all([
         orderModel.find(filter).populate(ADMIN_POPULATE).sort({ createdAt: -1 }).skip(pagination.skip).limit(pagination.limit),
         orderModel.countDocuments(filter),
     ]);
     res.json({ success: true, orders, pagination: paginationMeta(total, pagination) });
+});
+
+// Orders as CSV for accounting, with the same filters as the list. Rows are streamed from a cursor,
+// so memory stays flat however many orders match.
+// shortcut: capped at 50,000 rows per file; export month by month (or move to a reporting database) beyond that
+const csvCell = (value) => `"${String(value ?? '').replace(/"/g, '""')}"`;
+const exportOrders = asyncHandler(async (req, res) => {
+    const filter = await adminOrderFilter(req.query);
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="khabari-orders-${new Date().toISOString().slice(0, 10)}.csv"`);
+    // Byte-order mark so Excel opens Bangla text correctly
+    res.write('\uFEFF' + ['Order', 'Placed', 'Status', 'Shop', 'Customer', 'Phone', 'Payment', 'Payment status', 'Items', 'Delivery fee', 'Service fee', 'Points discount', 'Total', 'Refund due', 'Delivered'].join(',') + '\n');
+    const cursor = orderModel.find(filter).populate(ADMIN_POPULATE).sort({ createdAt: -1 }).limit(50_000).lean().cursor();
+    for await (const o of cursor) {
+        res.write([
+            orderRef(o), o.createdAt?.toISOString(), o.status, o.store?.storeName, o.user?.name, o.address?.phone,
+            o.paymentMethod, o.paymentStatus, o.itemsTotal, o.deliveryFee, o.serviceFee, o.pointsDiscount, o.totalAmount, o.refundDue,
+            o.deliveredAt?.toISOString() || '',
+        ].map(csvCell).join(',') + '\n');
+    }
+    res.end();
 });
 
 // Admin override, e.g. to cancel a stuck order or resolve a dispute
@@ -235,4 +285,4 @@ const markRefunded = asyncHandler(async (req, res) => {
     res.json({ success: true, message: gatewayResult ? "Refund initiated with payment gateway" : "Refund recorded", order: updated, gateway: gatewayResult });
 });
 
-export { getFees, placeOrder, userOrders, cancelOrder, allOrders, adminUpdateStatus, markRefunded };
+export { getFees, placeOrder, userOrders, cancelOrder, allOrders, exportOrders, adminUpdateStatus, markRefunded };

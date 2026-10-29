@@ -1,6 +1,6 @@
 "use client";
 import { useT, useCatalogue } from "../../i18n";
-import { useContext, useEffect, useMemo, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "react-toastify";
 import axiosInstance from "../../utils/axiosInstance";
@@ -48,19 +48,26 @@ export default function Products() {
     }
   }, []);
 
-  const { data: products = [], isLoading } = useQuery({
-    queryKey: ["adminProducts"],
-    queryFn: async () => (await axiosInstance.get("/api/product/list", { params: { limit: 500 } })).data.products as Product[],
+  // Searched and paged on the server: loading everything and filtering here silently hid products past 500
+  const [query, setQuery] = useState("");
+  const [page, setPage] = useState(1);
+  useEffect(() => {
+    const timer = setTimeout(() => { setQuery(search.trim()); setPage(1); }, 300);
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  const { data, isLoading, isError, error } = useQuery({
+    queryKey: ["adminProducts", query, categoryFilter, page],
+    queryFn: async () => (await axiosInstance.get("/api/product/list", { params: { q: query || undefined, category: categoryFilter || undefined, page, limit: 50 } })).data as { products: Product[]; pagination: { pages: number; total: number } },
   });
+  const visible = data?.products || [];
+  const pages = data?.pagination.pages || 1;
 
   const { data: categories = [] } = useQuery({
     queryKey: ["categories"],
     queryFn: async () => (await axiosInstance.get("/api/category/list")).data.categories as Category[],
   });
 
-  const visible = useMemo(() => products.filter(p =>
-    (!categoryFilter || p.category === categoryFilter) && `${p.name} ${p.nameBn || ""}`.toLowerCase().includes(search.toLowerCase())
-  ), [products, categoryFilter, search]);
 
   const categoryName = (value: string) => (() => { const category = categories.find(c => c.value === value); return category ? name(category) : value; })();
 
@@ -126,19 +133,19 @@ export default function Products() {
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
-        <h1 className="text-2xl font-bold text-gray-900"> {t("Products")} <span className="text-gray-400 text-lg">({products.length})</span></h1>
+        <h1 className="text-2xl font-bold text-gray-900"> {t("Products")} <span className="text-gray-500 text-lg">({data?.pagination.total ?? 0})</span></h1>
         <button onClick={() => setForm(EMPTY_FORM)} className="btn-primary"> {t("+ Add Product")} </button>
       </div>
 
       <div className="flex flex-wrap gap-3 mb-6">
         <input value={search} onChange={e => setSearch(e.target.value)} placeholder={t("Search products...")} className="input-field max-w-xs" />
-        <select value={categoryFilter} onChange={e => setCategoryFilter(e.target.value)} className="input-field max-w-xs">
+        <select value={categoryFilter} onChange={e => { setCategoryFilter(e.target.value); setPage(1); }} className="input-field max-w-xs">
           <option value=""> {t("All categories")} </option>
           {categories.map(c => <option key={c._id} value={c.value}>{name(c)}</option>)}
         </select>
       </div>
 
-      {isLoading ? <p className="text-gray-500"> {t("Loading products...")} </p> : (
+      {isLoading ? <p className="text-gray-500"> {t("Loading products...")} </p> : isError ? <p className="text-red-700">{getErrorMessage(error)}</p> : (
         <div className="bg-white rounded-2xl border border-gray-200 overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead className="bg-gray-50 border-b border-gray-200 font-semibold text-gray-600">
@@ -162,7 +169,7 @@ export default function Products() {
                       </div>
                     </div>
                   </td>
-                  <td className="p-4 text-gray-600">{categoryName(p.category)}<br /><span className="text-xs text-gray-400">{(() => { const sub = categories.find(c => c.value === p.category)?.subCategories.find(s => s.value === p.subCategory); return sub ? name(sub) : p.subCategory; })()}</span></td>
+                  <td className="p-4 text-gray-600">{categoryName(p.category)}<br /><span className="text-xs text-gray-500">{(() => { const sub = categories.find(c => c.value === p.category)?.subCategories.find(s => s.value === p.subCategory); return sub ? name(sub) : p.subCategory; })()}</span></td>
                   <td className="p-4 font-semibold">~{currency}{p.price} / {t(p.unit)}</td>
                   <td className="p-4 text-gray-600">{(p.aliases || []).join(", ") || "—"}</td>
                   <td className="p-4 space-x-3 whitespace-nowrap">
@@ -179,6 +186,13 @@ export default function Products() {
           </table>
         </div>
       )}
+      {pages > 1 && (
+        <div className="flex items-center justify-center gap-4 mt-4">
+          <button disabled={page <= 1} onClick={() => setPage(page - 1)} className="px-4 py-2 rounded-lg border bg-white disabled:opacity-40"> {t("← Prev")} </button>
+          <span className="text-sm text-gray-500"> {t(`Page ${page} of ${pages}`)}</span>
+          <button disabled={page >= pages} onClick={() => setPage(page + 1)} className="px-4 py-2 rounded-lg border bg-white disabled:opacity-40"> {t("Next →")} </button>
+        </div>
+      )}
 
       {form && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4" onClick={() => setForm(null)}>
@@ -193,7 +207,7 @@ export default function Products() {
                   const preview = file ? URL.createObjectURL(file) : form.existingImages[i];
                   return (
                     <label key={field} className="w-20 h-20 rounded-xl border-2 border-dashed border-gray-300 flex items-center justify-center overflow-hidden cursor-pointer hover:border-orange-400">
-                      {preview ? <img src={preview} alt="" className="w-full h-full object-cover" /> : <span className="text-gray-400 text-2xl">+</span>}
+                      {preview ? <img src={preview} alt="" className="w-full h-full object-cover" /> : <span className="text-gray-500 text-2xl">+</span>}
                       <input type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" hidden onChange={e => {
                         const picked = e.target.files?.[0] || null;
                         if (picked && picked.size > 5 * 1024 * 1024) return toast.error(t("Images must be 5 MB or smaller"));

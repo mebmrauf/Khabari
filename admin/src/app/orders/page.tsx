@@ -1,7 +1,7 @@
 "use client";
 import { useT, useLocale } from "../../i18n";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import axiosInstance from "../../utils/axiosInstance";
 import { toast } from "react-toastify";
@@ -20,13 +20,37 @@ export default function Orders() {
   const [page, setPage] = useState(1);
   const [statusFilter, setStatusFilter] = useState("");
   const [paymentFilter, setPaymentFilter] = useState("");
+  const [search, setSearch] = useState("");
+  const [query, setQuery] = useState("");
+  const [exporting, setExporting] = useState(false);
+
+  useEffect(() => {
+    const timer = setTimeout(() => { setQuery(search.trim()); setPage(1); }, 400);
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  const filters = { status: statusFilter || undefined, paymentStatus: paymentFilter || undefined, q: query || undefined };
+
+  // The export needs the admin's login, so it's fetched here and handed to the browser as a file
+  const exportCsv = async () => {
+    setExporting(true);
+    try {
+      const res = await axiosInstance.get("/api/admin/orders/export", { params: filters, responseType: "blob", timeout: 120000 });
+      const url = URL.createObjectURL(res.data);
+      const link = Object.assign(document.createElement("a"), { href: url, download: `khabari-orders-${new Date().toISOString().slice(0, 10)}.csv` });
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      toast.error(getErrorMessage(err));
+    } finally {
+      setExporting(false);
+    }
+  };
 
   const { data, isLoading, isError, error } = useQuery({
-    queryKey: ["adminOrders", page, statusFilter, paymentFilter],
+    queryKey: ["adminOrders", page, statusFilter, paymentFilter, query],
     queryFn: async () => {
-      const response = await axiosInstance.get("/api/admin/orders", {
-        params: { page, limit: PAGE_SIZE, status: statusFilter || undefined, paymentStatus: paymentFilter || undefined },
-      });
+      const response = await axiosInstance.get("/api/admin/orders", { params: { page, limit: PAGE_SIZE, ...filters } });
       return response.data as { orders: Order[]; pagination: { pages: number; total: number } };
     },
   });
@@ -62,8 +86,9 @@ export default function Orders() {
   return (
     <div className="animate-fade-in w-full">
       <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
-        <h1 className="text-2xl font-bold text-gray-800 tracking-tight"> {t("Orders")} <span className="text-gray-400 text-lg">({data?.pagination.total || 0})</span></h1>
+        <h1 className="text-2xl font-bold text-gray-800 tracking-tight"> {t("Orders")} <span className="text-gray-500 text-lg">({data?.pagination.total || 0})</span></h1>
         <div className="flex flex-wrap gap-2">
+          <input value={search} onChange={e => setSearch(e.target.value)} aria-label={t("Search orders")} placeholder={t("Order ID, customer email or phone, shop")} className="p-2 text-sm bg-white border border-slate-200 rounded-lg min-w-[16rem]" />
           <select value={statusFilter} onChange={e => { setStatusFilter(e.target.value); setPage(1); }} className="p-2 text-sm font-semibold bg-white border border-slate-200 rounded-lg">
             <option value=""> {t("All statuses")} </option>
             {ORDER_STATUSES.map(s => <option key={s} value={s}>{t(s)}</option>)}
@@ -72,6 +97,9 @@ export default function Orders() {
             <option value=""> {t("All payments")} </option>
             {PAYMENT_STATUSES.map(s => <option key={s} value={s}>{t(s)}</option>)}
           </select>
+          <button onClick={exportCsv} disabled={exporting} className="px-3 py-2 text-sm font-semibold rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-50">
+            {t(exporting ? "Exporting..." : "Export CSV")}
+          </button>
         </div>
       </div>
 
@@ -81,7 +109,7 @@ export default function Orders() {
             <div className="min-w-0 space-y-1 text-sm text-gray-600">
               <p className="font-semibold text-gray-800">
                 <span className="font-mono">{shortId(order._id)}</span> · <Store className="inline w-4 h-4 text-gray-500 -mt-0.5" aria-hidden /> {order.store?.storeName || t("Deleted shop")}
-                <span className="ml-2 text-xs text-gray-400">{new Date(order.createdAt).toLocaleString(locale)}</span>
+                <span className="ml-2 text-xs text-gray-500">{new Date(order.createdAt).toLocaleString(locale)}</span>
               </p>
               <p><b className="text-gray-800">{order.address.fullName}</b> · {order.address.phone} {order.user?.email ? `· ${order.user.email}` : ""}</p>
               <p>{formatAddress(order.address)}</p>
@@ -91,10 +119,10 @@ export default function Orders() {
                 <summary className="cursor-pointer text-orange-600 font-semibold">{order.items.length}  {t("item(s) · history")} </summary>
                 <ul className="mt-2 space-y-0.5">
                   {order.items.map((item, i) => (
-                    <li key={i} className={item.unavailable ? "line-through text-gray-400" : ""}>{item.nameBn && locale.startsWith("bn") ? item.nameBn : item.name} · {item.quantity} {t(item.unit)} × {money(item.price)} = {money(item.lineTotal)}</li>
+                    <li key={i} className={item.unavailable ? "line-through text-gray-500" : ""}>{item.nameBn && locale.startsWith("bn") ? item.nameBn : item.name} · {item.quantity} {t(item.unit)} × {money(item.price)} = {money(item.lineTotal)}</li>
                   ))}
                 </ul>
-                <ul className="mt-2 text-xs text-gray-400 space-y-0.5">
+                <ul className="mt-2 text-xs text-gray-500 space-y-0.5">
                   {order.statusHistory.map((h, i) => <li key={i}>{new Date(h.at).toLocaleString(locale)} · {t(h.status)}{h.note ? ` — ${h.note}` : ""}</li>)}
                 </ul>
               </details>

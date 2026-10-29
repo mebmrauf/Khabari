@@ -32,6 +32,8 @@ const orderSchema = new mongoose.Schema({
     user: { type: mongoose.Schema.Types.ObjectId, ref: 'user', required: true },
     store: { type: mongoose.Schema.Types.ObjectId, ref: 'store', required: true },
     source: { type: String, enum: ['shop', 'grocery-list'], default: 'shop' },
+    // Sent by the app with each checkout; a resend after a timeout returns this order instead of a second one
+    requestId: { type: String },
     items: { type: [orderItemSchema], required: true },
     itemsTotal: { type: Number, required: true },
     deliveryFee: { type: Number, required: true },
@@ -76,6 +78,7 @@ const orderSchema = new mongoose.Schema({
 }, { timestamps: true, optimisticConcurrency: true });
 
 orderSchema.index({ user: 1, createdAt: -1 });
+orderSchema.index({ user: 1, requestId: 1 }, { unique: true, partialFilterExpression: { requestId: { $type: 'string' } } });
 orderSchema.index({ store: 1, status: 1, createdAt: -1 });
 orderSchema.index({ store: 1, status: 1, deliveredAt: -1 });
 orderSchema.index({ rider: 1, status: 1 });

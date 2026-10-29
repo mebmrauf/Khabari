@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 import userModel from "../models/userModel.js";
@@ -9,7 +10,8 @@ import HttpError from "../utils/httpError.js";
 import { getPagination, paginationMeta } from "../utils/paginate.js";
 import { issueCode, consumeCode } from "../utils/verification.js";
 import { emails } from "../utils/mailer.js";
-import { ENV_ADMIN_ID } from "../middleware/adminAuth.js";
+import { ENV_ADMIN_ID, adminSecret } from "../middleware/adminAuth.js";
+import { ACCOUNT_SUSPENDED } from "../middleware/auth.js";
 
 const TOKEN_TTL = process.env.JWT_EXPIRES_IN || '7d';
 
@@ -53,6 +55,7 @@ const loginUser = asyncHandler(async (req, res) => {
     const user = await userModel.findOne({ email });
     const isMatch = user ? await bcrypt.compare(password, user.password) : false;
     if (!isMatch) throw new HttpError(401, INVALID_CREDENTIALS);
+    if (user.suspended) throw new HttpError(403, ACCOUNT_SUSPENDED);
 
     if (req.headers['accept-language'] && user.preferredLanguage !== req.lang) {
         user.preferredLanguage = req.lang;
@@ -127,19 +130,30 @@ const resetPassword = asyncHandler(async (req, res) => {
     res.json({ success: true, message: "Password updated. You can log in now.", token: createToken(user), user: publicUser(user) });
 });
 
+// Constant-time comparison, so response timing doesn't reveal how much of a guess was right
+const sameText = (a, b) => crypto.timingSafeEqual(
+    crypto.createHash('sha256').update(String(a)).digest(),
+    crypto.createHash('sha256').update(String(b)).digest(),
+);
+
 // Route for admin login: only the account configured in .env
 const adminLogin = asyncHandler(async (req, res) => {
     const { email, password } = req.body;
     const adminEmail = process.env.ADMIN_EMAIL?.toLowerCase();
     const stored = process.env.ADMIN_PASSWORD;
 
+    const hashed = stored?.startsWith('$2');
+    // A plain-text admin password is only for development; in production it must be a bcrypt hash
+    if (stored && !hashed && process.env.NODE_ENV === 'production') {
+        console.error('ADMIN_PASSWORD must be a bcrypt hash in production. Admin login is disabled. See backend/.env.example.');
+        throw new HttpError(503, 'Admin login is not set up correctly');
+    }
     if (adminEmail && stored && email === adminEmail) {
-        // ADMIN_PASSWORD may be a bcrypt hash (recommended) or plain text
-        const isMatch = stored.startsWith('$2') ? await bcrypt.compare(password, stored) : password === stored;
+        const isMatch = hashed ? await bcrypt.compare(password, stored) : sameText(password, stored);
         if (isMatch) {
             const token = jwt.sign(
                 { id: ENV_ADMIN_ID, email: process.env.ADMIN_EMAIL, role: 'admin' },
-                process.env.JWT_SECRET,
+                adminSecret(),
                 { expiresIn: process.env.ADMIN_JWT_EXPIRES_IN || '12h' }
             );
             return res.json({ success: true, token });
