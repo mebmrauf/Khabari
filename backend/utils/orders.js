@@ -79,6 +79,7 @@ export const notifyCustomer = async (req, order, message, { email = false } = {}
 // Shared by shop and rider: closes a delivered order and settles the money side
 export const markDelivered = async (req, order) => {
     pushStatus(order, 'Delivered');
+    order.deliveredAt = new Date();
     if (order.paymentMethod === 'COD') {
         order.paymentStatus = 'Paid';
         order.paidAt = new Date();

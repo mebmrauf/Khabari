@@ -57,6 +57,8 @@ const orderSchema = new mongoose.Schema({
     // Other checkout sessions for this order that were also paid; their money is added to refundDue once
     duplicateTranIds: { type: [String], default: [] },
     paidAt: { type: Date },
+    // When it was delivered (updatedAt changes later, e.g. when a rider's cash is settled)
+    deliveredAt: { type: Date },
     // Amount to send back to an online payer (rejection, cancellation, unavailable items)
     refundDue: { type: Number, default: 0 },
     bankTranId: { type: String, default: '' },
@@ -75,8 +77,11 @@ const orderSchema = new mongoose.Schema({
 
 orderSchema.index({ user: 1, createdAt: -1 });
 orderSchema.index({ store: 1, status: 1, createdAt: -1 });
+orderSchema.index({ store: 1, status: 1, deliveredAt: -1 });
 orderSchema.index({ rider: 1, status: 1 });
 orderSchema.index({ transactionId: 1 });
+// Finds unpaid online orders to expire without scanning all orders
+orderSchema.index({ createdAt: 1 }, { partialFilterExpression: { paymentMethod: 'Online', status: 'Pending' } });
 
 const orderModel = mongoose.models.order || mongoose.model('order', orderSchema);
 export default orderModel;

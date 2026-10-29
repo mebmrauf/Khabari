@@ -8,7 +8,7 @@ import {
     validateRequest, registerSchema, loginSchema, codeSchema, forgotPasswordSchema, resetPasswordSchema,
     profileUpdateSchema, changeEmailSchema, changePasswordSchema,
 } from '../middleware/validator.js';
-import { authLimiter, emailLimiter, accountLimiter, resendLimiter, credentialLimiter } from '../middleware/rateLimits.js';
+import { authLimiter, emailLimiter, accountLimiter, resendLimiter, credentialLimiter, resetCodeDailyLimiter, verifyCodeDailyLimiter } from '../middleware/rateLimits.js';
 import authUser from '../middleware/auth.js';
 
 const userRouter = express.Router();
@@ -17,10 +17,10 @@ userRouter.post('/register', authLimiter, validateRequest(registerSchema), regis
 userRouter.post('/login', authLimiter, credentialLimiter, validateRequest(loginSchema), loginUser);
 userRouter.post('/admin', authLimiter, credentialLimiter, validateRequest(loginSchema), adminLogin);
 
-userRouter.post('/verify-email', authUser, accountLimiter, validateRequest(codeSchema), verifyEmail);
+userRouter.post('/verify-email', authUser, accountLimiter, verifyCodeDailyLimiter, validateRequest(codeSchema), verifyEmail);
 userRouter.post('/resend-verification', authUser, resendLimiter, resendVerification);
 userRouter.post('/forgot-password', authLimiter, emailLimiter, validateRequest(forgotPasswordSchema), forgotPassword);
-userRouter.post('/reset-password', authLimiter, credentialLimiter, validateRequest(resetPasswordSchema), resetPassword);
+userRouter.post('/reset-password', authLimiter, credentialLimiter, resetCodeDailyLimiter, validateRequest(resetPasswordSchema), resetPassword);
 
 userRouter.get('/profile', authUser, getUserProfile);
 userRouter.put('/profile', authUser, validateRequest(profileUpdateSchema), updateUserProfile);

@@ -3,6 +3,7 @@ import { z } from 'zod';
 import {
     RECIPE_STATUSES, MEAL_TYPES, ORDER_STATUSES, PRODUCT_UNITS, PAYMENT_METHODS, SHOP_PROGRESS_STATUSES,
 } from '../config/constants.js';
+import { removeUploads } from './errorHandler.js';
 
 // Validates req.body against a zod schema and replaces it with the parsed (stripped, coerced) value
 export const validateRequest = (schema) => (req, res, next) => {
@@ -36,6 +37,7 @@ export const validateRequest = (schema) => (req, res, next) => {
         const fullPath = first.path.join('.');
         const lastPart = first.path[first.path.length - 1];
         const label = req.lang === 'bn' ? (labels[fullPath] || labels[lastPart] || labels[first.path[0]] || 'তথ্য') : field;
+        removeUploads(req);
         return res.status(400).json({
             success: false,
             message: field ? `${label}: ${localizedIssue(first)}` : localizedIssue(first),

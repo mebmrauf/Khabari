@@ -306,9 +306,16 @@ const getStats = asyncHandler(async (req, res) => {
     const startOfToday = new Date(new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dhaka' }).format(new Date()) + 'T00:00:00+06:00');
     const weekAgo = new Date(startOfToday.getTime() - 6 * 86400000);
 
+    // Delivered since a date. Orders delivered before deliveredAt existed fall back to updatedAt.
+    const deliveredSince = (since) => ({
+        store: store._id,
+        status: 'Delivered',
+        $or: [{ deliveredAt: { $gte: since } }, { deliveredAt: { $exists: false }, updatedAt: { $gte: since } }],
+    });
+
     // Shop earnings = items + delivery fee (the service fee and points discount are the platform's)
     const sales = (since) => orderModel.aggregate([
-        { $match: { store: store._id, status: 'Delivered', updatedAt: { $gte: since } } },
+        { $match: deliveredSince(since) },
         { $group: { _id: null, revenue: { $sum: { $add: ['$itemsTotal', '$deliveryFee'] } }, orders: { $sum: 1 } } },
     ]);
     const [today, week, pending, topItems] = await Promise.all([
@@ -316,7 +323,7 @@ const getStats = asyncHandler(async (req, res) => {
         sales(weekAgo),
         orderModel.countDocuments({ store: store._id, status: 'Pending', ...SHOP_VISIBLE }),
         orderModel.aggregate([
-            { $match: { store: store._id, status: 'Delivered', updatedAt: { $gte: weekAgo } } },
+            { $match: deliveredSince(weekAgo) },
             { $unwind: '$items' },
             { $match: { 'items.unavailable': false } },
             { $group: { _id: '$items.name', quantity: { $sum: '$items.quantity' }, unit: { $first: '$items.unit' }, nameBn: { $first: '$items.nameBn' }, revenue: { $sum: '$items.lineTotal' } } },

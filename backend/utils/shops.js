@@ -29,8 +29,17 @@ export const storePoint = (store) => ({ lat: store.location.coordinates[1], lng:
 export const deliversTo = (store, location) =>
     Boolean(location) && distanceKm(storePoint(store), location) <= store.deliveryRadiusKm;
 
-// Active shops whose own delivery radius covers the location, nearest first
-export const findDeliveringStores = async (location, { select } = {}) => {
+// Only what shop lists show. Reviews, verification documents and the full inventory stay in the
+// database: loading them for every shop within 15 km would be megabytes per request in dense areas.
+const LIST_FIELDS = {
+    storeName: 1, phone: 1, address: 1, location: 1, deliveryRadiusKm: 1, deliveryFee: 1, minOrder: 1,
+    openTime: 1, closeTime: 1, acceptingOrders: 1, photos: 1, rating: 1,
+    reviewCount: { $size: { $ifNull: ['$reviews', []] } },
+};
+
+// Active shops whose own delivery radius covers the location, nearest first.
+// `fields` adds to the projection, e.g. the part of the inventory the caller needs.
+export const findDeliveringStores = async (location, fields = {}) => {
     const stores = await storeModel.find({
         status: 'Active',
         location: {
@@ -39,7 +48,7 @@ export const findDeliveringStores = async (location, { select } = {}) => {
                 $maxDistance: MAX_SHOP_SEARCH_KM * 1000,
             },
         },
-    }).select(select);
+    }, { ...LIST_FIELDS, ...fields }).lean();
 
     return stores
         .map(store => ({ store, distanceKm: Math.round(distanceKm(storePoint(store), location) * 10) / 10 }))
@@ -62,6 +71,6 @@ export const publicStore = (store, extra = {}) => ({
     isOpen: isOpenNow(store),
     photos: store.photos,
     rating: store.rating,
-    reviewCount: store.reviews?.length || 0,
+    reviewCount: store.reviewCount ?? store.reviews?.length ?? 0,
     ...extra,
 });

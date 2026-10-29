@@ -35,20 +35,32 @@ const setupSocket = (server) => {
         socket.join(user._id.toString());
 
         // Whoever is delivering an order (its rider, or the shopkeeper when there is no rider)
-        // shares their location; it only reaches that order's customer
+        // shares their location; it only reaches that order's customer.
+        // One update every 3 s per connection is plenty for a map, and who may send for an order is
+        // remembered for a minute, so thousands of riders don't cost 1-2 database queries per GPS fix.
+        let lastUpdateAt = 0;
+        const recipients = new Map(); // orderId -> { customer, until }
         socket.on('driverLocationUpdate', async (data) => {
             try {
+                const now = Date.now();
+                if (now - lastUpdateAt < 3000) return;
                 const { orderId, lat, lng } = data || {};
                 if (!['delivery', 'shopkeeper'].includes(user.role) || !mongoose.isValidObjectId(orderId)) return;
                 if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return;
+                lastUpdateAt = now;
 
-                const order = await orderModel.findOne({ _id: orderId, status: 'Out for Delivery' }).select('user rider store');
-                if (!order) return;
-                const isRider = order.rider && order.rider.equals(user._id);
-                const isShopkeeperDelivering = !order.rider && await storeModel.exists({ _id: order.store, shopkeeper: user._id });
-                if (!isRider && !isShopkeeperDelivering) return;
+                let recipient = recipients.get(orderId);
+                if (!recipient || recipient.until < now) {
+                    const order = await orderModel.findOne({ _id: orderId, status: 'Out for Delivery' }).select('user rider store');
+                    if (!order) return recipients.delete(orderId);
+                    const isRider = order.rider && order.rider.equals(user._id);
+                    const isShopkeeperDelivering = !order.rider && await storeModel.exists({ _id: order.store, shopkeeper: user._id });
+                    if (!isRider && !isShopkeeperDelivering) return recipients.delete(orderId);
+                    recipient = { customer: order.user.toString(), until: now + 60_000 };
+                    recipients.set(orderId, recipient);
+                }
 
-                io.to(order.user.toString()).emit('locationUpdate', { orderId, lat, lng });
+                io.to(recipient.customer).emit('locationUpdate', { orderId, lat, lng });
             } catch (error) {
                 console.error('driverLocationUpdate failed:', error.message);
             }
