@@ -17,6 +17,8 @@ const orderItemSchema = new mongoose.Schema({
     orderedLineTotal: { type: Number },
     // Name of the product this one replaced (out of stock)
     replacedFrom: { type: String, default: '' },
+    // This item's own out-of-stock choice; the order's ifMissing applies when not set
+    ifMissing: { type: String, enum: IF_MISSING },
 }, { _id: false });
 
 const addressSchema = new mongoose.Schema({
@@ -58,6 +60,9 @@ const orderSchema = new mongoose.Schema({
     }],
     shopNote: { type: String, default: '' },
     ifMissing: { type: String, enum: IF_MISSING, default: 'call' },
+    // The customer asked to see the items before they're packed; the shop's photos
+    wantsPhoto: { type: Boolean, default: false },
+    packingPhotos: { type: [String], default: [] },
 
     paymentMethod: { type: String, enum: PAYMENT_METHODS, required: true },
     paymentStatus: { type: String, enum: PAYMENT_STATUSES, default: 'Unpaid' },
@@ -77,6 +82,10 @@ const orderSchema = new mongoose.Schema({
     refundTransId: { type: String, default: '' },
     // Refunds SSLCommerz accepted but the bank hasn't completed; checked by utils/refundCheck.js
     refundChecks: [{ ref: { type: String, required: true }, amount: { type: Number, required: true }, _id: false }],
+
+    // 4 digits the customer tells whoever delivers; never sent to the shop or rider (select: false)
+    deliveryCode: { type: String, select: false },
+    codeAttempts: { type: Number, default: 0 },
 
     rider: { type: mongoose.Schema.Types.ObjectId, ref: 'user', default: null },
     // Cash collected by a rider and handed over to the shopkeeper
