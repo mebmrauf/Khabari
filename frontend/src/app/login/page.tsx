@@ -7,7 +7,7 @@ import Link from "next/link";
 import { getErrorMessage } from "../../utils/errors";
 import { Eye, EyeOff } from "lucide-react";
 import { useT } from "../../i18n";
-import { nextPath } from "../../utils/next";
+import { nextPath, returnHref } from "../../utils/next";
 
 export default function Login() {
   const [mode, setMode] = useState<"login" | "signup">("login");
@@ -36,10 +36,14 @@ export default function Login() {
       const res = await axiosInstance.post(endpoint, payload);
       if (res.data.success) {
         login(res.data.token, res.data.user);
-        // Verification no longer blocks anything right away (cash on delivery works without it),
-        // so new users carry on where they were; the banner asks for the code.
-        toast.success(mode === "signup" ? res.data.message : t("auth.welcome"));
-        navigate.push(nextPath());
+        if (mode === "signup") {
+          // The code was just emailed: ask for it now, then carry on to where the user was going
+          toast.success(res.data.message);
+          navigate.push(returnHref("/verify-email", nextPath()));
+        } else {
+          toast.success(t("auth.welcome"));
+          navigate.push(nextPath());
+        }
       } else {
         toast.error(res.data.message || t("auth.failed"));
       }

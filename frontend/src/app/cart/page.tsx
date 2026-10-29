@@ -88,8 +88,8 @@ export default function CartPage() {
       toast.info(t("cart.loginFirst"));
       return router.push(returnHref("/login"));
     }
-    // Cash on delivery works before the email is verified; paying online doesn't
-    if (paymentMethod === "Online" && !user?.emailVerified) {
+    // Every order needs a verified email; the code screen brings the customer back here, cart intact
+    if (!user?.emailVerified) {
       toast.info(t("cart.verifyFirst"));
       return router.push(returnHref("/verify-email"));
     }
