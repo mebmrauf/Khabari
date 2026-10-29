@@ -289,6 +289,7 @@ export const placeOrderSchema = z.object({
     items: z.array(z.object({
         productId: objectId,
         quantity: z.coerce.number().positive().max(1000),
+        ifMissing: z.enum(IF_MISSING).optional(),
     })).min(1, "Your cart is empty").max(200),
     address: orderAddressSchema,
     paymentMethod: z.enum(PAYMENT_METHODS),
@@ -297,6 +298,7 @@ export const placeOrderSchema = z.object({
     // Idempotency key from the app (see placeOrder)
     requestId: z.string().trim().min(8).max(64).optional(),
     ifMissing: z.enum(IF_MISSING).default('call'),
+    wantsPhoto: z.boolean().default(false),
 });
 
 export const orderIdSchema = z.object({ orderId: objectId });
@@ -406,9 +408,13 @@ export const rejectOrderSchema = z.object({
     reason: text(300, 'Reason'),
 });
 
+// The customer's delivery code, needed to mark an order delivered
+const deliveryCode = z.string().trim().max(8).optional();
+
 export const shopOrderStatusSchema = z.object({
     orderId: objectId,
     status: z.enum(SHOP_PROGRESS_STATUSES),
+    code: deliveryCode,
 });
 
 export const assignRiderSchema = z.object({
@@ -420,7 +426,10 @@ export const assignRiderSchema = z.object({
 export const riderStatusSchema = z.object({
     orderId: objectId,
     status: z.enum(['Out for Delivery', 'Delivered']),
+    code: deliveryCode,
 });
+
+export const storeVerifySchema = z.object({ id: objectId, verified: z.boolean() });
 
 export const reviewSchema = z.object({
     storeId: objectId,

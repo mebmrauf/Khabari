@@ -56,7 +56,7 @@ const settle = async (req, complaintId, scope, { amount, reply, by }) => {
             { _id: found._id, status: { $in: UNSETTLED } },
             { $set: {
                 status: amount > 0 ? 'Resolved' : 'Rejected', refundAmount: round2(amount), resolvedBy: by, resolvedAt: new Date(),
-                ...(by === 'shop' ? { shopReply: reply } : { adminNote: reply }),
+                ...(by === 'shop' ? { shopReply: reply, shopRespondedAt: new Date() } : { adminNote: reply }),
             } },
             { new: true, session },
         );
@@ -109,7 +109,7 @@ const shopReply = asyncHandler(async (req, res) => {
     if (!reply) throw new HttpError(400, "Write a reply for the customer");
     const complaint = await complaintModel.findOneAndUpdate(
         { _id: complaintId, store: store._id, status: 'Open' },
-        { $set: { status: 'Shop replied', shopReply: reply } },
+        { $set: { status: 'Shop replied', shopReply: reply, shopRespondedAt: new Date() } },
         { new: true },
     );
     if (!complaint) throw new HttpError(409, "This complaint was already answered");
@@ -133,6 +133,29 @@ const adminComplaints = asyncHandler(async (req, res) => {
     res.json({ success: true, complaints, pagination: paginationMeta(total, pagination) });
 });
 
+// Admin: how each shop handles complaints over the last 90 days, slowest first.
+// "Late" means not answered within an hour (counting ones still unanswered after an hour).
+const REPLY_DUE_MS = 60 * 60 * 1000;
+const complaintStatsByShop = asyncHandler(async (req, res) => {
+    const since = new Date(Date.now() - 90 * 24 * 3600 * 1000);
+    const late = { $cond: [{ $gt: [{ $subtract: [{ $ifNull: ['$shopRespondedAt', '$$NOW'] }, '$createdAt'] }, REPLY_DUE_MS] }, 1, 0] };
+    const stats = await complaintModel.aggregate([
+        { $match: { createdAt: { $gte: since } } },
+        { $group: {
+            _id: '$store',
+            complaints: { $sum: 1 },
+            answered: { $sum: { $cond: [{ $ifNull: ['$shopRespondedAt', false] }, 1, 0] } },
+            late: { $sum: late },
+            replyMinutes: { $avg: { $cond: [{ $ifNull: ['$shopRespondedAt', false] }, { $divide: [{ $subtract: ['$shopRespondedAt', '$createdAt'] }, 60000] }, null] } },
+            refunded: { $sum: '$refundAmount' },
+        } },
+        { $sort: { late: -1, replyMinutes: -1 } },
+        { $limit: 50 },
+        { $lookup: { from: 'stores', localField: '_id', foreignField: '_id', as: 'store', pipeline: [{ $project: { storeName: 1, phone: 1 } }] } },
+    ]);
+    res.json({ success: true, shops: stats.map(s => ({ ...s, store: s.store[0] || null, replyMinutes: s.replyMinutes === null ? null : Math.round(s.replyMinutes) })) });
+});
+
 // Admin: final decision
 const adminDecide = asyncHandler(async (req, res) => {
     const { complaintId, reply, refundAmount } = req.body;
@@ -140,4 +163,4 @@ const adminDecide = asyncHandler(async (req, res) => {
     res.json({ success: true, message: refundAmount > 0 ? "Refund agreed" : "Complaint closed", complaint });
 });
 
-export { createComplaint, shopComplaints, shopReply, adminComplaints, adminDecide };
+export { createComplaint, shopComplaints, shopReply, adminComplaints, adminDecide, complaintStatsByShop };

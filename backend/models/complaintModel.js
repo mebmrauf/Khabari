@@ -14,6 +14,8 @@ const complaintSchema = new mongoose.Schema({
     refundTo: { type: String, default: '' },
     status: { type: String, enum: COMPLAINT_STATUSES, default: 'Open' },
     shopReply: { type: String, default: '' },
+    // When the shop first answered (reply or refund): its reply time is tracked for the admin
+    shopRespondedAt: { type: Date },
     adminNote: { type: String, default: '' },
     refundAmount: { type: Number, default: 0 },
     resolvedBy: { type: String, enum: ['', 'shop', 'admin'], default: '' },
