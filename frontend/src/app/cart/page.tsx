@@ -35,7 +35,7 @@ const PAYMENT_OPTIONS: { value: "COD" | "Online"; icon: typeof Banknote; label: 
 
 export default function CartPage() {
   const router = useRouter();
-  const { token, user, authLoading, fees, cart, setCartQuantity, clearCart, deliveryLocation, setUser } = useContext(ShopContext)!;
+  const { token, user, authLoading, fees, cart, setCartQuantity, clearCart, deliveryLocation, setUser, feesReady } = useContext(ShopContext)!;
 
   const [shop, setShop] = useState<Shop | null>(null);
   const [shopProducts, setShopProducts] = useState<Product[]>([]);
@@ -58,15 +58,25 @@ export default function CartPage() {
   // Load the shop and its current prices
   const cartStoreId = cart?.storeId;
   const addressLocation = address.location;
+  // Moving the pin re-checks delivery and fee; an older, slower answer must not overwrite a newer one
   useEffect(() => {
     if (!cartStoreId) return;
-    axiosInstance.get(`/api/stores/${cartStoreId}`, { params: addressLocation || {} })
+    const request = new AbortController();
+    axiosInstance.get(`/api/stores/${cartStoreId}`, { params: addressLocation || {}, signal: request.signal })
       .then(res => setShop(res.data.store))
-      .catch(() => setShop(null));
-    axiosInstance.get("/api/product/list", { params: { storeId: cartStoreId, limit: 500 } })
-      .then(res => setShopProducts(res.data.products))
-      .catch(() => setShopProducts([]));
+      .catch(() => { if (!request.signal.aborted) setShop(null); });
+    return () => request.abort();
   }, [cartStoreId, addressLocation]);
+
+  // Prices don't depend on the pin, so they load once per shop
+  useEffect(() => {
+    if (!cartStoreId) return;
+    const request = new AbortController();
+    axiosInstance.get("/api/product/list", { params: { storeId: cartStoreId, limit: 500 }, signal: request.signal })
+      .then(res => setShopProducts(res.data.products))
+      .catch(() => { if (!request.signal.aborted) setShopProducts([]); });
+    return () => request.abort();
+  }, [cartStoreId]);
 
   const lines = useMemo(() => Object.entries(cart?.items || {}).map(([productId, quantity]) => {
     const product = shopProducts.find(p => p._id === productId);
@@ -81,7 +91,8 @@ export default function CartPage() {
   const pointsDiscount = Math.round(pointsToUse * fees.pointValue * 100) / 100;
   const total = itemsTotal > 0 ? Math.round((itemsTotal + deliveryFee + fees.serviceFee - pointsDiscount) * 100) / 100 : 0;
   const belowMinimum = shop ? itemsTotal < shop.minOrder : false;
-  const cannotOrder = placing || itemsTotal === 0 || belowMinimum || !shop?.isOpen || shop?.deliversHere === false;
+  // Without the fees the total would show less than the server charges
+  const cannotOrder = placing || !feesReady || itemsTotal === 0 || belowMinimum || !shop?.isOpen || shop?.deliversHere === false;
 
   const checkout = async () => {
     if (!token) {
@@ -182,7 +193,7 @@ export default function CartPage() {
                       : <p className="text-sm font-semibold text-red-700">{t("cart.unavailable")}</p>)}
                   </div>
                   <div className="flex items-center gap-3 w-full sm:w-auto justify-between">
-                    {product && <QuantityInput value={quantity} unit={product.unit} label={catalogue.name(product)} onChange={v => setCartQuantity(productId, v)} />}
+                    {product && <QuantityInput value={quantity} unit={product.unit} min={0} label={catalogue.name(product)} onChange={v => setCartQuantity(productId, v)} />}
                     <p className="w-20 text-right font-bold text-stone-900">{money(lineTotal)}</p>
                     <button onClick={() => setCartQuantity(productId, 0)} className="btn-ghost !p-2 !min-h-0" aria-label={t("cart.removeItem", { name: product ? catalogue.name(product) : t("cart.item") })}>
                       <Trash2 className="w-5 h-5" aria-hidden />

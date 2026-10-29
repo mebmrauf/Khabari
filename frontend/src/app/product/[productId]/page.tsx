@@ -1,6 +1,6 @@
 "use client";
 import { useLang } from "../../../i18n";
-import { useContext, useEffect, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import { ShopContext, useProducts } from "../../../context/ShopContext";
@@ -32,9 +32,14 @@ export default function ProductPage() {
   const lang = useLang();
   const catalogue = useCatalogue();
 
+  // The catalogue is refetched in the background (e.g. after switching to bKash and back); only a
+  // different product resets the chosen quantity and photo
+  const shownId = useRef<string | null>(null);
   useEffect(() => {
     const show = (found: Product) => {
       setProduct(found);
+      if (shownId.current === found._id) return;
+      shownId.current = found._id;
       setSelectedImage(found.image?.[0] || "");
       setQuantity(defaultQuantity(found.unit));
     };

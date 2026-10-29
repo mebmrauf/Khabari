@@ -7,6 +7,7 @@ import { useT, type TranslationKey } from "../../i18n";
 import LocationPicker from "../LocationPicker";
 import type { LatLng } from "../../types";
 import type { MyShop } from "./types";
+import { latinDigits } from "../../utils/format";
 
 // Defined outside the form so inputs keep focus while typing. Wraps the input in a <label>
 // unless it holds several controls (opening hours, map).
@@ -40,7 +41,7 @@ export default function SettingsTab({ store, onChange }: { store: MyShop; onChan
 
   const field = (key: keyof typeof form) => ({
     value: form[key],
-    onChange: (e: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, [key]: e.target.value }),
+    onChange: (e: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, [key]: ["phone"].includes(key) ? latinDigits(e.target.value) : e.target.value }),
   });
 
   const save = async (e: React.FormEvent) => {

@@ -8,6 +8,7 @@ import { getErrorMessage } from "../../utils/errors";
 import { Eye, EyeOff } from "lucide-react";
 import { useT } from "../../i18n";
 import { nextPath, returnHref } from "../../utils/next";
+import { latinDigits } from "../../utils/format";
 
 export default function Login() {
   const [mode, setMode] = useState<"login" | "signup">("login");
@@ -91,7 +92,7 @@ export default function Login() {
               </label>
               <label className="block">
                 <span className="field-label">{t("auth.phone")} <span className="font-normal text-gray-500">{t("auth.optional")}</span></span>
-                <input type="tel" inputMode="tel" value={phone} onChange={e => setPhone(e.target.value)} className="input-field" placeholder="01XXXXXXXXX" autoComplete="tel" />
+                <input type="tel" inputMode="tel" value={phone} onChange={e => setPhone(latinDigits(e.target.value))} className="input-field" placeholder="01XXXXXXXXX" autoComplete="tel" />
               </label>
             </>
           )}

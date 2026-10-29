@@ -5,7 +5,7 @@ import axiosInstance from "../../utils/axiosInstance";
 import { getErrorMessage } from "../../utils/errors";
 import { formatAddress, money, shortId } from "../../utils/format";
 import { useCatalogue, useT, useDates, type TranslationKey } from "../../i18n";
-import { useLocationSharing } from "../useLocationSharing";
+import { useLocationSharing, stopSharingUnless } from "../useLocationSharing";
 import { useDialog } from "../ui/DialogProvider";
 import { MapPin, Phone, Radio, X } from "lucide-react";
 import type { Order } from "../../types";
@@ -35,6 +35,8 @@ export default function OrdersTab({ store, refreshKey }: { store: MyShop; refres
     try {
       const res = await axiosInstance.get("/api/shopkeeper/orders", { params: { status: filter === "active" ? "active" : undefined } });
       setOrders(res.data.orders);
+      // The active list holds every order out for delivery
+      if (filter === "active") stopSharingUnless(res.data.orders);
     } catch (err) {
       toast.error(getErrorMessage(err));
     } finally {
