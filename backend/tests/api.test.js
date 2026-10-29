@@ -142,3 +142,16 @@ describe('Rejected uploads', () => {
         leftover.forEach(f => fs.unlinkSync(path.join(os.tmpdir(), f)));
     });
 });
+
+describe('Admin login', () => {
+    it('is refused in production while ADMIN_PASSWORD is plain text', async () => {
+        const saved = { env: process.env.NODE_ENV, email: process.env.ADMIN_EMAIL, password: process.env.ADMIN_PASSWORD };
+        Object.assign(process.env, { NODE_ENV: 'production', ADMIN_EMAIL: 'admin@example.com', ADMIN_PASSWORD: 'plain-text-password' });
+        try {
+            const res = await request(app).post('/api/user/admin').send({ email: 'admin@example.com', password: 'plain-text-password' });
+            expect(res.statusCode).toBe(503);
+        } finally {
+            Object.assign(process.env, { NODE_ENV: saved.env, ADMIN_EMAIL: saved.email ?? '', ADMIN_PASSWORD: saved.password ?? '' });
+        }
+    });
+});

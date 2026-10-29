@@ -5,6 +5,7 @@ import storeModel from "../models/storeModel.js";
 import productModel from "../models/productModel.js";
 import categoryModel from "../models/categoryModel.js";
 import contactModel from "../models/contactModel.js";
+import adminLogModel from "../models/adminLogModel.js";
 import asyncHandler from "../utils/asyncHandler.js";
 import HttpError from "../utils/httpError.js";
 import { notify } from "../utils/notify.js";
@@ -76,6 +77,15 @@ const getUsers = asyncHandler(async (req, res) => {
     res.json({ success: true, users, pagination: paginationMeta(total, pagination) });
 });
 
+// Suspending ends the account's sessions and live connections at once (token version bump)
+const setUserSuspended = asyncHandler(async (req, res) => {
+    const { id, suspended } = req.body;
+    const user = await userModel.findByIdAndUpdate(id, { $set: { suspended }, ...(suspended && { $inc: { tokenVersion: 1 } }) }, { new: true }).select('name suspended');
+    if (!user) throw new HttpError(404, "User not found");
+    if (suspended) req.app.get('io')?.in(id).disconnectSockets(true);
+    res.json({ success: true, message: suspended ? `${user.name} is suspended` : `${user.name} can use Khabari again`, user });
+});
+
 const getAllRecipes = asyncHandler(async (req, res) => {
     const pagination = getPagination(req.query, { defaultLimit: 50, maxLimit: 200 });
     const filter = req.query.status ? { status: String(req.query.status) } : {};
@@ -108,19 +118,29 @@ const updateRecipeStatus = asyncHandler(async (req, res) => {
 });
 
 // Shops and applications, with the verification details the admin needs to review
+// Paged, searchable by shop name; the inventory is counted in the database instead of loaded
 const getStores = asyncHandler(async (req, res) => {
+    const pagination = getPagination(req.query, { defaultLimit: 50, maxLimit: 200 });
     const filter = req.query.status ? { status: String(req.query.status) } : {};
-    const stores = await storeModel.find(filter)
-        .select('-reviews -riderInvites')
-        .populate('shopkeeper', 'name email phone emailVerified')
-        .sort({ createdAt: -1 });
+    if (req.query.q) filter.storeName = new RegExp(escapeRegex(String(req.query.q)), 'i');
+
+    const [stores, total] = await Promise.all([
+        storeModel.aggregate([
+            { $match: filter },
+            { $sort: { createdAt: -1 } },
+            { $skip: pagination.skip },
+            { $limit: pagination.limit },
+            { $addFields: { inventoryCount: { $size: { $ifNull: ['$inventory', []] } } } },
+            { $unset: ['inventory', 'riderInvites'] },
+        ]),
+        storeModel.countDocuments(filter),
+    ]);
+    await storeModel.populate(stores, { path: 'shopkeeper', select: 'name email phone emailVerified' });
 
     res.json({
         success: true,
-        stores: stores.map(store => {
-            const { inventory, location, ...rest } = store.toObject();
-            return { ...rest, location: storePoint(store), inventoryCount: inventory.length };
-        }),
+        stores: stores.map(store => ({ ...store, location: storePoint(store) })),
+        pagination: paginationMeta(total, pagination),
     });
 });
 
@@ -174,6 +194,16 @@ const getMessages = asyncHandler(async (req, res) => {
     res.json({ success: true, messages, pagination: paginationMeta(total, pagination) });
 });
 
+// Who-did-what for admin changes (written by adminAuth)
+const getActivity = asyncHandler(async (req, res) => {
+    const pagination = getPagination(req.query, { defaultLimit: 50, maxLimit: 200 });
+    const [activity, total] = await Promise.all([
+        adminLogModel.find({}).sort({ createdAt: -1 }).skip(pagination.skip).limit(pagination.limit).lean(),
+        adminLogModel.estimatedDocumentCount(),
+    ]);
+    res.json({ success: true, activity, pagination: paginationMeta(total, pagination) });
+});
+
 const markMessageRead = asyncHandler(async (req, res) => {
     const message = await contactModel.findByIdAndUpdate(req.body.id, { isRead: true }, { new: true });
     if (!message) throw new HttpError(404, "Message not found");
@@ -182,5 +212,5 @@ const markMessageRead = asyncHandler(async (req, res) => {
 
 export {
     dashboardStats, getUsers, getAllRecipes, updateRecipeStatus,
-    getStores, decideStore, getMessages, markMessageRead,
+    getStores, decideStore, getMessages, markMessageRead, getActivity, setUserSuspended,
 };

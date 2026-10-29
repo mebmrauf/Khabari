@@ -34,7 +34,7 @@ export const deliversTo = (store, location) =>
 const LIST_FIELDS = {
     storeName: 1, phone: 1, address: 1, location: 1, deliveryRadiusKm: 1, deliveryFee: 1, minOrder: 1,
     openTime: 1, closeTime: 1, acceptingOrders: 1, photos: 1, rating: 1,
-    reviewCount: { $size: { $ifNull: ['$reviews', []] } },
+    reviewCount: 1,
 };
 
 // Active shops whose own delivery radius covers the location, nearest first.
@@ -71,6 +71,6 @@ export const publicStore = (store, extra = {}) => ({
     isOpen: isOpenNow(store),
     photos: store.photos,
     rating: store.rating,
-    reviewCount: store.reviewCount ?? store.reviews?.length ?? 0,
+    reviewCount: store.reviewCount || 0,
     ...extra,
 });

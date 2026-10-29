@@ -1,12 +1,6 @@
 import mongoose from 'mongoose';
 import { STORE_STATUSES, DELIVERY_FEE } from '../config/constants.js';
 
-const reviewSchema = new mongoose.Schema({
-    user: { type: mongoose.Schema.Types.ObjectId, ref: 'user', required: true },
-    comment: { type: String, default: '' },
-    rating: { type: Number, required: true, min: 1, max: 5 }
-}, { timestamps: true });
-
 // A catalogue product this shop sells, at the shop's own price per product unit
 const inventoryItemSchema = new mongoose.Schema({
     product: { type: mongoose.Schema.Types.ObjectId, ref: 'product', required: true },
@@ -51,8 +45,11 @@ const storeSchema = new mongoose.Schema({
         user: { type: mongoose.Schema.Types.ObjectId, ref: 'user', required: true },
         invitedAt: { type: Date, default: Date.now },
     }],
+    // Average of the reviews (see reviewModel), kept with its sum and count so one atomic update
+    // changes all three when a review is added or edited
     rating: { type: Number, default: 0 },
-    reviews: [reviewSchema]
+    ratingSum: { type: Number, default: 0 },
+    reviewCount: { type: Number, default: 0 },
 }, { timestamps: true });
 
 storeSchema.index({ location: '2dsphere' });

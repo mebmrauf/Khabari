@@ -22,6 +22,8 @@ const userSchema = new mongoose.Schema({
     password: { type: String, required: true },
     // Part of every login token; raising it (password change or reset) ends all other sessions
     tokenVersion: { type: Number, default: 0 },
+    // Set by the admin; a suspended account can't log in or use the API
+    suspended: { type: Boolean, default: false },
     // Optional and not verified; unique when present
     phone: { type: String, unique: true, sparse: true },
     role: { type: String, enum: ROLES, default: 'user' },

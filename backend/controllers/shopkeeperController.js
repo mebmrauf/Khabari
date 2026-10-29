@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import { translateText } from "../../shared/messages.mjs";
 import storeModel from "../models/storeModel.js";
+import reviewModel from "../models/reviewModel.js";
 import orderModel from "../models/orderModel.js";
 import userModel from "../models/userModel.js";
 import productModel from "../models/productModel.js";
@@ -70,7 +71,7 @@ const applyForShop = asyncHandler(async (req, res) => {
 
 // The current user's shop or application, whatever its status
 const getMyApplication = asyncHandler(async (req, res) => {
-    const store = await storeModel.findOne({ shopkeeper: req.user._id }).select('-inventory -reviews -riderInvites');
+    const store = await storeModel.findOne({ shopkeeper: req.user._id }).select('-inventory -riderInvites');
     res.json({ success: true, store });
 });
 
@@ -418,18 +419,29 @@ const reviewStore = asyncHandler(async (req, res) => {
     const hasOrder = await orderModel.exists({ user: req.user._id, status: 'Delivered', store: storeId });
     if (!hasOrder) throw new HttpError(403, "You can only review shops you have received an order from");
 
-    const store = await storeModel.findById(storeId);
-    if (!store) throw new HttpError(404, "Store not found");
+    if (!await storeModel.exists({ _id: storeId })) throw new HttpError(404, "Store not found");
 
-    const existing = store.reviews.find(r => r.user.toString() === req.user._id.toString());
-    if (existing) {
-        existing.rating = rating;
-        existing.comment = comment;
-    } else {
-        store.reviews.push({ user: req.user._id, rating, comment });
-    }
-    store.rating = Math.round((store.reviews.reduce((sum, r) => sum + r.rating, 0) / store.reviews.length) * 10) / 10;
-    await store.save();
+    // Returns the review as it was before (null for a first review), so the shop's totals change by the difference
+    const saveReview = () => reviewModel.findOneAndUpdate(
+        { store: storeId, user: req.user._id },
+        { $set: { rating, comment } },
+        { upsert: true, new: false },
+    );
+    // A double tap on a first review makes two inserts race on the unique index; the retry is an edit
+    const before = await saveReview().catch(error => {
+        if (error.code === 11000) return saveReview();
+        throw error;
+    });
+    const addSum = before ? rating - before.rating : rating;
+    const addCount = before ? 0 : 1;
+    const store = await storeModel.findOneAndUpdate({ _id: storeId }, [{
+        $set: {
+            ratingSum: { $add: [{ $ifNull: ['$ratingSum', 0] }, addSum] },
+            reviewCount: { $add: [{ $ifNull: ['$reviewCount', 0] }, addCount] },
+        },
+    }, {
+        $set: { rating: { $round: [{ $divide: ['$ratingSum', '$reviewCount'] }, 1] } },
+    }], { new: true }).select('rating');
 
     res.json({ success: true, message: "Thanks for your review!", rating: store.rating });
 });

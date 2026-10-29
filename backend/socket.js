@@ -22,7 +22,7 @@ const setupSocket = (server) => {
     io.use(async (socket, next) => {
         try {
             const user = await resolveUser(socket.handshake.auth?.token);
-            if (!user) return next(new Error('Unauthorized'));
+            if (!user || user.suspended) return next(new Error('Unauthorized'));
             socket.data.user = user;
             next();
         } catch (error) {

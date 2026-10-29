@@ -283,9 +283,13 @@ export const placeOrderSchema = z.object({
     paymentMethod: z.enum(PAYMENT_METHODS),
     usePoints: z.boolean().default(false),
     source: z.enum(['shop', 'grocery-list']).default('shop'),
+    // Idempotency key from the app (see placeOrder)
+    requestId: z.string().trim().min(8).max(64).optional(),
 });
 
 export const orderIdSchema = z.object({ orderId: objectId });
+
+export const userSuspendSchema = z.object({ id: objectId, suspended: z.boolean() });
 
 export const adminOrderStatusSchema = z.object({
     orderId: objectId,

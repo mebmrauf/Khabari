@@ -1,6 +1,6 @@
 "use client";
 import { useT, useLocale } from "../../i18n";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "react-toastify";
 import axiosInstance from "../../utils/axiosInstance";
@@ -48,10 +48,20 @@ export default function Shops() {
   const dialog = useDialog();
   const [filter, setFilter] = useState<StoreStatus | "">("Pending");
 
-  const { data: stores = [], isLoading, isError, error } = useQuery({
-    queryKey: ["adminStores", filter],
-    queryFn: async () => (await axiosInstance.get("/api/admin/stores", { params: { status: filter || undefined } })).data.stores as Store[],
+  const [search, setSearch] = useState("");
+  const [query, setQuery] = useState("");
+  const [page, setPage] = useState(1);
+  useEffect(() => {
+    const timer = setTimeout(() => { setQuery(search.trim()); setPage(1); }, 300);
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  const { data, isLoading, isError, error } = useQuery({
+    queryKey: ["adminStores", filter, query, page],
+    queryFn: async () => (await axiosInstance.get("/api/admin/stores", { params: { status: filter || undefined, q: query || undefined, page, limit: 30 } })).data as { stores: Store[]; pagination: { pages: number } },
   });
+  const stores = data?.stores || [];
+  const pages = data?.pagination.pages || 1;
 
   const decide = useMutation({
     mutationFn: async (body: { storeId: string; action: string; reason?: string }) => (await axiosInstance.put("/api/admin/store", body)).data,
@@ -74,9 +84,10 @@ export default function Shops() {
     <div>
       <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
         <h1 className="text-2xl font-bold text-gray-900"> {t("Shops & Applications")} </h1>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          <input value={search} onChange={e => setSearch(e.target.value)} aria-label={t("Search shops")} placeholder={t("Search shops...")} className="input-field max-w-xs" />
           {(["Pending", "Active", "Suspended", "Rejected", ""] as const).map(s => (
-            <button key={s || "all"} onClick={() => setFilter(s)} className={`px-3 py-1.5 rounded-lg text-sm font-semibold ${filter === s ? "bg-orange-600 text-white" : "bg-white border border-gray-200 text-gray-600"}`}>
+            <button key={s || "all"} onClick={() => { setFilter(s); setPage(1); }} className={`px-3 py-1.5 rounded-lg text-sm font-semibold ${filter === s ? "bg-orange-600 text-white" : "bg-white border border-gray-200 text-gray-600"}`}>
               {t(s === "Pending" ? "Applications" : s || "All")}
             </button>
           ))}
@@ -141,13 +152,20 @@ export default function Shops() {
           ))}
         </div>
       )}
+      {pages > 1 && (
+        <div className="flex items-center justify-center gap-4 mt-4">
+          <button disabled={page <= 1} onClick={() => setPage(page - 1)} className="px-4 py-2 rounded-lg border bg-white disabled:opacity-40"> {t("← Prev")} </button>
+          <span className="text-sm text-gray-500"> {t(`Page ${page} of ${pages}`)}</span>
+          <button disabled={page >= pages} onClick={() => setPage(page + 1)} className="px-4 py-2 rounded-lg border bg-white disabled:opacity-40"> {t("Next →")} </button>
+        </div>
+      )}
     </div>
   );
 }
 
 const Item = ({ label, children }: { label: string; children: React.ReactNode }) => (
   <div>
-    <dt className="text-xs text-gray-400">{label}</dt>
+    <dt className="text-xs text-gray-500">{label}</dt>
     <dd className="text-gray-800 break-words">{children}</dd>
   </div>
 );
