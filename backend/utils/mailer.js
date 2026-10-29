@@ -48,7 +48,7 @@ export const deliverEmail = async (message) => {
  * Never throws: failures are logged so a mail outage doesn't break the request.
  * Returns true when the message was queued or accepted by the provider.
  */
-export const sendEmail = async ({ to, subject, heading, lines, highlight, action, lang = 'en' }) => {
+export const sendEmail = async ({ to, subject, heading, lines, highlight, action, lang = 'en', urgent = false }) => {
     subject = translateText(subject, lang);
     heading = heading ? translateText(heading, lang) : heading;
     lines = lines?.map(line => translateText(line, lang));
@@ -70,7 +70,7 @@ export const sendEmail = async ({ to, subject, heading, lines, highlight, action
         text: [heading || subject, ...(lines || []), highlight, action?.url].filter(Boolean).join('\n\n'),
     };
     try {
-        if (await enqueueEmail(message)) return true;
+        if (await enqueueEmail(message, { urgent })) return true;
     } catch (error) {
         console.error('Email queue unavailable, sending directly:', error.message);
     }
@@ -91,6 +91,7 @@ export const emails = {
     verificationCode: (user, code) => sendEmail({
         to: user.email,
         lang: user.preferredLanguage,
+        urgent: true,
         subject: `${code} is your Khabari verification code`,
         heading: 'Verify your email',
         lines: [`Hi ${user.name}, use this code to verify your email address. It expires in 15 minutes.`],
@@ -99,6 +100,7 @@ export const emails = {
     passwordResetCode: (user, code) => sendEmail({
         to: user.email,
         lang: user.preferredLanguage,
+        urgent: true,
         subject: `${code} is your Khabari password reset code`,
         heading: 'Reset your password',
         lines: [`Hi ${user.name}, use this code to reset your password. It expires in 15 minutes.`, "If you didn't ask for this, you can ignore this email."],

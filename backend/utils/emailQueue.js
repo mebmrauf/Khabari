@@ -8,8 +8,10 @@ import { queueProducerRedis, queueWorkerRedis } from '../config/redis.js';
 const QUEUE = 'email';
 let queue;
 
-// Returns false when there is no queue, so the caller sends the email itself
-export const enqueueEmail = async (message) => {
+// Returns false when there is no queue, so the caller sends the email itself.
+// Urgent emails (sign-in codes) go first: on a capped email plan, order updates must not use up
+// the sending allowance while customers wait for a code they need before they can order.
+export const enqueueEmail = async (message, { urgent = false } = {}) => {
     const connection = queueProducerRedis();
     // BullMQ waits for Redis indefinitely; while it's down (or still connecting) send directly instead
     if (connection?.status !== 'ready') return false;
@@ -23,7 +25,7 @@ export const enqueueEmail = async (message) => {
             removeOnFail: 5000,
         },
     });
-    await queue.add('send', message);
+    await queue.add('send', message, { priority: urgent ? 1 : 10 });
     return true;
 };
 
