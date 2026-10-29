@@ -11,15 +11,21 @@ export const pushStatus = (order, status, note = '') => {
     order.statusHistory.push({ status, at: new Date(), note });
 };
 
+// Gives points back to a customer. Call it only after the order change that freed them was saved,
+// so a failed or conflicting save can't return points.
+export const returnPoints = async (userId, points) => {
+    if (points > 0) await userModel.updateOne({ _id: userId }, { $inc: { points } });
+};
+
 // Recomputes totals after items were marked unavailable. The points discount may not exceed
-// its share of the new items total; any excess points go back to the customer.
-export const recalculateTotals = async (order) => {
+// its share of the new items total; returns the excess points to pass to returnPoints after saving.
+export const recalculateTotals = (order) => {
+    let freedPoints = 0;
     const itemsTotal = round2(order.items.filter(i => !i.unavailable).reduce((sum, i) => sum + i.lineTotal, 0));
     const maxDiscount = round2(itemsTotal * POINTS.MAX_DISCOUNT_SHARE);
     if (order.pointsDiscount > maxDiscount) {
         const keepPoints = Math.floor(maxDiscount / POINTS.VALUE_BDT);
-        const refundPoints = order.pointsUsed - keepPoints;
-        if (refundPoints > 0) await userModel.updateOne({ _id: order.user }, { $inc: { points: refundPoints } });
+        freedPoints = Math.max(0, order.pointsUsed - keepPoints);
         order.pointsUsed = keepPoints;
         order.pointsDiscount = round2(keepPoints * POINTS.VALUE_BDT);
     }
@@ -31,19 +37,22 @@ export const recalculateTotals = async (order) => {
     if (order.paymentStatus === 'Paid' && order.totalAmount < previousTotal) {
         order.refundDue = round2(order.refundDue + previousTotal - order.totalAmount);
     }
+    return freedPoints;
 };
 
-// Undo the money side of an order that won't be delivered (cancelled or rejected)
-export const releaseOrderFunds = async (order) => {
-    if (order.pointsUsed > 0) {
-        await userModel.updateOne({ _id: order.user }, { $inc: { points: order.pointsUsed } });
-    }
+// Undo the money side of an order that won't be delivered (cancelled or rejected).
+// Returns the points to pass to returnPoints after the order is saved; 0 if they were already returned.
+export const releaseOrderFunds = (order) => {
+    const points = order.pointsReturned ? 0 : order.pointsUsed;
+    order.pointsReturned = true;
     if (order.paymentStatus === 'Paid') {
         order.paymentStatus = 'Refund Due';
-        order.refundDue = order.totalAmount;
+        // Add to, not replace, a partial refund still owed for items the shop couldn't supply
+        order.refundDue = round2(order.refundDue + order.totalAmount);
     } else if (order.paymentStatus === 'Pending') {
         order.paymentStatus = 'Failed';
     }
+    return points;
 };
 
 // An order becomes visible to the shop once it's cash on delivery or paid online

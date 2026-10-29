@@ -111,8 +111,9 @@ export default function Orders() {
                 <div className="text-right">
                   <p className="text-sm font-bold text-red-600"> {t("Refund due:")} {money(order.refundDue)}</p>
                   <button
+                    disabled={refundMutation.isPending}
                     onClick={async () => { if (await dialog.confirm({ title: t("Process refund?"), message: t(`Initiate gateway refund of ${money(order.refundDue)} via SSLCommerz. The customer will be notified.`), confirmLabel: t("Yes, refund") })) refundMutation.mutate(order._id); }}
-                    className="mt-1 px-3 py-1.5 rounded-lg text-xs font-bold bg-red-600 hover:bg-red-700 text-white transition-colors"
+                    className="mt-1 px-3 py-1.5 rounded-lg text-xs font-bold bg-red-600 hover:bg-red-700 text-white transition-colors disabled:opacity-50"
                   >
                      {t("Process refund")} </button>
                 </div>

@@ -71,6 +71,8 @@ export const messages = {
   "No change": "কোনো পরিবর্তন নেই।",
   "Status updated": "অবস্থা আপডেট হয়েছে।",
   "This order has no refund due": "এই অর্ডারে কোনো টাকা ফেরত দেওয়ার বাকি নেই।",
+  "This order was just updated. Refresh and try again.": "অর্ডারটি এইমাত্র আপডেট হয়েছে। রিফ্রেশ করে আবার চেষ্টা করুন।",
+  "This refund is already being processed": "এই রিফান্ড ইতিমধ্যে প্রক্রিয়া করা হচ্ছে।",
   "Refund recorded": "টাকা ফেরত দেওয়ার তথ্য সেভ হয়েছে।",
   "Refund initiated with payment gateway": "পেমেন্ট গেটওয়ের মাধ্যমে রিফান্ড প্রক্রিয়া শুরু হয়েছে।",
   "Payment gateway is not configured for automatic refunds.": "পেমেন্ট গেটওয়েতে স্বয়ংক্রিয় রিফান্ডের ব্যবস্থা চালু নেই।",

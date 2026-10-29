@@ -15,6 +15,9 @@ const errorHandler = (err, req, res, next) => {
     } else if (err.name === 'ValidationError') {
         status = 400;
         message = Object.values(err.errors)[0]?.message || 'Invalid data';
+    } else if (err.name === 'VersionError') {
+        status = 409;
+        message = 'This order was just updated. Refresh and try again.';
     } else if (err.code === 11000) {
         status = 409;
         message = `Already exists: ${Object.keys(err.keyValue || {}).join(', ')}`;
