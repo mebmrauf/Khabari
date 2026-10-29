@@ -12,7 +12,7 @@ import {
     round2, pushStatus, releaseOrderFunds, returnPoints, notifyShopOfNewOrder, notifyCustomer, markDelivered,
 } from "../utils/orders.js";
 import {
-    SERVICE_FEE, POINTS, WHOLE_NUMBER_UNITS, CUSTOMER_CANCELLABLE_STATUSES,
+    SERVICE_FEE, POINTS, WHOLE_NUMBER_UNITS, CUSTOMER_CANCELLABLE_STATUSES, CLOSED_ORDER_STATUSES,
 } from "../config/constants.js";
 import { initiateRefund, isRefundAccepted, isPaymentConfigured } from "./paymentController.js";
 
@@ -166,6 +166,10 @@ const adminUpdateStatus = asyncHandler(async (req, res) => {
     const order = await orderModel.findById(orderId);
     if (!order) throw new HttpError(404, "Order not found");
     if (order.status === status) return res.json({ success: true, message: "No change", order });
+    // Closing an order settles its money (bonus, points, refund), so reopening it would settle it twice
+    if (CLOSED_ORDER_STATUSES.includes(order.status)) {
+        throw new HttpError(400, "This order is closed and can't be changed");
+    }
 
     if (status === 'Delivered') {
         await markDelivered(req, order);

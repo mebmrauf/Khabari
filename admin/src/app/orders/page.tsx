@@ -120,8 +120,8 @@ export default function Orders() {
               )}
               <select
                 onChange={(e) => changeStatus(order, e.target.value)}
-                value={t(order.status)}
-                disabled={statusMutation.isPending}
+                value={order.status}
+                disabled={statusMutation.isPending || ["Delivered", "Cancelled", "Rejected"].includes(order.status)}
                 className="p-2 font-semibold bg-slate-50 border border-slate-200 rounded-lg outline-none w-full md:w-auto text-sm disabled:opacity-50"
               >
                 {ORDER_STATUSES.map(s => <option key={s} value={s}>{t(s)}</option>)}
