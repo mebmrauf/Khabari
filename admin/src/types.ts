@@ -29,6 +29,8 @@ export type Order = {
   transactionId?: string;
   refundDue: number;
   refundRef?: string;
+  // Running history of refund notes, e.g. where to send a cash-order refund
+  refundRemarks?: string;
   rider?: { _id: string; name: string } | null;
   createdAt: string;
 };

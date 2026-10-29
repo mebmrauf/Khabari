@@ -138,9 +138,13 @@ export default function Orders() {
               {order.refundDue > 0 && (
                 <div className="text-right">
                   <p className="text-sm font-bold text-red-600"> {t("Refund due:")} {money(order.refundDue)}</p>
+                  {order.refundRemarks && <p className="text-xs text-gray-600 max-w-64 mt-0.5">{order.refundRemarks}</p>}
                   <button
                     disabled={refundMutation.isPending}
-                    onClick={async () => { if (await dialog.confirm({ title: t("Process refund?"), message: t(`Initiate gateway refund of ${money(order.refundDue)} via SSLCommerz. The customer will be notified.`), confirmLabel: t("Yes, refund") })) refundMutation.mutate(order._id); }}
+                    onClick={async () => { if (await dialog.confirm({ title: t("Process refund?"), message: order.paymentMethod === "Online"
+                      ? t(`Initiate gateway refund of ${money(order.refundDue)} via SSLCommerz. The customer will be notified.`)
+                      // Cash orders have nothing to refund through the gateway: the admin sends it and records it here
+                      : t(`Send ${money(order.refundDue)} to the customer by bKash or Nagad first (the number is in the refund note), then record it here. The customer will be notified.`), confirmLabel: t("Yes, refund") })) refundMutation.mutate(order._id); }}
                     className="mt-1 px-3 py-1.5 rounded-lg text-xs font-bold bg-red-600 hover:bg-red-700 text-white transition-colors disabled:opacity-50"
                   >
                      {t("Process refund")} </button>
