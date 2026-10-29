@@ -2,11 +2,12 @@
 import { MapPin, Phone, Mail, Clock } from "lucide-react";
 import ContactForm from "../../components/ContactForm";
 import PageHeader from "../../components/ui/PageHeader";
+import { supportPhone } from "../../../../shared/site.mjs";
 import { useT, type TranslationKey } from "../../i18n";
 
 const DETAILS: { icon: typeof MapPin; title: TranslationKey; lines: (TranslationKey | string)[]; href?: string }[] = [
   { icon: MapPin, title: "contactPage.office", lines: ["contactPage.officeLine1", "contactPage.officeLine2"] },
-  { icon: Phone, title: "contactPage.phone", lines: ["+880 1726-339233"], href: "tel:+8801726339233" },
+  { icon: Phone, title: "contactPage.phone", lines: [supportPhone.display], href: `tel:${supportPhone.tel}` },
   { icon: Mail, title: "contactPage.email", lines: ["bmrauf.me@gmail.com"], href: "mailto:bmrauf.me@gmail.com" },
   { icon: Clock, title: "contactPage.hours", lines: ["contactPage.hours1", "contactPage.hours2"] },
 ];

@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useId, useRef } from "react";
+import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { useT } from "../../i18n";
 
@@ -36,7 +37,8 @@ export default function Modal({ title, description, onClose, children, footer, s
     };
   }, [onClose]);
 
-  return (
+  // Rendered at the end of <body>: inside an animated card, `fixed` would be relative to the card and get clipped
+  return createPortal(
     <div className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center bg-stone-900/50 sm:px-4" onClick={onClose}>
       <div
         ref={panel}
@@ -60,6 +62,7 @@ export default function Modal({ title, description, onClose, children, footer, s
         <div className="px-5 sm:px-6 pb-5 overflow-y-auto">{children}</div>
         {footer && <div className="px-5 sm:px-6 py-4 border-t border-stone-200 flex flex-col-reverse sm:flex-row sm:justify-end gap-3">{footer}</div>}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { Phone, Mail } from "lucide-react";
+import { supportPhone } from "../../../shared/site.mjs";
 import { useT, type TranslationKey } from "../i18n";
 
 // Set NEXT_PUBLIC_FACEBOOK_URL / NEXT_PUBLIC_INSTAGRAM_URL / NEXT_PUBLIC_TWITTER_URL to show social links
@@ -43,7 +44,7 @@ export default function Footer() {
         </nav>
 
         <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-gray-500">
-          <a href="tel:+8801726339233" className="inline-flex items-center gap-1.5 hover:text-orange-700"><Phone className="w-4 h-4" aria-hidden />+880 1726-339233</a>
+          <a href={`tel:${supportPhone.tel}`} className="inline-flex items-center gap-1.5 hover:text-orange-700"><Phone className="w-4 h-4" aria-hidden />{supportPhone.display}</a>
           <a href="mailto:bmrauf.me@gmail.com" className="inline-flex items-center gap-1.5 hover:text-orange-700"><Mail className="w-4 h-4" aria-hidden />bmrauf.me@gmail.com</a>
         </div>
       </div>

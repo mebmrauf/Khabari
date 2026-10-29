@@ -3,13 +3,19 @@ import { useCallback, useEffect, useState } from "react";
 import { toast } from "react-toastify";
 import axiosInstance from "../../utils/axiosInstance";
 import { getErrorMessage } from "../../utils/errors";
-import { formatAddress, money, shortId } from "../../utils/format";
+import { formatAddress, latinDigits, money, shortId } from "../../utils/format";
 import { useCatalogue, useT, useDates, type TranslationKey } from "../../i18n";
 import { useLocationSharing, stopSharingUnless } from "../useLocationSharing";
 import { useDialog } from "../ui/DialogProvider";
 import { MapPin, Phone, Radio, X } from "lucide-react";
 import type { Order } from "../../types";
 import type { MyShop } from "./types";
+import ShopComplaints from "./ShopComplaints";
+
+// The shop's edits to one item before sending them: can't supply, real weight, or a replacement
+type ItemEdit = { unavailable?: boolean; quantity?: string; replaceWith?: string };
+const WEIGHED = ["kg", "g", "l", "ml"];
+const EDITABLE: Order["status"][] = ["Pending", "Accepted", "Preparing"];
 
 const NEXT_STEP: Partial<Record<Order["status"], { status: Order["status"]; key: TranslationKey }>> = {
   Accepted: { status: "Preparing", key: "shop.markPreparing" },
@@ -25,8 +31,8 @@ export default function OrdersTab({ store, refreshKey }: { store: MyShop; refres
   const [filter, setFilter] = useState<"active" | "all">("active");
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
-  // orderId -> products the shop doesn't have
-  const [missing, setMissing] = useState<Record<string, string[]>>({});
+  // orderId -> item index -> edit
+  const [edits, setEdits] = useState<Record<string, Record<number, ItemEdit>>>({});
   const { sharingOrder, start, stop } = useLocationSharing();
   // The order whose action is being sent; its buttons stay disabled so a second tap on 3G does nothing
   const [busy, setBusy] = useState<string | null>(null);
@@ -56,6 +62,11 @@ export default function OrdersTab({ store, refreshKey }: { store: MyShop; refres
     try {
       const res = await axiosInstance.put(`/api/shopkeeper/orders/${path}`, body);
       toast.success(message || res.data.message);
+      setEdits(prev => {
+        const rest = { ...prev };
+        delete rest[body.orderId];
+        return rest;
+      });
       load();
     } catch (err) {
       toast.error(getErrorMessage(err));
@@ -64,10 +75,21 @@ export default function OrdersTab({ store, refreshKey }: { store: MyShop; refres
     }
   };
 
-  const toggleMissing = (orderId: string, productId: string) => {
-    const current = missing[orderId] || [];
-    setMissing({ ...missing, [orderId]: current.includes(productId) ? current.filter(id => id !== productId) : [...current, productId] });
-  };
+  const edit = (orderId: string, index: number, change: ItemEdit) =>
+    setEdits(prev => ({ ...prev, [orderId]: { ...prev[orderId], [index]: { ...prev[orderId]?.[index], ...change } } }));
+
+  // Only real changes go to the server: a weight equal to the ordered one is no change
+  const changesFor = (order: Order) => Object.entries(edits[order._id] || {}).flatMap(([i, e]) => {
+    const index = Number(i);
+    const quantity = e.quantity ? Number(latinDigits(e.quantity)) : undefined;
+    const change = {
+      index,
+      ...(e.unavailable && { unavailable: true }),
+      ...(!e.unavailable && e.replaceWith && { replaceWith: e.replaceWith }),
+      ...(!e.unavailable && quantity && quantity !== order.items[index].quantity && { quantity }),
+    };
+    return Object.keys(change).length > 1 ? [change] : [];
+  });
 
   const reject = async (orderId: string) => {
     const reason = await dialog.prompt({ title: t("shop.reject"), label: t("shop.rejectReason"), required: true, multiline: true, confirmLabel: t("shop.reject") });
@@ -78,6 +100,7 @@ export default function OrdersTab({ store, refreshKey }: { store: MyShop; refres
 
   return (
     <div className="space-y-4">
+      <ShopComplaints refreshKey={refreshKey} />
       <div className="flex gap-2">
         {(["active", "all"] as const).map(f => (
           <button key={f} onClick={() => setFilter(f)} aria-pressed={filter === f} className={`btn-sm rounded-full border px-4 font-semibold ${filter === f ? "bg-stone-900 border-stone-900 text-white" : "bg-white border-stone-300 text-stone-700"}`}>
@@ -92,7 +115,8 @@ export default function OrdersTab({ store, refreshKey }: { store: MyShop; refres
         const customer = typeof order.user === "object" ? order.user : null;
         const next = NEXT_STEP[order.status];
         const selfDelivering = !order.rider;
-        const orderMissing = missing[order._id] || [];
+        const changes = changesFor(order);
+        const editable = EDITABLE.includes(order.status);
         return (
           <div key={order._id} className={`panel p-4 sm:p-5 space-y-4 ${order.status === "Pending" ? "!border-orange-400 ring-1 ring-orange-400" : ""}`}>
             <div className="flex flex-wrap items-start justify-between gap-3">
@@ -110,33 +134,62 @@ export default function OrdersTab({ store, refreshKey }: { store: MyShop; refres
               <p className="flex flex-wrap items-center gap-x-2"><b>{t("shop.customer")}:</b> {order.address.fullName}{customer ? ` (${customer.name})` : ""}
                 <a href={`tel:${order.address.phone}`} className="inline-flex items-center gap-1 text-orange-700 font-semibold"><Phone className="w-4 h-4" aria-hidden />{order.address.phone}</a></p>
               <p className="flex items-start gap-1.5 text-gray-500 mt-1"><MapPin className="w-4 h-4 mt-0.5 flex-shrink-0" aria-hidden />{formatAddress(order.address)}{order.address.notes ? ` · ${order.address.notes}` : ""}</p>
+              {editable && <p className="mt-1"><b>{t("shop.ifMissing")}:</b> {t(`cart.ifMissing.${order.ifMissing || "call"}`)}</p>}
             </div>
 
             <div>
-              {order.status === "Pending" && <p className="text-sm font-semibold text-gray-500 mb-2">{t("shop.unavailableHint")}</p>}
+              {editable && <p className="text-sm font-semibold text-gray-500 mb-2">{t("shop.unavailableHint")}</p>}
               <ul className="divide-y divide-gray-50">
-                {order.items.map(item => (
-                  <li key={item.product} className={`py-2 flex items-center justify-between gap-3 text-sm ${item.unavailable ? "opacity-50 line-through" : ""}`}>
-                    <label className="flex items-center gap-2">
-                      {order.status === "Pending" && (
-                        <input type="checkbox" checked={orderMissing.includes(item.product)} onChange={() => toggleMissing(order._id, item.product)} className="accent-red-600 w-5 h-5" />
+                {order.items.map((item, index) => {
+                  const e = edits[order._id]?.[index] || {};
+                  const replacements = store.inventory.filter(i => i.inStock && i.product.unit === item.unit && i.product._id !== item.product);
+                  return (
+                    <li key={index} className="py-2 text-sm">
+                      <div className={`flex items-center justify-between gap-3 ${item.unavailable || e.unavailable ? "opacity-50 line-through" : ""}`}>
+                        <label className="flex items-center gap-2">
+                          {editable && !item.unavailable && (
+                            <input type="checkbox" checked={!!e.unavailable} onChange={() => edit(order._id, index, { unavailable: !e.unavailable })} className="accent-red-600 w-5 h-5" aria-label={t("shop.markUnavailable", { name: catalogue.name(item) })} />
+                          )}
+                          <span>{catalogue.name(item)} · <b>{catalogue.qty(item.quantity, item.unit)}</b>{item.replacedFrom ? ` · ${t("shop.replacedFrom", { name: item.replacedFrom })}` : ""}</span>
+                        </label>
+                        <span>{money(item.lineTotal)}{item.unavailable ? ` · ${t("shop.unavailable")}` : ""}</span>
+                      </div>
+                      {editable && !item.unavailable && !e.unavailable && (WEIGHED.includes(item.unit) || (order.ifMissing !== "remove" && !item.replacedFrom && replacements.length > 0)) && (
+                        <div className="flex flex-wrap gap-2 mt-2 pl-7">
+                          {WEIGHED.includes(item.unit) && (
+                            <label className="flex items-center gap-1.5">
+                              <span className="text-gray-500">{t("shop.weighed")}</span>
+                              <input inputMode="decimal" value={e.quantity ?? ""} placeholder={String(item.orderedQuantity ?? item.quantity)} onChange={ev => edit(order._id, index, { quantity: ev.target.value })} className="input-field !w-24 !min-h-10 !py-1.5" />
+                              <span className="text-gray-500">{catalogue.unit(item.unit)}</span>
+                            </label>
+                          )}
+                          {order.ifMissing !== "remove" && !item.replacedFrom && replacements.length > 0 && (
+                            <select value={e.replaceWith || ""} onChange={ev => edit(order._id, index, { replaceWith: ev.target.value || undefined })} aria-label={t("shop.replaceWith")} className="input-field !w-auto !min-h-10 !py-1.5">
+                              <option value="">{t("shop.replaceWith")}</option>
+                              {replacements.map(r => <option key={r.product._id} value={r.product._id}>{catalogue.name(r.product)} · {money(r.price)}</option>)}
+                            </select>
+                          )}
+                        </div>
                       )}
-                      <span>{catalogue.name(item)} · <b>{catalogue.qty(item.quantity, item.unit)}</b></span>
-                    </label>
-                    <span>{money(item.lineTotal)}{item.unavailable ? ` · ${t("shop.unavailable")}` : ""}</span>
-                  </li>
-                ))}
+                    </li>
+                  );
+                })}
               </ul>
+              {editable && <p className="text-xs text-gray-500 mt-2">{t("shop.changeRules")}</p>}
             </div>
 
             <div className="flex flex-wrap items-center gap-3">
               {order.status === "Pending" && (
                 <>
-                  <button disabled={busy === order._id} onClick={() => act("accept", { orderId: order._id, unavailable: orderMissing })} className="btn-primary">
-                    {orderMissing.length ? t("shop.acceptWithout") : t("shop.accept")}
+                  <button disabled={busy === order._id} onClick={() => act("accept", { orderId: order._id, changes })} className="btn-primary">
+                    {changes.length ? t("shop.acceptWithChanges") : t("shop.accept")}
                   </button>
                   <button disabled={busy === order._id} onClick={() => reject(order._id)} className="btn-danger">{t("shop.reject")}</button>
                 </>
+              )}
+
+              {order.status !== "Pending" && editable && changes.length > 0 && (
+                <button disabled={busy === order._id} onClick={() => act("adjust", { orderId: order._id, changes })} className="btn-primary">{t("shop.saveChanges")}</button>
               )}
 
               {["Accepted", "Preparing", "Out for Delivery"].includes(order.status) && (

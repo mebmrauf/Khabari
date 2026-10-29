@@ -2,6 +2,7 @@ import { translateText } from "../../shared/messages.mjs";
 import { z } from 'zod';
 import {
     RECIPE_STATUSES, MEAL_TYPES, ORDER_STATUSES, PRODUCT_UNITS, PAYMENT_METHODS, SHOP_PROGRESS_STATUSES,
+    IF_MISSING, COMPLAINT_REASONS,
 } from '../config/constants.js';
 import { removeUploads } from './errorHandler.js';
 
@@ -295,6 +296,7 @@ export const placeOrderSchema = z.object({
     source: z.enum(['shop', 'grocery-list']).default('shop'),
     // Idempotency key from the app (see placeOrder)
     requestId: z.string().trim().min(8).max(64).optional(),
+    ifMissing: z.enum(IF_MISSING).default('call'),
 });
 
 export const orderIdSchema = z.object({ orderId: objectId });
@@ -367,11 +369,36 @@ export const riderInviteSchema = z.object({ email: emailField });
 export const riderIdSchema = z.object({ riderId: objectId });
 export const storeIdSchema = z.object({ storeId: objectId });
 
+// The shop's changes to items, by position in the order: can't supply, real weight, or a replacement product
+const itemChanges = z.array(z.object({
+    index: z.number().int().min(0).max(199),
+    unavailable: z.boolean().optional(),
+    quantity: z.coerce.number().positive().max(1000).optional(),
+    replaceWith: objectId.optional(),
+})).max(200).default([]);
+
 export const acceptOrderSchema = z.object({
     orderId: objectId,
     // Products the shop can't supply; the order total is reduced accordingly
     unavailable: z.array(objectId).max(200).default([]),
+    changes: itemChanges,
     note: z.string().trim().max(300).default(''),
+});
+
+export const adjustOrderSchema = z.object({ orderId: objectId, changes: itemChanges.refine(c => c.length > 0, "Nothing to change") });
+
+export const complaintSchema = z.object({
+    orderId: objectId,
+    reason: z.enum(COMPLAINT_REASONS),
+    note: z.string().trim().max(500).default(''),
+    // bKash/Nagad number for a cash-on-delivery refund
+    refundTo: z.union([phoneField, z.literal('').transform(() => undefined)]).optional(),
+});
+
+export const complaintDecisionSchema = z.object({
+    complaintId: objectId,
+    reply: z.string().trim().max(500).default(''),
+    refundAmount: z.coerce.number().min(0).max(1_000_000).default(0),
 });
 
 export const rejectOrderSchema = z.object({

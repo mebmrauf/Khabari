@@ -14,7 +14,7 @@ import { ShopStatus } from "../../components/ShopCard";
 import SafeImage from "../../components/ui/SafeImage";
 import EmptyState from "../../components/ui/EmptyState";
 import PageHeader from "../../components/ui/PageHeader";
-import type { OrderAddress, Product, Shop } from "../../types";
+import type { IfMissing, OrderAddress, Product, Shop } from "../../types";
 import { useT, useCatalogue, type TranslationKey } from "../../i18n";
 import { returnHref } from "../../utils/next";
 
@@ -48,6 +48,7 @@ export default function CartPage() {
   const [payment, setPayment] = useState<PaymentChoice>("COD");
   const paymentMethod = payment === "COD" ? "COD" : "Online";
   const [usePoints, setUsePoints] = useState(false);
+  const [ifMissing, setIfMissing] = useState<IfMissing>("call");
   const [placing, setPlacing] = useState(false);
   // Same id for retries of this checkout; a new one once the cart or payment choice changes
   const [requestId, setRequestId] = useState(newRequestId);
@@ -93,6 +94,8 @@ export default function CartPage() {
     return { productId, quantity, product, lineTotal: product && product.inStock ? (product.shopPrice ?? 0) * quantity : 0 };
   }), [cart, shopProducts]);
 
+  // Fish, meat and vegetables are weighed at the shop, so their total can move a little
+  const hasWeighed = lines.some(l => l.product && ["kg", "g", "l", "ml"].includes(l.product.unit));
   const unavailable = lines.filter(l => shopProducts.length > 0 && (!l.product || !l.product.inStock));
   const itemsTotal = Math.round(lines.reduce((sum, l) => sum + l.lineTotal, 0) * 100) / 100;
   const deliveryFee = shop?.deliveryFee ?? 0;
@@ -130,6 +133,7 @@ export default function CartPage() {
         paymentMethod,
         usePoints,
         requestId,
+        ifMissing,
       });
       const order = res.data.order;
 
@@ -240,6 +244,18 @@ export default function CartPage() {
                 </label>
               ))}
             </div>
+            <fieldset className="mt-4">
+              <legend className="font-semibold text-stone-900 mb-2">{t("cart.ifMissing")}</legend>
+              <div className="flex flex-wrap gap-2">
+                {(["call", "similar", "remove"] as const).map(choice => (
+                  <label key={choice} className={`flex items-center gap-2 min-h-11 px-3 rounded-xl border-2 cursor-pointer text-sm ${ifMissing === choice ? "border-orange-600 bg-orange-50" : "border-stone-200"}`}>
+                    <input type="radio" name="ifMissing" checked={ifMissing === choice} onChange={() => setIfMissing(choice)} className="w-4 h-4 accent-orange-600" />
+                    {t(`cart.ifMissing.${choice}`)}
+                  </label>
+                ))}
+              </div>
+              {hasWeighed && <p className="text-sm text-gray-500 mt-2">{t("cart.weighedNote")}</p>}
+            </fieldset>
             {user && user.points > 0 && maxPoints > 0 && (
               <label className="flex items-start gap-3 mt-4 p-4 rounded-xl bg-amber-50 border border-amber-200 cursor-pointer">
                 <input type="checkbox" checked={usePoints} onChange={e => setUsePoints(e.target.checked)} className="mt-0.5 w-5 h-5 accent-orange-600" />

@@ -6,14 +6,18 @@ import { toast } from "react-toastify";
 import { ShopContext } from "../../context/ShopContext";
 import axiosInstance from "../../utils/axiosInstance";
 import { getErrorMessage } from "../../utils/errors";
-import { Package, Store, MapPin, Radio, Star, Check, Bike, CreditCard, X } from "lucide-react";
+import { Package, Store, MapPin, Radio, Star, Check, Bike, CreditCard, X, Phone, MessageSquareWarning } from "lucide-react";
 import EmptyState from "../../components/ui/EmptyState";
 import PageHeader from "../../components/ui/PageHeader";
 import SafeImage from "../../components/ui/SafeImage";
 import { useDialog } from "../../components/ui/DialogProvider";
 import { formatAddress, money, shortId } from "../../utils/format";
 import { useT, useCatalogue, useDates, useTranslatorRef } from "../../i18n";
-import type { Order, OrderStatus } from "../../types";
+import Modal from "../../components/ui/Modal";
+import { shrinkImage } from "../../utils/shrinkImage";
+import { latinDigits } from "../../utils/format";
+import { supportPhone } from "../../../../shared/site.mjs";
+import type { ComplaintReason, Order, OrderStatus } from "../../types";
 import { returnHref } from "../../utils/next";
 
 const MapComponent = dynamic(() => import("../../components/MapComponent"), { ssr: false });
@@ -215,6 +219,10 @@ export default function Orders() {
                       <div className="flex-1 min-w-0">
                         <p className={`font-semibold text-stone-900 truncate ${item.unavailable ? "line-through" : ""}`}>{catalogue.name(item)}</p>
                         <p className="text-sm text-gray-500">{catalogue.qty(item.quantity, item.unit)} × {money(item.price)}{item.unavailable ? ` · ${t("orders.notCharged")}` : ""}</p>
+                        {item.replacedFrom && !item.unavailable && <p className="text-sm text-blue-700">{t("orders.replaced", { name: item.replacedFrom })}</p>}
+                        {item.orderedQuantity !== undefined && item.orderedQuantity !== item.quantity && !item.unavailable && (
+                          <p className="text-sm text-blue-700">{t("orders.weighed", { ordered: catalogue.qty(item.orderedQuantity, item.unit) })}</p>
+                        )}
                       </div>
                       <p className="font-semibold text-stone-900 flex-shrink-0">{money(item.lineTotal)}</p>
                     </li>
@@ -241,11 +249,13 @@ export default function Orders() {
                       </span>
                     )}
                   </p>
+                  {order.complaint && <ComplaintStatus complaint={order.complaint} />}
                   {(awaitingPayment || CANCELLABLE.includes(order.status) || (order.status === "Delivered" && store)) && (
                     <div className="flex flex-wrap items-center gap-3 pt-2">
                       {awaitingPayment && <button onClick={() => payNow(order._id)} className="btn-primary">{t("orders.payAmount", { amount: money(order.totalAmount) })}</button>}
                       {CANCELLABLE.includes(order.status) && <button onClick={() => cancelOrder(order._id)} className="btn-danger">{t("orders.cancel")}</button>}
                       {order.status === "Delivered" && store && <StoreReview storeId={store._id} />}
+                      {canReport(order) && <ReportProblem order={order} onDone={() => loadPage(1)} />}
                     </div>
                   )}
                 </div>
@@ -285,6 +295,99 @@ function StoreReview({ storeId }: { storeId: string }) {
         </button>
       ))}
       {sent && <Check className="w-5 h-5 text-green-600 ml-1" aria-label={t("orders.saved")} />}
+    </div>
+  );
+}
+
+// A problem can be reported for 24 hours after delivery, once per order
+const canReport = (order: Order) => order.status === "Delivered" && !order.complaint
+  && Date.now() - new Date(order.deliveredAt || order.createdAt).getTime() < 24 * 3600_000;
+
+const REASONS: ComplaintReason[] = ["missing", "damaged", "wrong", "quality", "other"];
+
+function ReportProblem({ order, onDone }: { order: Order; onDone: () => void }) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState<ComplaintReason>("missing");
+  const [note, setNote] = useState("");
+  const [refundTo, setRefundTo] = useState(order.address.phone || "");
+  const [photo, setPhoto] = useState<File | null>(null);
+  const [sending, setSending] = useState(false);
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSending(true);
+    try {
+      const form = new FormData();
+      form.append("orderId", order._id);
+      form.append("reason", reason);
+      form.append("note", note.trim());
+      if (order.paymentMethod === "COD") form.append("refundTo", latinDigits(refundTo.trim()));
+      if (photo) form.append("photo", photo);
+      const res = await axiosInstance.post("/api/order/complaint", form, { timeout: 60000 });
+      toast.success(res.data.message);
+      setOpen(false);
+      onDone();
+    } catch (err) {
+      toast.error(getErrorMessage(err));
+    } finally {
+      setSending(false);
+    }
+  };
+
+  return (
+    <>
+      <button onClick={() => setOpen(true)} className="btn-secondary"><MessageSquareWarning className="w-4 h-4" aria-hidden />{t("orders.report")}</button>
+      {open && (
+        <Modal title={t("orders.report")} description={t("orders.reportHint")} onClose={() => setOpen(false)}>
+          <form onSubmit={submit} className="space-y-4">
+            <fieldset>
+              <legend className="font-semibold text-stone-900 mb-2">{t("orders.reportWhat")}</legend>
+              <div className="grid gap-2">
+                {REASONS.map(r => (
+                  <label key={r} className={`flex items-center gap-3 min-h-11 px-3 rounded-xl border-2 cursor-pointer ${reason === r ? "border-orange-600 bg-orange-50" : "border-stone-200"}`}>
+                    <input type="radio" name="reason" checked={reason === r} onChange={() => setReason(r)} className="w-5 h-5 accent-orange-600" />
+                    {t(`orders.reason.${r}`)}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            <label className="block">
+              <span className="font-semibold text-stone-900">{t("orders.reportNote")}</span>
+              <textarea value={note} onChange={e => setNote(e.target.value)} maxLength={500} rows={3} className="input-field mt-1" />
+            </label>
+            <label className="block">
+              <span className="font-semibold text-stone-900">{t("orders.reportPhoto")}</span>
+              <input type="file" accept="image/jpeg,image/png,image/webp" onChange={async e => { const file = e.target.files?.[0]; setPhoto(file ? await shrinkImage(file) : null); }} className="block w-full text-sm mt-1 file:mr-3 file:btn-secondary file:!min-h-10 file:cursor-pointer" />
+            </label>
+            {order.paymentMethod === "COD" && (
+              <label className="block">
+                <span className="font-semibold text-stone-900">{t("orders.refundTo")}</span>
+                <input type="tel" inputMode="tel" value={refundTo} onChange={e => setRefundTo(e.target.value)} required placeholder="01XXXXXXXXX" className="input-field mt-1" />
+              </label>
+            )}
+            <button type="submit" disabled={sending} className="btn-primary btn-block">{sending ? t("orders.sending") : t("orders.reportSend")}</button>
+          </form>
+        </Modal>
+      )}
+    </>
+  );
+}
+
+function ComplaintStatus({ complaint }: { complaint: NonNullable<Order["complaint"]> }) {
+  const t = useT();
+  const done = complaint.status === "Resolved" || complaint.status === "Rejected";
+  return (
+    <div className={`rounded-xl p-3 text-sm ${done ? "bg-stone-100" : "bg-amber-50 border border-amber-200"}`}>
+      <p className="font-semibold text-stone-900">{t("orders.reported", { reason: t(`orders.reason.${complaint.reason}`) })} · {t(`orders.complaint.${complaint.status}`)}</p>
+      {complaint.status === "Resolved" && <p className="text-green-700 mt-1">{t("orders.complaintRefund", { amount: money(complaint.refundAmount) })}</p>}
+      {complaint.shopReply && <p className="text-stone-700 mt-1">{t("orders.shopSaid")}: {complaint.shopReply}</p>}
+      {complaint.adminNote && <p className="text-stone-700 mt-1">{t("orders.khabariSaid")}: {complaint.adminNote}</p>}
+      {!done && (
+        <a href={`tel:${supportPhone.tel}`} className="inline-flex items-center gap-1.5 mt-2 font-semibold text-orange-700">
+          <Phone className="w-4 h-4" aria-hidden />{t("orders.helpline", { phone: supportPhone.display })}
+        </a>
+      )}
     </div>
   );
 }
