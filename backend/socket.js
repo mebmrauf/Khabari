@@ -1,4 +1,6 @@
 import { Server } from 'socket.io';
+import { createAdapter } from '@socket.io/redis-adapter';
+import { socketRedis, watchRedis } from './config/redis.js';
 import mongoose from 'mongoose';
 import { corsOrigins } from './config/cors.js';
 import { resolveUser } from './middleware/auth.js';
@@ -11,6 +13,11 @@ const setupSocket = (server) => {
     const io = new Server(server, {
         cors: { origin: corsOrigins, methods: ["GET", "POST"] }
     });
+
+    // With several API servers, a user's socket may be on another server: Redis passes room messages
+    // between them. Clients connect with WebSocket only, so no sticky sessions are needed.
+    const pub = socketRedis();
+    if (pub) io.adapter(createAdapter(pub, watchRedis(pub.duplicate(), 'socket-sub')));
 
     io.use(async (socket, next) => {
         try {
