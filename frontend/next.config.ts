@@ -6,12 +6,15 @@ import path from "node:path";
 // framing (clickjacking) and plugins. Live updates connect straight to the API, so it's allowed here.
 // shortcut: scripts allow 'unsafe-inline' because Next.js inlines its startup scripts; per-request nonces (proxy.ts) would make this strict
 const backend = process.env.NEXT_PUBLIC_BACKEND_URL || "";
+// Map images come from NEXT_PUBLIC_MAP_TILE_URL (see utils/mapTiles.ts); allow its host. {s} is a subdomain letter.
+const mapTileHost = (process.env.NEXT_PUBLIC_MAP_TILE_URL || "https://{s}.tile.openstreetmap.org/")
+  .match(/^https:\/\/[^/?]+/)?.[0].replace("{s}", "*") ?? "";
 const isDev = process.env.NODE_ENV !== "production";
 const contentSecurityPolicy = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob: https://res.cloudinary.com https://images.unsplash.com https://*.tile.openstreetmap.org https://cdnjs.cloudflare.com",
+  `img-src 'self' data: blob: https://res.cloudinary.com https://images.unsplash.com ${mapTileHost} https://cdnjs.cloudflare.com`,
   "font-src 'self'",
   `connect-src 'self' ${backend} ${backend.replace(/^http/, "ws")}`.trim(),
   "frame-ancestors 'none'",

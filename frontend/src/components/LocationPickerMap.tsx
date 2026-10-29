@@ -5,6 +5,7 @@ import { MapContainer, TileLayer, Marker, Circle, ZoomControl, useMap, useMapEve
 import "leaflet/dist/leaflet.css";
 import L from "leaflet";
 import type { LatLng } from "../types";
+import { MAP_TILE_URL, MAP_ATTRIBUTION } from "../utils/mapTiles";
 
 // Default marker icons don't resolve under bundlers; point them at the CDN copies
 delete (L.Icon.Default.prototype as unknown as { _getIconUrl?: unknown })._getIconUrl;
@@ -40,8 +41,8 @@ export default function LocationPickerMap({ value, onChange, radiusKm, height = 
       <MapContainer key={lang} zoomControl={false} center={[center.lat, center.lng]} zoom={value ? 15 : 12} scrollWheelZoom className="w-full h-full">
         <ZoomControl zoomInTitle={t("map.zoomIn")} zoomOutTitle={t("map.zoomOut")} />
         <TileLayer
-          url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+          url={MAP_TILE_URL}
+          attribution={MAP_ATTRIBUTION}
         />
         {onChange && <ClickToPin onChange={onChange} />}
         <FollowPin value={value} />
