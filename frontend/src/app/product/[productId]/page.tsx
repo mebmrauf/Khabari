@@ -91,7 +91,7 @@ export default function ProductPage() {
             </div>
           )}
           <div className="flex-1 rounded-2xl overflow-hidden bg-stone-100 border border-stone-200 aspect-square sm:max-h-[520px]">
-            <SafeImage width={1000} src={selectedImage} alt={catalogue.name(product)} className="w-full h-full object-cover" />
+            <SafeImage width={1000} src={selectedImage} alt={catalogue.name(product)} label={catalogue.name(product)} className="w-full h-full object-cover" />
           </div>
         </div>
 

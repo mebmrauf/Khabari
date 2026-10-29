@@ -257,7 +257,7 @@ export default function Orders() {
                 <ul className="divide-y divide-stone-100 mt-2">
                   {order.items.map((item, j) => (
                     <li key={j} className={`flex items-center gap-3 sm:gap-4 px-4 sm:px-5 py-3 ${item.unavailable ? "opacity-60" : ""}`}>
-                      <SafeImage src={item.image} className="w-12 h-12 rounded-xl object-cover flex-shrink-0" />
+                      <SafeImage src={item.image} label={catalogue.name(item)} className="w-12 h-12 rounded-xl object-cover flex-shrink-0" />
                       <div className="flex-1 min-w-0">
                         <p className={`font-semibold text-stone-900 truncate ${item.unavailable ? "line-through" : ""}`}>{catalogue.name(item)}</p>
                         <p className="text-sm text-gray-500">{catalogue.qty(item.quantity, item.unit)} × {money(item.price)}{item.unavailable ? ` · ${t("orders.notCharged")}` : ""}</p>
