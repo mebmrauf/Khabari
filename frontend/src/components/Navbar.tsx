@@ -3,12 +3,13 @@ import { useContext, useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { translateText } from "../../../shared/messages.mjs";
 import { usePathname } from "next/navigation";
-import { Bell, ChevronDown, MapPin, Search, ShoppingCart, UserRound, LogOut, Package, Store, Bike, Handshake, UsersRound } from "lucide-react";
+import { Bell, BellRing, ChevronDown, MapPin, Search, ShoppingCart, UserRound, LogOut, Package, Store, Bike, Handshake, UsersRound } from "lucide-react";
 import { ShopContext } from "../context/ShopContext";
 import axiosInstance from "../utils/axiosInstance";
 import { useT, useDates, type TranslationKey } from "../i18n";
 import { returnHref } from "../utils/next";
 import LocationModal from "./LocationModal";
+import usePushNotifications from "./usePushNotifications";
 import type { Notification } from "../types";
 
 const NAV_LINKS: { href: string; key: TranslationKey }[] = [
@@ -52,6 +53,7 @@ export default function Navbar() {
   const notifRef = useDismiss(notifOpen, () => setNotifOpen(false));
 
   const unreadCount = notifications.filter(n => !n.isRead).length;
+  const push = usePushNotifications();
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 8);
@@ -180,6 +182,15 @@ export default function Navbar() {
                       <div className="px-4 py-3 border-b border-stone-100">
                         <h3 className="font-bold text-stone-900">{t("nav.notifications")}</h3>
                       </div>
+                      {push.canEnable && (
+                        <button onClick={push.enable} className="w-full flex items-start gap-3 px-4 py-3 text-left bg-orange-50 border-b border-orange-100 hover:bg-orange-100">
+                          <BellRing className="w-5 h-5 text-orange-600 flex-shrink-0 mt-0.5" aria-hidden />
+                          <span>
+                            <span className="block text-sm font-semibold text-stone-900">{t("nav.pushEnable")}</span>
+                            <span className="block text-xs text-gray-600 mt-0.5">{t("nav.pushHint")}</span>
+                          </span>
+                        </button>
+                      )}
                       <div className="max-h-[60vh] overflow-y-auto">
                         {notifications.length === 0 ? (
                           <p className="px-4 py-8 text-sm text-gray-500 text-center">{t("nav.noNotifications")}</p>
