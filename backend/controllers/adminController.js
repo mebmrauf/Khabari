@@ -131,7 +131,7 @@ const getStores = asyncHandler(async (req, res) => {
             { $skip: pagination.skip },
             { $limit: pagination.limit },
             { $addFields: { inventoryCount: { $size: { $ifNull: ['$inventory', []] } } } },
-            { $unset: ['inventory', 'riderInvites'] },
+            { $unset: ['inventory', 'riderInvites', 'deliveryMinutes'] },
         ]),
         storeModel.countDocuments(filter),
     ]);
@@ -142,6 +142,15 @@ const getStores = asyncHandler(async (req, res) => {
         stores: stores.map(store => ({ ...store, location: storePoint(store) })),
         pagination: paginationMeta(total, pagination),
     });
+});
+
+// "Verified shop" badge, given after someone from Khabari visited the shop in person
+const setStoreVerified = asyncHandler(async (req, res) => {
+    const { id, verified } = req.body;
+    const store = await storeModel.findOneAndUpdate({ _id: id, status: 'Active' },
+        verified ? { $set: { verified: true, verifiedAt: new Date() } } : { $set: { verified: false }, $unset: { verifiedAt: 1 } }, { new: true });
+    if (!store) throw new HttpError(404, "Active shop not found");
+    res.json({ success: true, message: verified ? "Shop marked as verified" : "Verified badge removed" });
 });
 
 const decideStore = asyncHandler(async (req, res) => {
@@ -212,5 +221,5 @@ const markMessageRead = asyncHandler(async (req, res) => {
 
 export {
     dashboardStats, getUsers, getAllRecipes, updateRecipeStatus,
-    getStores, decideStore, getMessages, markMessageRead, getActivity, setUserSuspended,
+    getStores, decideStore, setStoreVerified, getMessages, markMessageRead, getActivity, setUserSuspended,
 };

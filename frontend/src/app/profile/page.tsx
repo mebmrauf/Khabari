@@ -5,11 +5,13 @@ import { toast } from "react-toastify";
 import { ShopContext } from "../../context/ShopContext";
 import axiosInstance from "../../utils/axiosInstance";
 import { getErrorMessage } from "../../utils/errors";
-import { money, latinDigits } from "../../utils/format";
+import { latinDigits } from "../../utils/format";
 import LocationPicker from "../../components/LocationPicker";
 import { BadgeCheck, Star, Store, Bike, Handshake, ChevronRight } from "lucide-react";
 import type { ProfileAddress, Recipe } from "../../types";
-import { useContent, useT } from "../../i18n";
+import { useContent, useT, useMoney } from "../../i18n";
+import { useDataSaver, setDataSaver } from "../../utils/dataSaver";
+import PasswordInput from "../../components/ui/PasswordInput";
 import { returnHref } from "../../utils/next";
 
 const STATUS_STYLE: Record<string, string> = {
@@ -35,6 +37,7 @@ const Section = ({ title, description, children }: { title: string; description?
 const Label = ({ children }: { children: React.ReactNode }) => <span className="field-label">{children}</span>;
 
 export default function UserProfile() {
+  const money = useMoney();
   const { token, authLoading, user, setUser, refreshUser, navigate, login } = useContext(ShopContext)!;
 
   const [name, setName] = useState("");
@@ -290,10 +293,12 @@ export default function UserProfile() {
         </Section>
       )}
 
+      <DataSaverSetting />
+
       <Section title={t("profile.email")}>
         <form onSubmit={changeEmail} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <input type="email" required placeholder={t("profile.newEmail")} className="input-field" value={emailForm.newEmail} onChange={e => setEmailForm({ ...emailForm, newEmail: e.target.value })} autoComplete="email" />
-          <input type="password" required placeholder={t("profile.yourPassword")} className="input-field" value={emailForm.password} onChange={e => setEmailForm({ ...emailForm, password: e.target.value })} autoComplete="current-password" />
+          <PasswordInput required placeholder={t("profile.yourPassword")} value={emailForm.password} onChange={e => setEmailForm({ ...emailForm, password: e.target.value })} autoComplete="current-password" />
           <button type="submit" className="btn-secondary sm:col-span-2">{t("profile.changeEmail")}</button>
           <p className="text-xs text-gray-500 sm:col-span-2">{t("profile.emailHint")}</p>
         </form>
@@ -301,8 +306,8 @@ export default function UserProfile() {
 
       <Section title={t("profile.password")}>
         <form onSubmit={changePassword} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <input type="password" required autoComplete="current-password" placeholder={t("profile.currentPassword")} className="input-field" value={passwords.currentPassword} onChange={e => setPasswords({ ...passwords, currentPassword: e.target.value })} />
-          <input type="password" required minLength={8} autoComplete="new-password" placeholder={t("profile.newPassword")} className="input-field" value={passwords.newPassword} onChange={e => setPasswords({ ...passwords, newPassword: e.target.value })} />
+          <PasswordInput required autoComplete="current-password" placeholder={t("profile.currentPassword")} value={passwords.currentPassword} onChange={e => setPasswords({ ...passwords, currentPassword: e.target.value })} />
+          <PasswordInput required minLength={8} autoComplete="new-password" placeholder={t("profile.newPassword")} value={passwords.newPassword} onChange={e => setPasswords({ ...passwords, newPassword: e.target.value })} />
           <button type="submit" className="btn-secondary sm:col-span-2">{t("profile.updatePassword")}</button>
         </form>
       </Section>
@@ -330,6 +335,19 @@ function RecipeList({ title, recipes, showStatus, empty }: { title: string; reci
           ))}
         </ul>
       )}
+    </Section>
+  );
+}
+
+function DataSaverSetting() {
+  const t = useT();
+  const on = useDataSaver();
+  return (
+    <Section title={t("profile.dataSaver")} description={t("profile.dataSaverHint")}>
+      <label className="flex items-center gap-3 cursor-pointer">
+        <input type="checkbox" checked={on} onChange={e => setDataSaver(e.target.checked)} className="w-5 h-5 accent-orange-600" />
+        <span className="font-semibold text-stone-900">{t("profile.dataSaverOn")}</span>
+      </label>
     </Section>
   );
 }

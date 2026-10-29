@@ -3,8 +3,8 @@ import { useCallback, useEffect, useState } from "react";
 import { toast } from "react-toastify";
 import axiosInstance from "../../utils/axiosInstance";
 import { getErrorMessage } from "../../utils/errors";
-import { money, latinDigits, newRequestId } from "../../utils/format";
-import { useT, useDates } from "../../i18n";
+import { latinDigits, newRequestId } from "../../utils/format";
+import { useT, useDates, useMoney } from "../../i18n";
 import { Search, NotebookPen } from "lucide-react";
 
 
@@ -12,6 +12,7 @@ type Customer = { _id: string; name: string; phone: string; user: string | null;
 type Entry = { _id: string; type: "credit" | "payment"; amount: number; note: string; createdAt: string };
 
 export default function KhataTab() {
+  const money = useMoney();
   const t = useT();
   const dates = useDates();
   const [customers, setCustomers] = useState<Customer[]>([]);

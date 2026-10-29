@@ -43,7 +43,7 @@ describe('Translation coverage', () => {
         const { translate } = loadTS(resolve(root, 'frontend/src/i18n/index.ts'));
         expect(translate('bn', 'profile.noSavedStart')).toBe('');
         expect(translate('en', 'profile.noSavedStart')).toBe('Save recipes from the');
-        expect(translate('bn', 'shopCard.kmAway', {km: 1.2})).toBe('1.2 কিমি দূরে');
+        expect(translate('bn', 'shopCard.kmAway', {km: 1.2})).toBe('১.২ কিমি দূরে'); // numbers in Bangla text use Bangla digits
     });
     it('has matching placeholders for shared admin, email and API messages', () => {
         for (const [en, bn] of Object.entries(messages)) expect((bn.match(/\{\w+\}/g) || []).sort()).toEqual((en.match(/\{\w+\}/g) || []).sort());

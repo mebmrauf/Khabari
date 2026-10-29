@@ -7,6 +7,7 @@ import { toast } from "react-toastify";
 import axiosInstance from "../../utils/axiosInstance";
 import { ShopContext } from "../../context/ShopContext";
 import { getErrorMessage } from "../../utils/errors";
+import PasswordInput from "../../components/ui/PasswordInput";
 import { ShieldCheck } from "lucide-react";
 
 export default function Login() {
@@ -59,7 +60,7 @@ export default function Login() {
           </label>
           <label className="block">
             <span className="field-label"> {t("Password")} </span>
-            <input onChange={(e) => setPassword(e.target.value)} value={password} className="input-field" type="password" autoComplete="current-password" required />
+            <PasswordInput onChange={(e) => setPassword(e.target.value)} value={password} autoComplete="current-password" required />
           </label>
           {needsCode && (
             <label className="block">

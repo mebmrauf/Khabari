@@ -14,7 +14,7 @@ import { emails, orderRef } from "../utils/mailer.js";
 import { publicStore } from "../utils/shops.js";
 import { getPagination, paginationMeta } from "../utils/paginate.js";
 import {
-    round2, pushStatus, recalculateTotals, applyItemChanges, releaseOrderFunds, saveWithPoints, notifyCustomer, markDelivered,
+    round2, pushStatus, recalculateTotals, applyItemChanges, checkDeliveryCode, notifyOnTheWay, releaseOrderFunds, saveWithPoints, notifyCustomer, markDelivered,
 } from "../utils/orders.js";
 import { CLOSED_ORDER_STATUSES } from "../config/constants.js";
 
@@ -100,6 +100,14 @@ const updateSettings = asyncHandler(async (req, res) => {
 
 // --- Inventory: catalogue products the shop sells, at its own prices ---
 
+// Keeps the old price when it changes (see storeModel previousPrice)
+const setPrice = (item, price) => {
+    if (item.price === price) return;
+    item.previousPrice = item.price;
+    item.priceChangedAt = new Date();
+    item.price = price;
+};
+
 const setInventoryItem = asyncHandler(async (req, res) => {
     const { productId, price, inStock } = req.body;
     if (!await productModel.exists({ _id: productId })) throw new HttpError(404, "Product not found in the catalogue");
@@ -107,7 +115,7 @@ const setInventoryItem = asyncHandler(async (req, res) => {
     const store = await loadOwnStore(req.user._id);
     const item = store.inventory.find(i => i.product.toString() === productId);
     if (item) {
-        item.price = price;
+        setPrice(item, price);
         item.inStock = inStock;
     } else {
         store.inventory.push({ product: productId, price, inStock });
@@ -126,7 +134,7 @@ const bulkUpdateInventory = asyncHandler(async (req, res) => {
         if (!known.has(productId)) continue;
         const item = byProduct.get(productId);
         if (item) {
-            item.price = price;
+            setPrice(item, price);
             item.inStock = inStock;
         } else {
             store.inventory.push({ product: productId, price, inStock });
@@ -236,6 +244,26 @@ const acceptOrder = asyncHandler(async (req, res) => {
     res.json({ success: true, message: "Order accepted", order });
 });
 
+// A photo of the items before packing, so the customer can see the fish or vegetables they're getting
+const MAX_PACKING_PHOTOS = 3;
+const addPackingPhoto = asyncHandler(async (req, res) => {
+    const store = await loadOwnStore(req.user._id);
+    const order = await loadShopOrder(store, req.body.orderId);
+    if (!['Accepted', 'Preparing'].includes(order.status)) throw new HttpError(400, "Photos can only be added before the order leaves the shop");
+    if (!req.file) throw new HttpError(400, "Choose a photo");
+    if (order.packingPhotos.length >= MAX_PACKING_PHOTOS) throw new HttpError(400, "This order already has 3 photos");
+    const [photo] = await uploadImages([req.file], 'khabari/packing');
+    // Conditional on the count, so two uploads at once can't go past the limit
+    const updated = await orderModel.findOneAndUpdate(
+        { _id: order._id, [`packingPhotos.${MAX_PACKING_PHOTOS - 1}`]: { $exists: false } },
+        { $push: { packingPhotos: photo }, $inc: { __v: 1 } },
+        { new: true },
+    );
+    if (!updated) throw new HttpError(400, "This order already has 3 photos");
+    await notifyCustomer(req, updated, `${store.storeName} sent a photo of your order ${orderRef(updated)}. If something looks wrong, call the shop now.`);
+    res.json({ success: true, message: "Photo sent to the customer", order: updated });
+});
+
 // After weighing or finding an item out of stock while packing
 const adjustOrder = asyncHandler(async (req, res) => {
     const store = await loadOwnStore(req.user._id);
@@ -291,11 +319,14 @@ const updateOrderStatus = asyncHandler(async (req, res) => {
     if (!ALLOWED_NEXT[order.status]?.includes(status)) throw new HttpError(400, `Can't move an order from ${order.status} to ${status}`);
 
     if (status === 'Delivered') {
+        // Only a shopkeeper delivering in person needs the code; a rider confirms their own deliveries
+        await checkDeliveryCode(order, req.body.code);
         await markDelivered(req, order);
     } else {
         pushStatus(order, status);
         await order.save();
-        await notifyCustomer(req, order, `Your order ${orderRef(order)} is now: ${status}`);
+        if (status === 'Out for Delivery') await notifyOnTheWay(req, order, store.storeName);
+        else await notifyCustomer(req, order, `Your order ${orderRef(order)} is now: ${status}`);
     }
     res.json({ success: true, message: `Order marked as ${status}`, order });
 });
@@ -475,7 +506,7 @@ export {
     applyForShop, getMyApplication, getStore, updateSettings,
     setInventoryItem, bulkUpdateInventory, removeInventoryItem,
     inviteRider, cancelRiderInvite, removeRider,
-    getOrders, acceptOrder, adjustOrder, rejectOrder, assignRider, updateOrderStatus,
+    getOrders, acceptOrder, adjustOrder, addPackingPhoto, rejectOrder, assignRider, updateOrderStatus,
     cashSummary, settleCash, getStats,
     listKhata, addKhataCustomer, getKhataEntries, addKhataEntry,
     reviewStore,

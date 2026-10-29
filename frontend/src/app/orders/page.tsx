@@ -11,11 +11,11 @@ import EmptyState from "../../components/ui/EmptyState";
 import PageHeader from "../../components/ui/PageHeader";
 import SafeImage from "../../components/ui/SafeImage";
 import { useDialog } from "../../components/ui/DialogProvider";
-import { formatAddress, money, shortId } from "../../utils/format";
-import { useT, useCatalogue, useDates, useTranslatorRef } from "../../i18n";
+import { formatAddress, shortId } from "../../utils/format";
+import { useT, useCatalogue, useDates, useTranslatorRef, useMoney, useLang } from "../../i18n";
 import Modal from "../../components/ui/Modal";
 import { shrinkImage } from "../../utils/shrinkImage";
-import { latinDigits } from "../../utils/format";
+import { latinDigits, banglaDigits } from "../../utils/format";
 import { supportPhone } from "../../../../shared/site.mjs";
 import type { ComplaintReason, Order, OrderStatus } from "../../types";
 import { returnHref } from "../../utils/next";
@@ -56,7 +56,9 @@ const CANCELLABLE: OrderStatus[] = ["Pending", "Accepted"];
 const PAGE_SIZE = 10;
 
 export default function Orders() {
+  const money = useMoney();
   const { token, authLoading, navigate, socket, liveVersion } = useContext(ShopContext)!;
+  const lang = useLang();
   const dialog = useDialog();
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
@@ -196,6 +198,22 @@ export default function Orders() {
                   </div>
                 )}
 
+                {order.deliveryCode && ["Pending", "Accepted", "Preparing", "Out for Delivery"].includes(order.status) && (
+                  <div className="mx-4 sm:mx-5 mt-3 flex items-center justify-between gap-3 rounded-xl bg-orange-50 border border-orange-200 px-3 py-2">
+                    <span className="text-sm text-stone-700">{t("orders.deliveryCode")}</span>
+                    <span className="text-2xl font-bold tracking-[0.3em] text-orange-700">{lang === "bn" ? banglaDigits(order.deliveryCode) : order.deliveryCode}</span>
+                  </div>
+                )}
+                {!!order.packingPhotos?.length && (
+                  <div className="mx-4 sm:mx-5 mt-3">
+                    <p className="text-sm font-semibold text-stone-900 mb-2">{t("orders.packingPhotos")}</p>
+                    <div className="flex gap-2 overflow-x-auto">
+                      {order.packingPhotos.map(photo => (
+                        <a key={photo} href={photo} target="_blank" rel="noreferrer"><SafeImage essential src={photo} alt={t("orders.packingPhoto")} width={480} className="w-28 h-28 rounded-xl object-cover" /></a>
+                      ))}
+                    </div>
+                  </div>
+                )}
                 {order.shopNote && (
                   <p className="mx-4 sm:mx-5 mt-3 text-sm bg-stone-50 border border-stone-200 text-stone-700 rounded-xl px-3 py-2">{t("orders.shopNote", { note: order.shopNote })}</p>
                 )}
@@ -375,6 +393,7 @@ function ReportProblem({ order, onDone }: { order: Order; onDone: () => void }) 
 }
 
 function ComplaintStatus({ complaint }: { complaint: NonNullable<Order["complaint"]> }) {
+  const money = useMoney();
   const t = useT();
   const done = complaint.status === "Resolved" || complaint.status === "Rejected";
   return (

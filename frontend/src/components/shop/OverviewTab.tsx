@@ -1,8 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import axiosInstance from "../../utils/axiosInstance";
-import { useCatalogue, useT } from "../../i18n";
-import { money } from "../../utils/format";
+import { useCatalogue, useT, useMoney } from "../../i18n";
 import { BellRing, ArrowRight } from "lucide-react";
 import type { ProductUnit } from "../../types";
 
@@ -14,6 +13,7 @@ type Stats = {
 };
 
 export default function OverviewTab({ onOpenOrders }: { onOpenOrders: () => void }) {
+  const money = useMoney();
   const t = useT();
   const catalogue = useCatalogue();
   const [stats, setStats] = useState<Stats | null>(null);
@@ -25,8 +25,8 @@ export default function OverviewTab({ onOpenOrders }: { onOpenOrders: () => void
   if (!stats) return <div className="skeleton h-40 rounded-2xl" />;
 
   const cards = [
-    { label: `${t("shop.today")} · ${t("shop.revenue")}`, value: money(stats.today.revenue), sub: `${stats.today.orders} ${t("shop.ordersCount")}` },
-    { label: `${t("shop.week")} · ${t("shop.revenue")}`, value: money(stats.week.revenue), sub: `${stats.week.orders} ${t("shop.ordersCount")}` },
+    { label: `${t("shop.today")} · ${t("shop.revenue")}`, value: money(stats.today.revenue), sub: t("shop.ordersCount", { count: stats.today.orders }) },
+    { label: `${t("shop.week")} · ${t("shop.revenue")}`, value: money(stats.week.revenue), sub: t("shop.ordersCount", { count: stats.week.orders }) },
   ];
 
   return (

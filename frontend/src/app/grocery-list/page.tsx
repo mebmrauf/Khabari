@@ -5,8 +5,7 @@ import { toast } from "react-toastify";
 import { ShopContext } from "../../context/ShopContext";
 import axiosInstance from "../../utils/axiosInstance";
 import { getErrorMessage } from "../../utils/errors";
-import { money } from "../../utils/format";
-import { useT, useCatalogue, useTranslatorRef } from "../../i18n";
+import { useT, useCatalogue, useTranslatorRef, useMoney } from "../../i18n";
 import { ShopStatus } from "../../components/ShopCard";
 import LocationModal from "../../components/LocationModal";
 import PageHeader from "../../components/ui/PageHeader";
@@ -19,6 +18,7 @@ import { returnHref } from "../../utils/next";
 type GroceryList = { items: GroceryItem[]; unmatched: { name: string; quantity: number; unit: string }[] };
 
 export default function GroceryListPage() {
+  const money = useMoney();
   const { token, authLoading, navigate, deliveryLocation, cart, replaceCart } = useContext(ShopContext)!;
   const dialog = useDialog();
   const [list, setList] = useState<GroceryList | null>(null);

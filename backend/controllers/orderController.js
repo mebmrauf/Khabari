@@ -12,6 +12,7 @@ import { orderRef } from "../utils/mailer.js";
 import { notify } from "../utils/notify.js";
 import {
     round2, addNote, pushStatus, releaseOrderFunds, saveWithPoints, notifyShopOfNewOrder, notifyCustomer, markDelivered,
+    newDeliveryCode,
 } from "../utils/orders.js";
 import {
     SERVICE_FEE, POINTS, WHOLE_NUMBER_UNITS, CUSTOMER_CANCELLABLE_STATUSES, CLOSED_ORDER_STATUSES,
@@ -53,7 +54,7 @@ const placeOrder = asyncHandler(async (req, res) => {
     const products = await productModel.find({ _id: { $in: items.map(i => i.productId) } });
     const productById = new Map(products.map(p => [p._id.toString(), p]));
 
-    const orderItems = items.map(({ productId, quantity }) => {
+    const orderItems = items.map(({ productId, quantity, ifMissing }) => {
         const product = productById.get(productId);
         const stock = inventory.get(productId);
         if (!product || !stock || !stock.inStock) {
@@ -71,6 +72,7 @@ const placeOrder = asyncHandler(async (req, res) => {
             quantity,
             price: stock.price,
             lineTotal: round2(stock.price * quantity),
+            ...(ifMissing && { ifMissing }),
         };
     });
 
@@ -101,6 +103,8 @@ const placeOrder = asyncHandler(async (req, res) => {
         paymentStatus: paymentMethod === 'COD' ? 'Unpaid' : 'Pending',
         requestId,
         ifMissing: req.body.ifMissing,
+        wantsPhoto: req.body.wantsPhoto,
+        deliveryCode: newDeliveryCode(),
     });
     pushStatus(order, 'Pending');
 
@@ -127,7 +131,7 @@ const userOrders = asyncHandler(async (req, res) => {
     const filter = { user: req.user._id };
 
     const [orders, total] = await Promise.all([
-        orderModel.find(filter).populate(CUSTOMER_POPULATE).sort({ createdAt: -1 }).skip(pagination.skip).limit(pagination.limit),
+        orderModel.find(filter).select('+deliveryCode').populate(CUSTOMER_POPULATE).sort({ createdAt: -1 }).skip(pagination.skip).limit(pagination.limit),
         orderModel.countDocuments(filter),
     ]);
     // Each order's reported problem, if any, so the order card can show its progress

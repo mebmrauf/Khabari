@@ -6,6 +6,10 @@ const inventoryItemSchema = new mongoose.Schema({
     product: { type: mongoose.Schema.Types.ObjectId, ref: 'product', required: true },
     price: { type: Number, required: true, min: 0 },
     inStock: { type: Boolean, default: true },
+    // The price before the last change, shown to customers for 30 days so a price raised just before a
+    // "discount" is visible
+    previousPrice: { type: Number },
+    priceChangedAt: { type: Date },
 }, { timestamps: true });
 
 const storeSchema = new mongoose.Schema({
@@ -50,6 +54,12 @@ const storeSchema = new mongoose.Schema({
     rating: { type: Number, default: 0 },
     ratingSum: { type: Number, default: 0 },
     reviewCount: { type: Number, default: 0 },
+    // Minutes from order to door for the last 30 deliveries; their median is shown as "usually ~35 min"
+    deliveryMinutes: { type: [Number], default: [] },
+    usualDeliveryMinutes: { type: Number, default: null },
+    // Set by the admin after visiting the shop in person
+    verified: { type: Boolean, default: false },
+    verifiedAt: { type: Date },
 }, { timestamps: true });
 
 storeSchema.index({ location: '2dsphere' });

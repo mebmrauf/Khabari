@@ -7,7 +7,7 @@ import { ShoppingCart, Store, ClipboardList, Trash2, Banknote, CreditCard, Smart
 import { ShopContext } from "../../context/ShopContext";
 import axiosInstance from "../../utils/axiosInstance";
 import { getErrorMessage } from "../../utils/errors";
-import { money, newRequestId } from "../../utils/format";
+import { newRequestId } from "../../utils/format";
 import AddressForm, { addressFromProfile, isAddressComplete, EMPTY_ADDRESS } from "../../components/AddressForm";
 import QuantityInput from "../../components/QuantityInput";
 import { ShopStatus } from "../../components/ShopCard";
@@ -15,7 +15,7 @@ import SafeImage from "../../components/ui/SafeImage";
 import EmptyState from "../../components/ui/EmptyState";
 import PageHeader from "../../components/ui/PageHeader";
 import type { IfMissing, OrderAddress, Product, Shop } from "../../types";
-import { useT, useCatalogue, type TranslationKey } from "../../i18n";
+import { useT, useCatalogue, type TranslationKey, useMoney } from "../../i18n";
 import { returnHref } from "../../utils/next";
 
 const Step = ({ number, title, children }: { number: number; title: string; children: React.ReactNode }) => (
@@ -38,6 +38,7 @@ const PAYMENT_OPTIONS: { value: PaymentChoice; icon: typeof Banknote; label: Tra
 ];
 
 export default function CartPage() {
+  const money = useMoney();
   const router = useRouter();
   const { token, user, authLoading, fees, cart, setCartQuantity, clearCart, deliveryLocation, setUser, feesReady } = useContext(ShopContext)!;
 
@@ -49,6 +50,9 @@ export default function CartPage() {
   const paymentMethod = payment === "COD" ? "COD" : "Online";
   const [usePoints, setUsePoints] = useState(false);
   const [ifMissing, setIfMissing] = useState<IfMissing>("call");
+  // An item's own choice overrides the order's (e.g. "remove" for everything but "call me" for the fish)
+  const [itemChoice, setItemChoice] = useState<Record<string, IfMissing>>({});
+  const [wantsPhoto, setWantsPhoto] = useState(false);
   const [placing, setPlacing] = useState(false);
   // Same id for retries of this checkout; a new one once the cart or payment choice changes
   const [requestId, setRequestId] = useState(newRequestId);
@@ -128,12 +132,13 @@ export default function CartPage() {
     try {
       const res = await axiosInstance.post("/api/order/place", {
         storeId: cart.storeId,
-        items: lines.map(({ productId, quantity }) => ({ productId, quantity })),
+        items: lines.map(({ productId, quantity }) => ({ productId, quantity, ...(itemChoice[productId] && { ifMissing: itemChoice[productId] }) })),
         address,
         paymentMethod,
         usePoints,
         requestId,
         ifMissing,
+        wantsPhoto,
       });
       const order = res.data.order;
 
@@ -207,6 +212,13 @@ export default function CartPage() {
                     {product && (product.inStock
                       ? <p className="text-sm text-gray-500">{t("cart.perUnit", { price: money(product.shopPrice ?? 0), unit: catalogue.unit(product.unit) })}</p>
                       : <p className="text-sm font-semibold text-red-700">{t("cart.unavailable")}</p>)}
+                    {product?.inStock && (
+                      <select value={itemChoice[productId] || ""} onChange={e => setItemChoice({ ...itemChoice, [productId]: e.target.value as IfMissing })}
+                        aria-label={t("cart.itemIfMissing", { name: catalogue.name(product) })} className="mt-1 block text-sm bg-transparent text-gray-600 border-0 p-0 underline decoration-dotted min-h-8 field-sizing-content max-w-full">
+                        <option value="">{t("cart.itemIfMissing.default", { choice: t(`cart.ifMissing.${ifMissing}`) })}</option>
+                        {(["call", "similar", "remove"] as const).map(c => <option key={c} value={c}>{t("cart.itemIfMissing.choice", { choice: t(`cart.ifMissing.${c}`) })}</option>)}
+                      </select>
+                    )}
                   </div>
                   <div className="flex items-center gap-3 w-full sm:w-auto justify-between">
                     {product && <QuantityInput value={quantity} unit={product.unit} min={0} label={catalogue.name(product)} onChange={v => setCartQuantity(productId, v)} />}
@@ -256,6 +268,13 @@ export default function CartPage() {
               </div>
               {hasWeighed && <p className="text-sm text-gray-500 mt-2">{t("cart.weighedNote")}</p>}
             </fieldset>
+            <label className="flex items-start gap-3 mt-4 cursor-pointer">
+              <input type="checkbox" checked={wantsPhoto} onChange={e => setWantsPhoto(e.target.checked)} className="mt-0.5 w-5 h-5 accent-orange-600" />
+              <span>
+                <span className="block font-semibold text-stone-900">{t("cart.wantsPhoto")}</span>
+                <span className="block text-sm text-gray-500">{t("cart.wantsPhotoHint")}</span>
+              </span>
+            </label>
             {user && user.points > 0 && maxPoints > 0 && (
               <label className="flex items-start gap-3 mt-4 p-4 rounded-xl bg-amber-50 border border-amber-200 cursor-pointer">
                 <input type="checkbox" checked={usePoints} onChange={e => setUsePoints(e.target.checked)} className="mt-0.5 w-5 h-5 accent-orange-600" />

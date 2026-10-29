@@ -1,5 +1,5 @@
 "use client";
-import { useLang } from "../../../i18n";
+import { useLang, useMoney } from "../../../i18n";
 import { useContext, useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
@@ -9,7 +9,7 @@ import QuantityInput from "../../../components/QuantityInput";
 import LocationModal from "../../../components/LocationModal";
 import { ShopStatus } from "../../../components/ShopCard";
 import axiosInstance from "../../../utils/axiosInstance";
-import { defaultQuantity, money } from "../../../utils/format";
+import { defaultQuantity } from "../../../utils/format";
 import SafeImage from "../../../components/ui/SafeImage";
 import EmptyState from "../../../components/ui/EmptyState";
 import { MapPin, PackageSearch, Store, Plus } from "lucide-react";
@@ -19,6 +19,7 @@ import { useT, useCatalogue } from "../../../i18n";
 type Offer = Shop & { price: number; inStock: boolean };
 
 export default function ProductPage() {
+  const money = useMoney();
   const { productId } = useParams<{ productId: string }>();
   const { addToCart, deliveryLocation } = useContext(ShopContext)!;
   const { products, isLoading } = useProducts();
