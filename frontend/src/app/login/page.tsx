@@ -86,14 +86,15 @@ export default function Login() {
         <form onSubmit={handleSubmit} className="p-5 sm:p-7 space-y-4">
           {mode === "signup" && (
             <>
-              <label className="block">
-                <span className="field-label">{t("auth.fullName")}</span>
-                <input value={name} onChange={e => setName(e.target.value)} required minLength={2} className="input-field" autoComplete="name" />
-              </label>
-              <label className="block">
-                <span className="field-label">{t("auth.phone")} <span className="font-normal text-gray-500">{t("auth.optional")}</span></span>
-                <input type="tel" inputMode="tel" value={phone} onChange={e => setPhone(latinDigits(e.target.value))} className="input-field" placeholder="01XXXXXXXXX" autoComplete="tel" />
-              </label>
+              {/* Explicit for/id (like the password field) so every screen reader names these fields */}
+              <div>
+                <label htmlFor="signup-name" className="field-label">{t("auth.fullName")}</label>
+                <input id="signup-name" value={name} onChange={e => setName(e.target.value)} required minLength={2} className="input-field" autoComplete="name" />
+              </div>
+              <div>
+                <label htmlFor="signup-phone" className="field-label">{t("auth.phone")} <span className="font-normal text-gray-500">{t("auth.optional")}</span></label>
+                <input id="signup-phone" type="tel" inputMode="tel" value={phone} onChange={e => setPhone(latinDigits(e.target.value))} className="input-field" placeholder="01XXXXXXXXX" autoComplete="tel" />
+              </div>
             </>
           )}
 
