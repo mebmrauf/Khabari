@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { Phone, Mail } from "lucide-react";
 import { supportPhone } from "../../../shared/site.mjs";
+import Logo from "./Logo";
 import { useT, type TranslationKey } from "../i18n";
 
 // Set NEXT_PUBLIC_FACEBOOK_URL / NEXT_PUBLIC_INSTAGRAM_URL / NEXT_PUBLIC_TWITTER_URL to show social links
@@ -28,7 +29,7 @@ export default function Footer() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
         <div className="flex items-center gap-3">
           <Link href="/" className="flex items-center gap-2" aria-label={t("common.homeLink")}>
-            <span className="w-8 h-8 bg-orange-600 rounded-lg flex items-center justify-center text-white text-sm font-black">K</span>
+            <Logo className="w-8 h-8" />
             <span className="font-bold text-stone-900">{t("brand.name")}</span>
           </Link>
           <span className="text-sm text-gray-500 whitespace-nowrap">© {new Date().getFullYear()}</span>

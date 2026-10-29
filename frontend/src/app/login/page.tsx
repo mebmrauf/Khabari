@@ -8,6 +8,7 @@ import { getErrorMessage } from "../../utils/errors";
 import { useT } from "../../i18n";
 import { nextPath, returnHref } from "../../utils/next";
 import PasswordInput from "../../components/ui/PasswordInput";
+import Logo from "../../components/Logo";
 import { latinDigits } from "../../utils/format";
 
 export default function Login() {
@@ -61,7 +62,7 @@ export default function Login() {
   return (
     <div className="page !max-w-md flex flex-col justify-center min-h-[70vh]">
       <div className="text-center mb-6">
-        <span className="inline-flex w-12 h-12 bg-orange-600 rounded-2xl items-center justify-center text-white text-xl font-black">K</span>
+        <Logo className="inline-block w-12 h-12" />
         <h1 className="text-2xl font-bold text-stone-900 mt-4">{mode === "login" ? t("auth.loginTitle") : t("auth.signupTitle")}</h1>
         <p className="text-gray-500 mt-1">{mode === "login" ? t("auth.loginIntro") : t("auth.signupIntro")}</p>
       </div>
