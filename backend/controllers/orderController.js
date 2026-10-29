@@ -9,7 +9,7 @@ import { isOpenNow, deliversTo } from "../utils/shops.js";
 import { orderRef } from "../utils/mailer.js";
 import { notify } from "../utils/notify.js";
 import {
-    round2, addNote, pushStatus, releaseOrderFunds, returnPoints, notifyShopOfNewOrder, notifyCustomer, markDelivered,
+    round2, addNote, pushStatus, releaseOrderFunds, saveWithPoints, notifyShopOfNewOrder, notifyCustomer, markDelivered,
 } from "../utils/orders.js";
 import {
     SERVICE_FEE, POINTS, WHOLE_NUMBER_UNITS, CUSTOMER_CANCELLABLE_STATUSES, CLOSED_ORDER_STATUSES,
@@ -75,15 +75,11 @@ const placeOrder = asyncHandler(async (req, res) => {
     const itemsTotal = round2(orderItems.reduce((sum, i) => sum + i.lineTotal, 0));
     if (itemsTotal < store.minOrder) throw new HttpError(400, `${store.storeName} has a minimum order of ৳${store.minOrder}`);
 
-    // Spend points atomically so they can't be used twice
+    // The points are spent in the same transaction that saves the order (see saveWithPoints)
     let pointsUsed = 0;
     if (usePoints) {
         const user = await userModel.findById(req.user._id).select('points');
         pointsUsed = Math.min(user.points, Math.floor((itemsTotal * POINTS.MAX_DISCOUNT_SHARE) / POINTS.VALUE_BDT));
-        if (pointsUsed > 0) {
-            const updated = await userModel.updateOne({ _id: req.user._id, points: { $gte: pointsUsed } }, { $inc: { points: -pointsUsed } });
-            if (updated.modifiedCount === 0) pointsUsed = 0;
-        }
     }
     const pointsDiscount = round2(pointsUsed * POINTS.VALUE_BDT);
 
@@ -106,9 +102,8 @@ const placeOrder = asyncHandler(async (req, res) => {
     pushStatus(order, 'Pending');
 
     try {
-        await order.save();
+        await saveWithPoints(order, -pointsUsed);
     } catch (error) {
-        if (pointsUsed) await userModel.updateOne({ _id: req.user._id }, { $inc: { points: pointsUsed } });
         // Two copies of the same checkout arrived together: the other one created the order
         if (error.code === 11000 && requestId) {
             const existing = await orderModel.findOne({ user: req.user._id, requestId });
@@ -144,8 +139,7 @@ const cancelOrder = asyncHandler(async (req, res) => {
     const shopKnew = order.paymentMethod === 'COD' || order.paymentStatus === 'Paid';
     const points = releaseOrderFunds(order);
     pushStatus(order, 'Cancelled', 'Cancelled by customer');
-    await order.save();
-    await returnPoints(order.user, points);
+    await saveWithPoints(order, points);
 
     if (shopKnew) {
         const store = await storeModel.findById(order.store).select('shopkeeper');
@@ -226,8 +220,7 @@ const adminUpdateStatus = asyncHandler(async (req, res) => {
     } else {
         const points = ['Cancelled', 'Rejected'].includes(status) ? releaseOrderFunds(order) : 0;
         pushStatus(order, status, 'Updated by admin');
-        await order.save();
-        await returnPoints(order.user, points);
+        await saveWithPoints(order, points);
         await notifyCustomer(req, order, `Your order ${orderRef(order)} is now: ${status}`, { email: true });
     }
     res.json({ success: true, message: "Status updated", order });
@@ -277,11 +270,16 @@ const markRefunded = asyncHandler(async (req, res) => {
         gatewayResult = result;
     }
 
-    // Money has moved: write the result without a version check so a concurrent edit can't hide it
-    await orderModel.updateOne({ _id: order._id }, { $set: done, $inc: { __v: 1 } });
-    await orderModel.updateOne({ _id: order._id, paymentStatus: 'Refund Due' }, { $set: { paymentStatus: 'Refunded' } });
+    // Money has moved: write the result without a version check so a concurrent edit can't hide it.
+    // SSLCommerz "success" means it accepted the refund; the bank completes it later, so a gateway refund
+    // is "Refund Processing" until utils/refundCheck.js sees it completed. A refund sent by hand is done.
+    const ref = gatewayResult?.refund_ref_id;
+    await orderModel.updateOne({ _id: order._id }, { $set: done, ...(ref && { $push: { refundChecks: { ref, amount } } }), $inc: { __v: 1 } });
+    await orderModel.updateOne({ _id: order._id, paymentStatus: 'Refund Due' }, { $set: { paymentStatus: ref ? 'Refund Processing' : 'Refunded' } });
     const updated = await orderModel.findById(order._id);
-    await notifyCustomer(req, updated, `৳${amount} for order ${orderRef(updated)} has been refunded.`, { email: true });
+    await notifyCustomer(req, updated, ref
+        ? `A refund of ৳${amount} for order ${orderRef(updated)} has been sent. It usually reaches your account in a few working days.`
+        : `৳${amount} for order ${orderRef(updated)} has been refunded.`, { email: true });
     res.json({ success: true, message: gatewayResult ? "Refund initiated with payment gateway" : "Refund recorded", order: updated, gateway: gatewayResult });
 });
 

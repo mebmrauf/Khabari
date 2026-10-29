@@ -14,7 +14,7 @@ import { emails, orderRef } from "../utils/mailer.js";
 import { publicStore } from "../utils/shops.js";
 import { getPagination, paginationMeta } from "../utils/paginate.js";
 import {
-    round2, pushStatus, recalculateTotals, releaseOrderFunds, returnPoints, notifyCustomer, markDelivered,
+    round2, pushStatus, recalculateTotals, releaseOrderFunds, saveWithPoints, notifyCustomer, markDelivered,
 } from "../utils/orders.js";
 import { CLOSED_ORDER_STATUSES } from "../config/constants.js";
 
@@ -25,7 +25,7 @@ const loadOwnStore = async (userId) => {
 };
 
 // Orders paid online only reach the shop once the payment has succeeded
-const SHOP_VISIBLE = { $or: [{ paymentMethod: 'COD' }, { paymentStatus: { $in: ['Paid', 'Refund Due', 'Refunded'] } }] };
+const SHOP_VISIBLE = { $or: [{ paymentMethod: 'COD' }, { paymentStatus: { $in: ['Paid', 'Refund Due', 'Refund Processing', 'Refunded'] } }] };
 
 const loadShopOrder = async (store, orderId) => {
     const order = await orderModel.findOne({ _id: orderId, store: store._id, ...SHOP_VISIBLE });
@@ -211,8 +211,7 @@ const acceptOrder = asyncHandler(async (req, res) => {
     const freedPoints = recalculateTotals(order);
     order.shopNote = req.body.note;
     pushStatus(order, 'Accepted', req.body.note);
-    await order.save();
-    await returnPoints(order.user, freedPoints);
+    await saveWithPoints(order, freedPoints);
 
     const missing = order.items.filter(i => i.unavailable).map(i => i.name);
     await notifyCustomer(req, order,
@@ -230,8 +229,7 @@ const rejectOrder = asyncHandler(async (req, res) => {
     const points = releaseOrderFunds(order);
     pushStatus(order, 'Rejected', req.body.reason);
     order.shopNote = req.body.reason;
-    await order.save();
-    await returnPoints(order.user, points);
+    await saveWithPoints(order, points);
     await notifyCustomer(req, order, `${store.storeName} couldn't take your order ${orderRef(order)}: ${req.body.reason}`, { email: true });
     res.json({ success: true, message: "Order rejected", order });
 });

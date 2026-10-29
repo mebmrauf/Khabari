@@ -105,10 +105,20 @@ export const registerSchema = z.object({
     phone: z.union([phoneField, z.literal('').transform(() => undefined)]).optional(),
 });
 
+// A browser's Web Push subscription (PushSubscription.toJSON()); the endpoint host is checked in the controller
+export const pushSubscriptionSchema = z.object({
+    endpoint: z.string().trim().max(1000),
+    keys: z.object({ p256dh: z.string().max(200), auth: z.string().max(100) }),
+    lang: z.enum(['en', 'bn']).optional(),
+});
+
 export const loginSchema = z.object({
     email: emailField,
     password: z.string().min(1, "Password is required").max(128),
 });
+
+// Admin login also carries the authenticator code when two-step login is on (ADMIN_TOTP_SECRET)
+export const adminLoginSchema = loginSchema.extend({ code: z.string().trim().max(6).optional() });
 
 export const codeSchema = z.object({
     code: z.string().trim().regex(/^\d{6}$/, "Enter the 6-digit code from the email"),
@@ -288,6 +298,8 @@ export const placeOrderSchema = z.object({
 });
 
 export const orderIdSchema = z.object({ orderId: objectId });
+// wallet: open bKash or Nagad straight away instead of the gateway's full list of payment options
+export const paymentInitSchema = orderIdSchema.extend({ wallet: z.enum(['bkash', 'nagad']).optional() });
 
 export const userSuspendSchema = z.object({ id: objectId, suspended: z.boolean() });
 

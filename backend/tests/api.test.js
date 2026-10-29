@@ -155,3 +155,39 @@ describe('Admin login', () => {
         }
     });
 });
+
+describe('Admin two-step login', () => {
+    it('asks for the authenticator code, refuses a wrong one, accepts the right one', async () => {
+        const { totp, base32Encode } = await import('../utils/totp.js');
+        const secret = base32Encode(Buffer.from('khabari-admin-secret'));
+        const saved = { email: process.env.ADMIN_EMAIL, password: process.env.ADMIN_PASSWORD, totp: process.env.ADMIN_TOTP_SECRET };
+        Object.assign(process.env, { ADMIN_EMAIL: 'admin@example.com', ADMIN_PASSWORD: 'dev-password', ADMIN_TOTP_SECRET: secret });
+        try {
+            const login = (code) => request(app).post('/api/user/admin').send({ email: 'admin@example.com', password: 'dev-password', ...(code && { code }) });
+            const noCode = await login();
+            expect(noCode.statusCode).toBe(401);
+            expect(noCode.body.needsCode).toBe(true);
+            const wrong = await login(totp(secret) === '000000' ? '111111' : '000000');
+            expect(wrong.statusCode).toBe(401);
+            const right = await login(totp(secret));
+            expect(right.statusCode).toBe(200);
+            expect(right.body.token).toBeTruthy();
+        } finally {
+            Object.assign(process.env, { ADMIN_EMAIL: saved.email ?? '', ADMIN_PASSWORD: saved.password ?? '', ADMIN_TOTP_SECRET: saved.totp ?? '' });
+        }
+    });
+});
+
+describe('push subscriptions', () => {
+    it('only accept browser push services as endpoints', async () => {
+        const { isPushEndpoint } = await import('../utils/push.js');
+        expect(isPushEndpoint('https://fcm.googleapis.com/fcm/send/abc')).toBe(true);
+        expect(isPushEndpoint('https://updates.push.services.mozilla.com/wpush/v2/abc')).toBe(true);
+        expect(isPushEndpoint('https://web.push.apple.com/abc')).toBe(true);
+        expect(isPushEndpoint('http://fcm.googleapis.com/fcm/send/abc')).toBe(false);
+        expect(isPushEndpoint('https://169.254.169.254/latest/meta-data')).toBe(false);
+        expect(isPushEndpoint('https://fcm.googleapis.com.evil.example/x')).toBe(false);
+        expect(isPushEndpoint('https://evilpush.apple.com.example/x')).toBe(false);
+        expect(isPushEndpoint('not a url')).toBe(false);
+    });
+});

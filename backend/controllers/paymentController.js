@@ -18,6 +18,12 @@ export const isPaymentConfigured = () => Boolean(process.env.SSLCOMMERZ_STORE_ID
 const backendUrl = (path) => `${(process.env.BACKEND_URL || `http://localhost:${process.env.PORT || 5005}`).replace(/\/$/, '')}${path}`;
 const frontendUrl = (path) => `${(process.env.FRONTEND_URL || 'http://localhost:3000').replace(/\/$/, '')}${path}`;
 
+// Each gateway in the session has its own link; falls back to the full page if the store doesn't offer that wallet
+export const paymentPageUrl = (session, wallet) => {
+    const walletUrl = wallet && session.desc?.find(d => d.gw === wallet)?.redirectGatewayURL;
+    return walletUrl?.startsWith(`${gatewayBase()}/`) ? walletUrl : session.GatewayPageURL;
+};
+
 // Starts an online payment for one of the user's orders; returns the SSLCommerz page to redirect to
 const initPayment = asyncHandler(async (req, res) => {
     if (!isPaymentConfigured()) throw new HttpError(503, "Online payment is not available right now. Please choose cash on delivery.");
@@ -81,7 +87,7 @@ const initPayment = asyncHandler(async (req, res) => {
     order.transactionId = tranId;
     order.paymentStatus = 'Pending';
     await order.save();
-    res.json({ success: true, url: session.GatewayPageURL });
+    res.json({ success: true, url: paymentPageUrl(session, req.body.wallet) });
 });
 
 // Confirms a payment with SSLCommerz; returns the validation response or null
@@ -104,7 +110,7 @@ export const orderIdFromTran = (tranId) => {
     return mongoose.isValidObjectId(id) ? id : null;
 };
 
-const PAID_STATUSES = ['Paid', 'Refund Due', 'Refunded'];
+const PAID_STATUSES = ['Paid', 'Refund Due', 'Refund Processing', 'Refunded'];
 
 // Applies a validated payment to its order. Safe to call more than once (success page + IPN).
 const settlePayment = async (req, valId, tranId, retries = 2) => {
@@ -133,7 +139,7 @@ const settlePayment = async (req, valId, tranId, retries = 2) => {
         order.duplicateTranIds.push(tranId);
         order.refundDue = round2(order.refundDue + paidAmount);
         order.refundRemarks = addNote(order.refundRemarks, `Duplicate payment ${validation.bank_tran_id || tranId}`);
-        if (order.paymentStatus === 'Refunded') order.paymentStatus = 'Refund Due';
+        if (['Refunded', 'Refund Processing'].includes(order.paymentStatus)) order.paymentStatus = 'Refund Due';
     } else {
         order.transactionId = tranId;
         order.paidAt = new Date();
@@ -163,7 +169,42 @@ const settlePayment = async (req, valId, tranId, retries = 2) => {
     return order;
 };
 
+// The fail/cancel callbacks and a non-VALID IPN aren't signed, so anyone who knows a tran_id could post
+// them. Ask SSLCommerz what really happened before marking anything failed; if it can't be asked, leave
+// the order alone (the unpaid-order expiry job tidies it up).
+export const gatewaySaysFailed = (query) => {
+    const statuses = (query?.element || []).map(e => e.status);
+    return query?.APIConnect === 'DONE' && statuses.length > 0
+        && !statuses.some(s => ['VALID', 'VALIDATED'].includes(s))
+        && statuses.some(s => ['FAILED', 'CANCELLED', 'EXPIRED', 'UNATTEMPTED'].includes(s));
+};
+
+const queryTransaction = async (tranId) => {
+    const query = new URLSearchParams({ tran_id: tranId, ...credentials(), format: 'json' });
+    try {
+        const response = await fetch(`${gatewayBase()}/validator/api/merchantTransIDvalidationAPI.php?${query}`, { signal: AbortSignal.timeout(20000) });
+        return await response.json();
+    } catch (error) {
+        console.error('SSLCommerz transaction query failed:', error.message);
+        return null;
+    }
+};
+
+// Status of a refund SSLCommerz accepted: "refunded", "processing", "cancelled" or "failed"; null if unreachable
+export const queryRefund = async (refundRefId) => {
+    const query = new URLSearchParams({ refund_ref_id: refundRefId, ...credentials(), format: 'json' });
+    try {
+        const response = await fetch(`${gatewayBase()}/validator/api/merchantTransIDvalidationAPI.php?${query}`, { signal: AbortSignal.timeout(20000) });
+        const result = await response.json();
+        return result.APIConnect === 'DONE' ? result.status : null;
+    } catch (error) {
+        console.error('SSLCommerz refund query failed:', error.message);
+        return null;
+    }
+};
+
 const markUnpaid = async (tranId) => {
+    if (!tranId || !gatewaySaysFailed(await queryTransaction(tranId))) return;
     await orderModel.updateOne({ transactionId: tranId, paymentStatus: 'Pending' }, { paymentStatus: 'Failed' });
 };
 

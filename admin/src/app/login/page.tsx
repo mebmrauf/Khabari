@@ -13,6 +13,9 @@ export default function Login() {
   const t = useT();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  // Shown once the server asks for it (two-step login turned on with ADMIN_TOTP_SECRET)
+  const [needsCode, setNeedsCode] = useState(false);
+  const [code, setCode] = useState("");
   const { login, navigate, token } = useContext(ShopContext)!;
   const [loading, setLoading] = useState(false);
 
@@ -24,7 +27,7 @@ export default function Login() {
     e.preventDefault();
     setLoading(true);
     try {
-      const response = await axiosInstance.post("/api/user/admin", { email, password });
+      const response = await axiosInstance.post("/api/user/admin", { email, password, ...(needsCode && { code }) });
       if (response.data.success) {
         login(response.data.token);
         toast.success(t("Signed in"));
@@ -33,6 +36,7 @@ export default function Login() {
         toast.error(response.data.message);
       }
     } catch (error) {
+      if ((error as { response?: { data?: { needsCode?: boolean } } }).response?.data?.needsCode) setNeedsCode(true);
       toast.error(getErrorMessage(error, "Login failed"));
     } finally {
       setLoading(false);
@@ -57,6 +61,12 @@ export default function Login() {
             <span className="field-label"> {t("Password")} </span>
             <input onChange={(e) => setPassword(e.target.value)} value={password} className="input-field" type="password" autoComplete="current-password" required />
           </label>
+          {needsCode && (
+            <label className="block">
+              <span className="field-label"> {t("Authenticator code")} </span>
+              <input onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))} value={code} className="input-field tracking-[0.3em]" inputMode="numeric" autoComplete="one-time-code" autoFocus required pattern="\d{6}" />
+            </label>
+          )}
           <button type="submit" disabled={loading} className="btn-primary w-full">
             {loading ? t("Signing in...") : t("Sign in")}
           </button>
