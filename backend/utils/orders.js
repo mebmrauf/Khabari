@@ -4,7 +4,7 @@ import storeModel from '../models/storeModel.js';
 import { notify } from './notify.js';
 import HttpError from './httpError.js';
 import { emails, orderRef } from './mailer.js';
-import { POINTS, CLOSED_ORDER_STATUSES } from '../config/constants.js';
+import { POINTS, CLOSED_ORDER_STATUSES, WEIGHED_UNITS, WEIGHT_VARIANCE } from '../config/constants.js';
 
 export const round2 = (n) => Math.round(n * 100) / 100;
 
@@ -55,6 +55,54 @@ export const recalculateTotals = (order) => {
         order.refundDue = round2(order.refundDue + previousTotal - order.totalAmount);
     }
     return freedPoints;
+};
+
+const round3 = (n) => Math.round(n * 1000) / 1000;
+
+// Applies a shop's item changes: can't supply, the real weight (within WEIGHT_VARIANCE of what was ordered),
+// or a replacement product. `findReplacement(productId)` returns { product, price } from the shop's stock.
+// A replacement never costs more than the item it replaces, and an order paid online never costs more
+// than was paid (there is nothing to collect the difference with). Call recalculateTotals afterwards.
+export const applyItemChanges = async (order, changes, findReplacement) => {
+    for (const change of changes) {
+        const item = order.items[change.index];
+        if (!item) throw new HttpError(400, "That item isn't in this order");
+        // An item already marked missing has been taken off the bill (and refunded if paid); it stays off
+        if (item.unavailable) continue;
+        item.orderedQuantity ??= item.quantity;
+        item.orderedLineTotal ??= item.lineTotal;
+        if (change.unavailable) {
+            item.unavailable = true;
+            continue;
+        }
+        if (change.replaceWith) {
+            if (order.ifMissing === 'remove') throw new HttpError(400, "The customer asked to remove missing items, not replace them");
+            if (item.replacedFrom) throw new HttpError(400, "This item was already replaced");
+            const replacement = await findReplacement(change.replaceWith);
+            if (!replacement || replacement.product.unit !== item.unit || replacement.product._id.equals(item.product)) {
+                throw new HttpError(400, "Pick another in-stock product sold in the same unit");
+            }
+            item.replacedFrom = item.name;
+            item.product = replacement.product._id;
+            item.name = replacement.product.name;
+            item.nameBn = replacement.product.nameBn || '';
+            item.image = replacement.product.image?.[0] || '';
+            item.price = replacement.price;
+        }
+        if (change.quantity !== undefined) {
+            if (!WEIGHED_UNITS.includes(item.unit)) throw new HttpError(400, "Only items sold by weight or volume can be re-weighed");
+            const ordered = item.orderedQuantity;
+            if (change.quantity < ordered * (1 - WEIGHT_VARIANCE) - 1e-9 || change.quantity > ordered * (1 + WEIGHT_VARIANCE) + 1e-9) {
+                throw new HttpError(400, "The weight must be within 10% of what was ordered");
+            }
+            item.quantity = round3(change.quantity);
+        }
+        // A replacement costs at most what the original would have at this weight; online, at most what was paid
+        let cap = Infinity;
+        if (item.replacedFrom) cap = round2((item.orderedLineTotal / item.orderedQuantity) * item.quantity);
+        if (order.paymentMethod === 'Online') cap = Math.min(cap, item.orderedLineTotal);
+        item.lineTotal = Math.min(round2(item.price * item.quantity), cap);
+    }
 };
 
 // Undo the money side of an order that won't be delivered (cancelled or rejected).
