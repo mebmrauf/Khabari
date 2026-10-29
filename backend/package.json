@@ -11,7 +11,9 @@
     "test": "NODE_ENV=test JWT_SECRET=test-secret NODE_OPTIONS=--experimental-vm-modules jest --detectOpenHandles",
     "seed:demo": "node scripts/seedDemo.js",
     "seed:products": "node scripts/addProducts.js",
-    "push:demo-to-real": "node scripts/pushDemoToReal.js"
+    "push:demo-to-real": "node scripts/pushDemoToReal.js",
+    "push:keys": "web-push generate-vapid-keys",
+    "admin:2fa": "node scripts/adminTotp.js"
   },
   "author": "",
   "license": "ISC",
@@ -34,6 +36,7 @@
     "rate-limit-redis": "^4.3.1",
     "socket.io": "^4.8.3",
     "validator": "^13.12.0",
+    "web-push": "^3.6.7",
     "zod": "^4.4.3"
   },
   "devDependencies": {

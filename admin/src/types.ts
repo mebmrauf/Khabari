@@ -3,10 +3,10 @@ export type LatLng = { lat: number; lng: number };
 export type OrderAddress = { fullName: string; phone: string; street: string; area?: string; city: string; notes?: string; location?: LatLng };
 
 export type OrderStatus = "Pending" | "Accepted" | "Preparing" | "Out for Delivery" | "Delivered" | "Cancelled" | "Rejected";
-export type PaymentStatus = "Unpaid" | "Pending" | "Paid" | "Failed" | "Refund Due" | "Refunded";
+export type PaymentStatus = "Unpaid" | "Pending" | "Paid" | "Failed" | "Refund Due" | "Refund Processing" | "Refunded";
 
 export const ORDER_STATUSES: OrderStatus[] = ["Pending", "Accepted", "Preparing", "Out for Delivery", "Delivered", "Cancelled", "Rejected"];
-export const PAYMENT_STATUSES: PaymentStatus[] = ["Unpaid", "Pending", "Paid", "Failed", "Refund Due", "Refunded"];
+export const PAYMENT_STATUSES: PaymentStatus[] = ["Unpaid", "Pending", "Paid", "Failed", "Refund Due", "Refund Processing", "Refunded"];
 
 export const PRODUCT_UNITS = ["kg", "g", "l", "ml", "pcs", "dozen", "pack", "bundle"] as const;
 

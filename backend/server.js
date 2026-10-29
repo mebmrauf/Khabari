@@ -5,6 +5,7 @@ import connectCloudinary from "./config/cloudinary.js";
 import setupSocket from './socket.js';
 import { startEmailWorker } from './utils/emailQueue.js';
 import { startOrderExpiry } from './utils/orderExpiry.js';
+import { startRefundCheck } from './utils/refundCheck.js';
 import { deliverEmail } from './utils/mailer.js';
 import { isRedisConfigured, closeRedis } from './config/redis.js';
 
@@ -30,7 +31,10 @@ const start = async () => {
     // RUN_WORKERS=false when background work runs in a separate `npm run worker` process
     const runWorkers = process.env.RUN_WORKERS !== 'false';
     const worker = runWorkers ? startEmailWorker(deliverEmail) : null;
-    if (runWorkers) startOrderExpiry();
+    if (runWorkers) {
+        startOrderExpiry();
+        startRefundCheck();
+    }
 
     server.listen(port, () => console.log(`Server started on port ${port}`));
 

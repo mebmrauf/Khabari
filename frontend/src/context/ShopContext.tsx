@@ -10,6 +10,7 @@ import { useLanguage, type Lang } from "./LanguageContext";
 import { getErrorMessage } from "../utils/errors";
 import { translate } from "../i18n";
 import { useDialog } from "../components/ui/DialogProvider";
+import { stopPushOnThisDevice } from "../components/usePushNotifications";
 import { returnHref } from "../utils/next";
 
 // The cart always belongs to one shop: productId -> quantity (in the product's unit)
@@ -134,6 +135,7 @@ const ShopContextProvider = ({ children }: { children: ReactNode }) => {
   }, []);
 
   const clearSession = useCallback(() => {
+    stopPushOnThisDevice();
     localStorage.removeItem("token");
     setToken("");
     setUser(null);

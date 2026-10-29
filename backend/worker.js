@@ -4,6 +4,7 @@ import { deliverEmail } from './utils/mailer.js';
 import { closeRedis } from './config/redis.js';
 import connectDB from './config/mongodb.js';
 import { startOrderExpiry } from './utils/orderExpiry.js';
+import { startRefundCheck } from './utils/refundCheck.js';
 
 // Runs background work on its own (queued emails, expiring unpaid orders), so it can be scaled
 // apart from the API.
@@ -15,7 +16,8 @@ if (!worker) {
 }
 await connectDB();
 startOrderExpiry();
-console.log('Worker started: emails and unpaid-order expiry');
+startRefundCheck();
+console.log('Worker started: emails, unpaid-order expiry and refund checks');
 
 for (const signal of ['SIGTERM', 'SIGINT']) {
     process.once(signal, async () => {

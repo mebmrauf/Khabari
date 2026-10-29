@@ -12,6 +12,9 @@ import { issueCode, consumeCode } from "../utils/verification.js";
 import { emails } from "../utils/mailer.js";
 import { ENV_ADMIN_ID, adminSecret } from "../middleware/adminAuth.js";
 import { ACCOUNT_SUSPENDED } from "../middleware/auth.js";
+import { verifyTotp } from "../utils/totp.js";
+import pushSubscriptionModel from "../models/pushSubscriptionModel.js";
+import { isPushEndpoint, MAX_DEVICES } from "../utils/push.js";
 
 const TOKEN_TTL = process.env.JWT_EXPIRES_IN || '7d';
 
@@ -151,6 +154,11 @@ const adminLogin = asyncHandler(async (req, res) => {
     if (adminEmail && stored && email === adminEmail) {
         const isMatch = hashed ? await bcrypt.compare(password, stored) : sameText(password, stored);
         if (isMatch) {
+            // Two-step login: the password alone isn't enough when an authenticator secret is set
+            const totpSecret = process.env.ADMIN_TOTP_SECRET;
+            if (totpSecret && !verifyTotp(totpSecret, req.body.code)) {
+                return res.status(401).json({ success: false, needsCode: true, message: req.body.code ? "That code is not correct" : "Enter the 6-digit code from your authenticator app" });
+            }
             const token = jwt.sign(
                 { id: ENV_ADMIN_ID, email: process.env.ADMIN_EMAIL, role: 'admin' },
                 adminSecret(),
@@ -240,6 +248,26 @@ const markNotificationsRead = asyncHandler(async (req, res) => {
     res.json({ success: true, message: "Notifications marked as read" });
 });
 
+// The public key browsers need to subscribe; null when push isn't set up (the app then doesn't offer it)
+const getPushKey = (req, res) => res.json({ success: true, key: process.env.VAPID_PRIVATE_KEY ? process.env.VAPID_PUBLIC_KEY || null : null });
+
+// Saves this device for the signed-in user; sent again on each visit, so a shared phone follows its current user
+const subscribePush = asyncHandler(async (req, res) => {
+    const { endpoint, keys, lang = 'en' } = req.body;
+    if (!isPushEndpoint(endpoint)) throw new HttpError(400, "This browser's notification service isn't supported");
+    await pushSubscriptionModel.updateOne({ endpoint }, { user: req.user._id, keys, lang }, { upsert: true });
+    // Keep the newest devices only, so one account can't make every notification fan out without limit
+    const stale = await pushSubscriptionModel.find({ user: req.user._id }).sort({ updatedAt: -1 }).skip(MAX_DEVICES).select('_id').lean();
+    if (stale.length) await pushSubscriptionModel.deleteMany({ _id: { $in: stale.map(s => s._id) } });
+    res.json({ success: true });
+});
+
+// No sign-in needed: the endpoint is a secret only that browser knows, and logging out has already dropped the token
+const unsubscribePush = asyncHandler(async (req, res) => {
+    if (typeof req.body.endpoint === 'string') await pushSubscriptionModel.deleteOne({ endpoint: req.body.endpoint });
+    res.json({ success: true });
+});
+
 // Balances shops have recorded for this customer in their baki khata
 const getMyKhata = asyncHandler(async (req, res) => {
     const accounts = await khataCustomerModel.find({ user: req.user._id }).populate('store', 'storeName phone');
@@ -255,5 +283,5 @@ const getRiderInvites = asyncHandler(async (req, res) => {
 export {
     loginUser, registerUser, verifyEmail, resendVerification, forgotPassword, resetPassword, adminLogin,
     getUserProfile, updateUserProfile, changeEmail, changePassword, getNotifications, markNotificationsRead,
-    getMyKhata, getRiderInvites,
+    getMyKhata, getRiderInvites, getPushKey, subscribePush, unsubscribePush,
 };
