@@ -2,7 +2,7 @@ import userModel from '../models/userModel.js';
 import storeModel from '../models/storeModel.js';
 import { notify } from './notify.js';
 import { emails, orderRef } from './mailer.js';
-import { POINTS } from '../config/constants.js';
+import { POINTS, CLOSED_ORDER_STATUSES } from '../config/constants.js';
 
 export const round2 = (n) => Math.round(n * 100) / 100;
 
@@ -43,7 +43,9 @@ export const recalculateTotals = (order) => {
 // Undo the money side of an order that won't be delivered (cancelled or rejected).
 // Returns the points to pass to returnPoints after the order is saved; 0 if they were already returned.
 export const releaseOrderFunds = (order) => {
-    const points = order.pointsReturned ? 0 : order.pointsUsed;
+    // Orders closed before pointsReturned existed already got their points back when they closed
+    const alreadyReturned = order.pointsReturned || CLOSED_ORDER_STATUSES.includes(order.status);
+    const points = alreadyReturned ? 0 : order.pointsUsed;
     order.pointsReturned = true;
     if (order.paymentStatus === 'Paid') {
         order.paymentStatus = 'Refund Due';

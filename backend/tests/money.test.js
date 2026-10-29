@@ -44,6 +44,12 @@ describe('releaseOrderFunds', () => {
         expect(order.refundDue).toBe(1050);
     });
 
+    it('returns nothing for an order closed before pointsReturned existed', () => {
+        const order = makeOrder({ status: 'Cancelled', pointsUsed: 40, pointsDiscount: 40 });
+        expect(order.pointsReturned).toBe(false);
+        expect(releaseOrderFunds(order)).toBe(0);
+    });
+
     it('marks an unpaid online order as failed', () => {
         const order = makeOrder({ paymentStatus: 'Pending' });
         releaseOrderFunds(order);
