@@ -9,7 +9,7 @@ import { isOpenNow, deliversTo } from "../utils/shops.js";
 import { orderRef } from "../utils/mailer.js";
 import { notify } from "../utils/notify.js";
 import {
-    round2, pushStatus, releaseOrderFunds, returnPoints, notifyShopOfNewOrder, notifyCustomer, markDelivered,
+    round2, addNote, pushStatus, releaseOrderFunds, returnPoints, notifyShopOfNewOrder, notifyCustomer, markDelivered,
 } from "../utils/orders.js";
 import {
     SERVICE_FEE, POINTS, WHOLE_NUMBER_UNITS, CUSTOMER_CANCELLABLE_STATUSES, CLOSED_ORDER_STATUSES,
@@ -215,15 +215,15 @@ const markRefunded = asyncHandler(async (req, res) => {
             });
         } catch (error) {
             // Outcome unknown: keep refundTransId so a retry can't create a second refund
-            await giveBack({ refundRemarks: 'The gateway did not answer. Check the SSLCommerz panel before retrying.' });
+            await giveBack({ refundRemarks: addNote(order.refundRemarks, 'The gateway did not answer. Check the SSLCommerz panel before retrying.') });
             throw error;
         }
         if (!isRefundAccepted(result)) {
             await giveBack({ refundTransId: '' });
             throw new HttpError(502, `Gateway refund failed: ${result.errorReason || result.failedreason || result.APIConnect || 'Gateway rejected refund'}`);
         }
-        done.refundRef = result.refund_ref_id || result.trans_id || '';
-        done.refundRemarks = req.body.remarks || 'Automated SSLCommerz refund';
+        done.refundRef = addNote(order.refundRef, result.refund_ref_id || result.trans_id || '');
+        done.refundRemarks = addNote(order.refundRemarks, req.body.remarks || `Automated SSLCommerz refund of ৳${amount}`);
         gatewayResult = result;
     }
 

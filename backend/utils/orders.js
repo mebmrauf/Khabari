@@ -6,6 +6,10 @@ import { POINTS, CLOSED_ORDER_STATUSES } from '../config/constants.js';
 
 export const round2 = (n) => Math.round(n * 100) / 100;
 
+// Refund notes and references are a running history: a duplicate payment's bank transaction, a
+// gateway that didn't answer and each refund's reference all stay on the order for support.
+export const addNote = (existing, note) => (existing ? `${existing}; ${note}` : note);
+
 export const pushStatus = (order, status, note = '') => {
     order.status = status;
     order.statusHistory.push({ status, at: new Date(), note });

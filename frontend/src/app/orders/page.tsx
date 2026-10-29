@@ -232,9 +232,14 @@ export default function Orders() {
                   <p className="flex items-center gap-1.5 text-sm">
                     <CreditCard className="w-4 h-4 text-gray-500" aria-hidden />
                     <span className="text-gray-500">{order.paymentMethod === "COD" ? t("orders.cod") : t("orders.online")}:</span>
-                    <span className={`font-semibold ${order.paymentStatus === "Failed" ? "text-red-700" : order.paymentStatus === "Paid" ? "text-green-700" : "text-stone-800"}`}>
-                      {t(`orders.pay.${order.paymentStatus}`)}{order.refundDue > 0 && ` (${money(order.refundDue)})`}
-                    </span>
+                    {/* A cancelled or rejected order that was never paid owes nothing: not "Pay on delivery" or "Payment failed" */}
+                    {["Cancelled", "Rejected"].includes(order.status) && ["Unpaid", "Pending", "Failed"].includes(order.paymentStatus) ? (
+                      <span className="font-semibold text-stone-800">{t("orders.pay.nothing")}</span>
+                    ) : (
+                      <span className={`font-semibold ${order.paymentStatus === "Failed" ? "text-red-700" : order.paymentStatus === "Paid" ? "text-green-700" : "text-stone-800"}`}>
+                        {t(`orders.pay.${order.paymentStatus}`)}{order.refundDue > 0 && ` (${money(order.refundDue)})`}
+                      </span>
+                    )}
                   </p>
                   {(awaitingPayment || CANCELLABLE.includes(order.status) || (order.status === "Delivered" && store)) && (
                     <div className="flex flex-wrap items-center gap-3 pt-2">

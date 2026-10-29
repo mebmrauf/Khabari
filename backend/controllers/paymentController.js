@@ -4,7 +4,7 @@ import userModel from "../models/userModel.js";
 import asyncHandler from "../utils/asyncHandler.js";
 import HttpError from "../utils/httpError.js";
 import { orderRef } from "../utils/mailer.js";
-import { round2, notifyShopOfNewOrder, notifyCustomer } from "../utils/orders.js";
+import { round2, addNote, notifyShopOfNewOrder, notifyCustomer } from "../utils/orders.js";
 
 // SSLCommerz hosted checkout: we create a session, the customer pays on SSLCommerz's page,
 // then SSLCommerz posts back to /success|/fail|/cancel (browser) and /ipn (server to server).
@@ -132,7 +132,7 @@ const settlePayment = async (req, valId, tranId, retries = 2) => {
         // shortcut: refunded against the first payment's bank_tran_id (same amount and customer); refund by hand if that fails
         order.duplicateTranIds.push(tranId);
         order.refundDue = round2(order.refundDue + paidAmount);
-        order.refundRemarks = `Duplicate payment ${validation.bank_tran_id || tranId}`;
+        order.refundRemarks = addNote(order.refundRemarks, `Duplicate payment ${validation.bank_tran_id || tranId}`);
         if (order.paymentStatus === 'Refunded') order.paymentStatus = 'Refund Due';
     } else {
         order.transactionId = tranId;

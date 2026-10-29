@@ -117,3 +117,11 @@ describe('placing an order', () => {
         expect(place.route.stack.map(s => s.handle)).toContain(requireVerified);
     });
 });
+
+describe('refund notes', () => {
+    it('keep earlier notes', async () => {
+        const { addNote } = await import('../utils/orders.js');
+        expect(addNote('', 'Duplicate payment B2')).toBe('Duplicate payment B2');
+        expect(addNote('Duplicate payment B2', 'Automated SSLCommerz refund of ৳245')).toBe('Duplicate payment B2; Automated SSLCommerz refund of ৳245');
+    });
+});
