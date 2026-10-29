@@ -79,7 +79,17 @@ Emails are sent through Resend's HTTPS API (not SMTP), so they work on hosts tha
 
 Set `SSLCOMMERZ_STORE_ID`, `SSLCOMMERZ_STORE_PASSWORD` and keep `SSLCOMMERZ_IS_LIVE=false` for the sandbox. `BACKEND_URL` must be reachable by SSLCommerz in production (it calls `/api/payment/ipn`), and `FRONTEND_URL` is where customers return after paying. Every payment is checked with SSLCommerz's validation API before an order is marked paid.
 
-Refunds (for rejected or cancelled orders that were paid online, items a shop couldn't supply, or a customer who paid twice) are listed in the admin panel. **Process refund** sends them through the SSLCommerz refund API; it only counts as refunded when SSLCommerz confirms it, and the refund reference is kept on the order. Ask SSLCommerz to enable the refund API on your live store.
+At checkout customers pick **bKash**, **Nagad** (each opens that wallet directly) or **Card or other** (the full SSLCommerz page). A failed or cancelled payment is only recorded when SSLCommerz confirms it.
+
+Refunds (for rejected or cancelled orders that were paid online, items a shop couldn't supply, or a customer who paid twice) are listed in the admin panel. **Process refund** sends them through the SSLCommerz refund API; once SSLCommerz accepts one the order shows **Refund Processing**, and a background check (every 30 minutes) marks it **Refunded** when the bank completes it, or puts it back as owed if the bank cancels it. Ask SSLCommerz to enable the refund API on your live store.
+
+### Push notifications (free)
+
+Order updates also arrive as phone or desktop notifications while Khabari is closed. Run `npm run push:keys --prefix backend` once and put the two keys in `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY`; customers then see "Get updates on this device" in the notification bell. Keep the keys: new ones stop every existing device. On iPhone it works once the site is added to the Home Screen.
+
+### Admin two-step login
+
+Optional: run `npm run admin:2fa --prefix backend`, put the secret in `ADMIN_TOTP_SECRET` and add it to an authenticator app. Admin login then also asks for the 6-digit code.
 
 ## Roles
 
@@ -142,6 +152,5 @@ All routes are under `/api`. Authenticated routes expect the login token in a `t
 
 - Phone number login and SMS (needs a paid SMS provider)
 - Address search by typing (planned with Barikoi); today the customer drops a pin
-- Web push notifications (free; in-app and email notifications work today)
-- Two-factor login for the admin
-- VAT receipts
+- VAT receipts (needs the NBR Mushak format)
+- Login token in an httpOnly cookie (once the production domains are fixed; a strict script policy limits the risk today)
