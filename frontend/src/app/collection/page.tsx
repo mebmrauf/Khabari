@@ -2,7 +2,7 @@
 import { Suspense, useContext, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Search, X } from "lucide-react";
-import { ShopContext } from "../../context/ShopContext";
+import { ShopContext, useProducts } from "../../context/ShopContext";
 import ProductItem, { ProductSkeleton } from "../../components/ProductItem";
 import PageHeader from "../../components/ui/PageHeader";
 import EmptyState from "../../components/ui/EmptyState";
@@ -19,7 +19,8 @@ const chip = (active: boolean) =>
   `btn-sm whitespace-nowrap rounded-full border px-4 font-semibold ${active ? "bg-orange-600 border-orange-600 text-white" : "bg-white border-stone-300 text-stone-700 hover:border-orange-300"}`;
 
 function Catalogue() {
-  const { products, categories, search, setSearch, isLoading } = useContext(ShopContext)!;
+  const { categories, search, setSearch } = useContext(ShopContext)!;
+  const { products, isLoading } = useProducts();
   const searchParams = useSearchParams();
   const [category, setCategory] = useState("");
   const [subCategory, setSubCategory] = useState("");

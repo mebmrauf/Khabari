@@ -39,7 +39,7 @@ const useDismiss = (open: boolean, close: () => void) => {
 };
 
 export default function Navbar() {
-  const { getCartCount, navigate, token, logout, socket, role, user, lang, setLang, locationLabel, deliveryLocation } = useContext(ShopContext)!;
+  const { getCartCount, navigate, token, logout, socket, role, user, lang, setLang, locationLabel, deliveryLocation, liveVersion } = useContext(ShopContext)!;
   const t = useT();
   const dates = useDates();
   const pathname = usePathname();
@@ -75,7 +75,7 @@ export default function Navbar() {
     axiosInstance.get("/api/user/notifications")
       .then(res => setNotifications(res.data.notifications))
       .catch(console.error);
-  }, [token]);
+  }, [token, liveVersion]);
 
   useEffect(() => {
     if (!socket) return;

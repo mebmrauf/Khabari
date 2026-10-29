@@ -1,11 +1,11 @@
 "use client";
-import { useContext, useMemo } from "react";
-import { ShopContext } from "../context/ShopContext";
+import { useMemo } from "react";
+import { useProducts } from "../context/ShopContext";
 import ProductItem from "./ProductItem";
 import { useT } from "../i18n";
 
 export default function RelatedProducts({ category, excludeId }: { category: string; excludeId?: string }) {
-  const { products } = useContext(ShopContext)!;
+  const { products } = useProducts();
   const t = useT();
   const related = useMemo(
     () => products.filter(p => p.category === category && p._id !== excludeId).slice(0, 5),

@@ -29,7 +29,7 @@ const TABS: { id: string; key: TranslationKey }[] = [
 ];
 
 export default function ShopDashboard() {
-  const { role, authLoading, socket } = useContext(ShopContext)!;
+  const { role, authLoading, socket, liveVersion } = useContext(ShopContext)!;
   const t = useT();
   const lang = useLang();
   const translateRef = useTranslatorRef();
@@ -122,7 +122,7 @@ export default function ShopDashboard() {
       </div>
 
       {tab === "overview" && <OverviewTab onOpenOrders={() => setTab("orders")} />}
-      {tab === "orders" && <OrdersTab store={store} refreshKey={newOrders} />}
+      {tab === "orders" && <OrdersTab store={store} refreshKey={newOrders + liveVersion} />}
       {tab === "inventory" && <InventoryTab store={store} onChange={loadStore} />}
       {tab === "riders" && <RidersTab store={store} onChange={loadStore} />}
       {tab === "cash" && <CashTab />}

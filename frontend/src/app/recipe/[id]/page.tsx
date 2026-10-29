@@ -64,7 +64,7 @@ export default function RecipeDetail() {
 
       {recipe.images.length > 0 ? (
         <div className="mb-6">
-          <SafeImage src={recipe.images[activeImage]} alt={content.title(recipe)} className="w-full h-64 sm:h-80 object-cover rounded-2xl" fallbackIcon={ChefHat} />
+          <SafeImage width={1000} src={recipe.images[activeImage]} alt={content.title(recipe)} className="w-full h-64 sm:h-80 object-cover rounded-2xl" fallbackIcon={ChefHat} />
           {recipe.images.length > 1 && (
             <div className="flex gap-2 mt-3">
               {recipe.images.map((img, i) => (

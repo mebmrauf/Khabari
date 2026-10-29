@@ -15,7 +15,7 @@ import type { Order } from "../../types";
 type RiderOrder = Omit<Order, "store"> & { store: { storeName: string; phone: string; address: { street: string; area: string } } };
 
 export default function RiderDashboard() {
-  const { role, authLoading, token, socket } = useContext(ShopContext)!;
+  const { role, authLoading, token, socket, liveVersion } = useContext(ShopContext)!;
   const t = useT();
   const catalogue = useCatalogue();
   const translateRef = useTranslatorRef();
@@ -39,6 +39,11 @@ export default function RiderDashboard() {
       });
     }
   }, [authLoading, token, role, load]);
+
+  // Reload deliveries assigned while the live connection was down
+  useEffect(() => {
+    if (liveVersion) queueMicrotask(() => load());
+  }, [liveVersion, load]);
 
   // The shop assigning a new delivery arrives as a notification
   useEffect(() => {
