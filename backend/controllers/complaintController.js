@@ -7,7 +7,7 @@ import HttpError from "../utils/httpError.js";
 import { getPagination, paginationMeta } from "../utils/paginate.js";
 import { uploadImages } from "../utils/uploadImages.js";
 import { notify } from "../utils/notify.js";
-import { round2 } from "../utils/orders.js";
+import { round2, ledgerWrite } from "../utils/orders.js";
 import { orderRef } from "../utils/mailer.js";
 import { COMPLAINT_WINDOW_HOURS, COMPLAINT_STATUSES } from "../config/constants.js";
 
@@ -72,6 +72,9 @@ const settle = async (req, complaintId, scope, { amount, reply, by }) => {
                 refundRemarks: { $cond: [{ $eq: ['$refundRemarks', ''] }, note, { $concat: ['$refundRemarks', '; ', note] }] },
                 __v: { $add: ['$__v', 1] },
             } }], { session });
+            // The shop sold the faulty items, so the refund comes out of its balance
+            await ledgerWrite({ store: found.store, kind: 'complaint', complaint: found._id, order: order._id, amount: -amount,
+                note: `Complaint refund, order ${orderRef(order)}` })(session);
         }
     });
     const order = await orderModel.findById(complaint.order).select('_id');

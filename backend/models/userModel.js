@@ -28,6 +28,21 @@ const userSchema = new mongoose.Schema({
     phone: { type: String, unique: true, sparse: true },
     role: { type: String, enum: ROLES, default: 'user' },
     address: { type: addressSchema, default: () => ({}) },
+    // Other places the user orders to, e.g. "Ammu's house" (name and phone of whoever receives it)
+    savedAddresses: {
+        type: [new mongoose.Schema({
+            label: { type: String, required: true },
+            // Filled in at the first checkout to this place; a new place starts with just its pin
+            fullName: { type: String, default: '' },
+            phone: { type: String, default: '' },
+            street: { type: String, default: '' },
+            area: { type: String, default: '' },
+            city: { type: String, default: '' },
+            notes: { type: String, default: '' },
+            location: { lat: { type: Number }, lng: { type: Number } },
+        }, { _id: false })],
+        default: [],
+    },
     preferences: {
         dietaryRestrictions: [{ type: String }],
         budget: { type: Number, default: 0 },
