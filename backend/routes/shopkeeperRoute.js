@@ -3,7 +3,7 @@ import {
     applyForShop, getMyApplication, getStore, updateSettings,
     setInventoryItem, bulkUpdateInventory, removeInventoryItem,
     inviteRider, cancelRiderInvite, removeRider,
-    getOrders, acceptOrder, adjustOrder, rejectOrder, assignRider, updateOrderStatus,
+    getOrders, acceptOrder, adjustOrder, addPackingPhoto, rejectOrder, assignRider, updateOrderStatus,
     cashSummary, settleCash, getStats,
     listKhata, addKhataCustomer, getKhataEntries, addKhataEntry,
     reviewStore,
@@ -13,7 +13,7 @@ import authUser, { requireRole, requireVerified } from '../middleware/auth.js';
 import upload from '../middleware/multer.js';
 import {
     validateRequest, shopApplicationSchema, shopSettingsSchema, inventoryItemSchema, inventoryBulkSchema, productIdSchema,
-    riderInviteSchema, riderIdSchema, acceptOrderSchema, adjustOrderSchema, complaintDecisionSchema, rejectOrderSchema, assignRiderSchema, shopOrderStatusSchema,
+    riderInviteSchema, riderIdSchema, acceptOrderSchema, adjustOrderSchema, orderIdSchema, complaintDecisionSchema, rejectOrderSchema, assignRiderSchema, shopOrderStatusSchema,
     khataCustomerSchema, khataEntrySchema, reviewSchema,
 } from '../middleware/validator.js';
 
@@ -39,6 +39,7 @@ shopkeeperRouter.delete('/riders', shopkeeper, validateRequest(riderIdSchema), r
 
 shopkeeperRouter.get('/orders', shopkeeper, getOrders);
 shopkeeperRouter.put('/orders/accept', shopkeeper, validateRequest(acceptOrderSchema), acceptOrder);
+shopkeeperRouter.post('/orders/photo', shopkeeper, upload.single('photo'), validateRequest(orderIdSchema), addPackingPhoto);
 shopkeeperRouter.put('/orders/adjust', shopkeeper, validateRequest(adjustOrderSchema), adjustOrder);
 shopkeeperRouter.get('/complaints', shopkeeper, shopComplaints);
 shopkeeperRouter.put('/complaints/reply', shopkeeper, validateRequest(complaintDecisionSchema), shopReply);

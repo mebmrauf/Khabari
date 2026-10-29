@@ -4,8 +4,8 @@ import { toast } from "react-toastify";
 import { MessageSquareWarning } from "lucide-react";
 import axiosInstance from "../../utils/axiosInstance";
 import { getErrorMessage } from "../../utils/errors";
-import { latinDigits, money, shortId } from "../../utils/format";
-import { useDates, useT } from "../../i18n";
+import { latinDigits, shortId } from "../../utils/format";
+import { useDates, useT, useMoney } from "../../i18n";
 import SafeImage from "../ui/SafeImage";
 import type { Complaint, Order } from "../../types";
 
@@ -13,6 +13,7 @@ type ShopComplaint = Complaint & { note: string; photo: string; order: Pick<Orde
 
 // Problems customers reported that the shop still has to answer: refund now, or reply and let Khabari decide
 export default function ShopComplaints({ refreshKey }: { refreshKey: number }) {
+  const money = useMoney();
   const t = useT();
   const dates = useDates();
   const [complaints, setComplaints] = useState<ShopComplaint[]>([]);
@@ -54,7 +55,7 @@ export default function ShopComplaints({ refreshKey }: { refreshKey: number }) {
             <p><b>{shortId(c.order._id)}</b> · {c.order.address.fullName} · {money(c.order.totalAmount)} · {dates.dateTime(c.createdAt)}</p>
             <p className="font-semibold text-amber-800">{t(`orders.reason.${c.reason}`)}</p>
             {c.note && <p className="text-stone-700">{c.note}</p>}
-            {c.photo && <a href={c.photo} target="_blank" rel="noreferrer"><SafeImage src={c.photo} alt={t("shop.complaintPhoto")} width={320} className="w-32 h-32 object-cover rounded-xl" /></a>}
+            {c.photo && <a href={c.photo} target="_blank" rel="noreferrer"><SafeImage essential src={c.photo} alt={t("shop.complaintPhoto")} width={320} className="w-32 h-32 object-cover rounded-xl" /></a>}
             <textarea value={r.text} onChange={e => set({ text: e.target.value })} maxLength={500} rows={2} placeholder={t("shop.complaintReply")} aria-label={t("shop.complaintReply")} className="input-field" />
             <div className="flex flex-wrap items-center gap-2">
               <label className="flex items-center gap-1.5">

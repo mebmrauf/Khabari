@@ -3,14 +3,14 @@ import { useCallback, useEffect, useState } from "react";
 import { toast } from "react-toastify";
 import axiosInstance from "../../utils/axiosInstance";
 import { getErrorMessage } from "../../utils/errors";
-import { money } from "../../utils/format";
-import { useT } from "../../i18n";
+import { useT, useMoney } from "../../i18n";
 import { useDialog } from "../ui/DialogProvider";
 import { CheckCircle2 } from "lucide-react";
 
 type RiderCash = { riderId: string; name: string; amount: number; orders: number };
 
 export default function CashTab() {
+  const money = useMoney();
   const t = useT();
   const dialog = useDialog();
   const [riders, setRiders] = useState<RiderCash[] | null>(null);
@@ -40,7 +40,7 @@ export default function CashTab() {
         <ul className="divide-y divide-gray-100">
           {riders.map(r => (
             <li key={r.riderId} className="py-3 flex items-center justify-between gap-3">
-              <span><b>{r.name}</b> · {r.orders} {t("shop.ordersCount")}</span>
+              <span><b>{r.name}</b> · {t("shop.ordersCount", { count: r.orders })}</span>
               <span className="flex items-center gap-3">
                 <b className="text-lg">{money(r.amount)}</b>
                 <button onClick={() => settle(r)} className="btn-primary btn-sm">{t("shop.settle")}</button>

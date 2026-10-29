@@ -1,5 +1,7 @@
 import mongoose from 'mongoose';
+import crypto from 'crypto';
 import userModel from '../models/userModel.js';
+import orderModel from '../models/orderModel.js';
 import storeModel from '../models/storeModel.js';
 import { notify } from './notify.js';
 import HttpError from './httpError.js';
@@ -76,7 +78,7 @@ export const applyItemChanges = async (order, changes, findReplacement) => {
             continue;
         }
         if (change.replaceWith) {
-            if (order.ifMissing === 'remove') throw new HttpError(400, "The customer asked to remove missing items, not replace them");
+            if ((item.ifMissing || order.ifMissing) === 'remove') throw new HttpError(400, "The customer asked to remove missing items, not replace them");
             if (item.replacedFrom) throw new HttpError(400, "This item was already replaced");
             const replacement = await findReplacement(change.replaceWith);
             if (!replacement || replacement.product.unit !== item.unit || replacement.product._id.equals(item.product)) {
@@ -142,6 +144,42 @@ export const notifyCustomer = async (req, order, message, { email = false } = {}
 };
 
 // Shared by shop and rider: closes a delivered order and settles the money side
+export const newDeliveryCode = () => String(crypto.randomInt(1000, 10000));
+const MAX_CODE_ATTEMPTS = 5;
+
+// Whoever delivers enters the customer's code, so an order can't be marked delivered without reaching them.
+// Orders placed before delivery codes existed have none and skip the check.
+export const checkDeliveryCode = async (order, code) => {
+    const saved = await orderModel.findById(order._id).select('+deliveryCode codeAttempts').lean();
+    if (!saved?.deliveryCode) return;
+    if (saved.codeAttempts >= MAX_CODE_ATTEMPTS) throw new HttpError(429, "Too many wrong codes. Ask the customer to call Khabari support.");
+    const entered = String(code || '').trim();
+    // A missing code doesn't use up an attempt; only wrong guesses do
+    if (!entered) throw new HttpError(400, "Ask the customer for their delivery code");
+    if (entered !== saved.deliveryCode) {
+        await orderModel.updateOne({ _id: order._id }, { $inc: { codeAttempts: 1 } });
+        throw new HttpError(400, "That isn't the customer's delivery code");
+    }
+};
+
+// Tells the customer their order left the shop, with the code to give at the door
+export const notifyOnTheWay = async (req, order, who) => {
+    const saved = await orderModel.findById(order._id).select('+deliveryCode').lean();
+    const base = `${who} is on the way with your order ${orderRef(order)}.`;
+    await notifyCustomer(req, order, saved?.deliveryCode ? `${base} Your delivery code is ${saved.deliveryCode}.` : base);
+};
+
+// Median minutes from order (or payment) to delivery over the shop's last 30 deliveries, shown once there are 5
+const recordDeliveryTime = (order) => {
+    const minutes = Math.round((order.deliveredAt - (order.paidAt && order.paymentMethod === 'Online' ? order.paidAt : order.createdAt)) / 60000);
+    if (!(minutes > 0 && minutes < 24 * 60)) return Promise.resolve();
+    return storeModel.updateOne({ _id: order.store }, [
+        { $set: { deliveryMinutes: { $slice: [{ $concatArrays: [{ $ifNull: ['$deliveryMinutes', []] }, [minutes]] }, -30] } } },
+        { $set: { usualDeliveryMinutes: { $cond: [{ $gte: [{ $size: '$deliveryMinutes' }, 5] },
+            { $arrayElemAt: [{ $sortArray: { input: '$deliveryMinutes', sortBy: 1 } }, { $floor: { $divide: [{ $size: '$deliveryMinutes' }, 2] } }] }, null] } } },
+    ]).catch(error => console.error('Recording delivery time failed:', error.message));
+};
+
 export const markDelivered = async (req, order) => {
     pushStatus(order, 'Delivered');
     order.deliveredAt = new Date();
@@ -152,5 +190,6 @@ export const markDelivered = async (req, order) => {
         order.cashSettled = !order.rider;
     }
     await saveWithPoints(order, order.totalAmount >= POINTS.ORDER_BONUS_MIN_AMOUNT ? POINTS.ORDER_BONUS : 0);
+    await recordDeliveryTime(order);
     await notifyCustomer(req, order, `Your order ${orderRef(order)} was delivered. Enjoy!`, { email: true });
 };

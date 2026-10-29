@@ -40,6 +40,9 @@ const updateProduct = asyncHandler(async (req, res) => {
     res.json({ success: true, message: 'Product updated', product });
 });
 
+// A shop's price change is shown to customers for 30 days
+const PRICE_CHANGE_SHOWN_MS = 30 * 24 * 3600 * 1000;
+
 // Catalogue listing with optional search and filters.
 // With ?storeId=, only products that shop sells are returned, with the shop's price and stock.
 const listProducts = asyncHandler(async (req, res) => {
@@ -70,7 +73,11 @@ const listProducts = asyncHandler(async (req, res) => {
     const result = shopPrices
         ? products.map(p => {
             const item = shopPrices.get(p._id.toString());
-            return { ...p.toObject(), shopPrice: item.price, inStock: item.inStock };
+            const recentChange = item.priceChangedAt && Date.now() - item.priceChangedAt.getTime() < PRICE_CHANGE_SHOWN_MS;
+            return {
+                ...p.toObject(), shopPrice: item.price, inStock: item.inStock,
+                ...(recentChange && { previousPrice: item.previousPrice, priceChangedAt: item.priceChangedAt }),
+            };
         })
         : products;
 

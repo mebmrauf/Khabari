@@ -4,8 +4,8 @@ import { toast } from "react-toastify";
 import { ShopContext } from "../../context/ShopContext";
 import axiosInstance from "../../utils/axiosInstance";
 import { getErrorMessage } from "../../utils/errors";
-import { formatAddress, money, shortId } from "../../utils/format";
-import { useCatalogue, useT, useTranslatorRef, type TranslationKey } from "../../i18n";
+import { formatAddress, shortId, latinDigits } from "../../utils/format";
+import { useCatalogue, useT, useTranslatorRef, type TranslationKey, useMoney } from "../../i18n";
 import { useLocationSharing, stopSharingUnless } from "../../components/useLocationSharing";
 import { useDialog } from "../../components/ui/DialogProvider";
 import { Store, Phone, Navigation, Radio, X, CheckCircle2, Bike, RefreshCw, Wallet, WifiOff } from "lucide-react";
@@ -15,6 +15,7 @@ import type { Order } from "../../types";
 type RiderOrder = Omit<Order, "store"> & { store: { storeName: string; phone: string; address: { street: string; area: string } } };
 
 export default function RiderDashboard() {
+  const money = useMoney();
   const { role, authLoading, token, socket, liveVersion } = useContext(ShopContext)!;
   const t = useT();
   const catalogue = useCatalogue();
@@ -60,9 +61,19 @@ export default function RiderDashboard() {
   }, [socket, load]);
 
   const updateStatus = async (order: RiderOrder, status: "Out for Delivery" | "Delivered") => {
-    if (status === "Delivered" && order.paymentStatus !== "Paid" && !await dialog.confirm({ title: t("rider.delivered"), message: `${t("rider.collect")} ${money(order.totalAmount)}`, confirmLabel: t("rider.delivered") })) return;
+    // Delivering needs the customer's code; for cash orders the prompt also reminds the rider to collect
+    let code: string | undefined;
+    if (status === "Delivered") {
+      const entered = await dialog.prompt({
+        title: t("rider.delivered"),
+        label: order.paymentStatus !== "Paid" ? `${t("rider.collect")} ${money(order.totalAmount)} · ${t("rider.code")}` : t("rider.code"),
+        required: true, confirmLabel: t("rider.delivered"),
+      });
+      if (!entered?.trim()) return;
+      code = latinDigits(entered.trim());
+    }
     try {
-      await axiosInstance.put("/api/rider/status", { orderId: order._id, status });
+      await axiosInstance.put("/api/rider/status", { orderId: order._id, status, code });
       if (status === "Out for Delivery") start(order._id);
       if (status === "Delivered" && sharingOrder === order._id) stop();
       load();

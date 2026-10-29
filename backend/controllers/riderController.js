@@ -5,7 +5,7 @@ import asyncHandler from "../utils/asyncHandler.js";
 import HttpError from "../utils/httpError.js";
 import { notify } from "../utils/notify.js";
 import { orderRef } from "../utils/mailer.js";
-import { pushStatus, notifyCustomer, markDelivered } from "../utils/orders.js";
+import { pushStatus, markDelivered, checkDeliveryCode, notifyOnTheWay } from "../utils/orders.js";
 import { CLOSED_ORDER_STATUSES } from "../config/constants.js";
 
 const acceptInvite = asyncHandler(async (req, res) => {
@@ -54,11 +54,12 @@ const updateDeliveryStatus = asyncHandler(async (req, res) => {
     if (!allowed.includes(order.status)) throw new HttpError(400, `Can't move an order from ${order.status} to ${status}`);
 
     if (status === 'Delivered') {
+        await checkDeliveryCode(order, req.body.code);
         await markDelivered(req, order);
     } else {
         pushStatus(order, status);
         await order.save();
-        await notifyCustomer(req, order, `${req.user.name} is on the way with your order ${orderRef(order)}.`);
+        await notifyOnTheWay(req, order, req.user.name);
     }
     res.json({ success: true, message: `Order marked as ${status}`, order });
 });

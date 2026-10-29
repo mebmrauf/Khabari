@@ -24,6 +24,8 @@ type Complaint = {
   user: { name: string; email: string; phone?: string } | null;
 };
 
+type ShopStat = { _id: string; store: { storeName: string; phone?: string } | null; complaints: number; answered: number; late: number; replyMinutes: number | null; refunded: number };
+
 const REASONS: Record<string, string> = {
   missing: "Something is missing", damaged: "Damaged or spoiled", wrong: "Wrong item", quality: "Poor quality or not fresh", other: "Something else",
 };
@@ -43,6 +45,11 @@ export default function Complaints() {
   const { data, isLoading, isError, error, dataUpdatedAt } = useQuery({
     queryKey: ["adminComplaints", status, page],
     queryFn: async () => (await axiosInstance.get("/api/admin/complaints", { params: { status: status || undefined, page } })).data as { complaints: Complaint[]; pagination: { pages: number } },
+  });
+
+  const { data: shopStats } = useQuery({
+    queryKey: ["adminComplaintShops"],
+    queryFn: async () => (await axiosInstance.get("/api/admin/complaints/shops")).data as { shops: ShopStat[] },
   });
 
   const decide = useMutation({
@@ -65,6 +72,27 @@ export default function Complaints() {
             className={`px-4 py-2 rounded-full border text-sm font-semibold ${status === value ? "bg-gray-900 text-white border-gray-900" : "bg-white text-gray-700"}`}>{t(label)}</button>
         ))}
       </div>
+      {!!shopStats?.shops.length && (
+        <details className="bg-white rounded-2xl border border-gray-200 p-4 mb-6 text-sm">
+          <summary className="font-semibold text-gray-900 cursor-pointer">{t("How shops answer complaints (last 90 days)")}</summary>
+          <div className="overflow-x-auto mt-3">
+            <table className="w-full text-left">
+              <thead className="text-gray-600"><tr><th className="py-1 pr-3">{t("Shop")}</th><th className="pr-3">{t("Complaints")}</th><th className="pr-3">{t("Late replies (over 1 hour)")}</th><th className="pr-3">{t("Average reply")}</th><th>{t("Refunded")}</th></tr></thead>
+              <tbody>
+                {shopStats.shops.map(s => (
+                  <tr key={s._id} className="border-t border-gray-100">
+                    <td className="py-1.5 pr-3">{s.store?.storeName || "—"}{s.store?.phone ? ` · ${s.store.phone}` : ""}</td>
+                    <td className="pr-3">{s.complaints}</td>
+                    <td className={`pr-3 ${s.late ? "text-red-700 font-semibold" : ""}`}>{s.late}</td>
+                    <td className="pr-3">{s.replyMinutes === null ? "—" : `${s.replyMinutes} ${t("min")}`}</td>
+                    <td>{money(s.refunded)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </details>
+      )}
       {data?.complaints.length ? (
         <ul className="space-y-4">
           {data.complaints.map(c => {
