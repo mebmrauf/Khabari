@@ -118,6 +118,10 @@ The customer, shopkeeper, rider and admin screens can be switched between Englis
 - **Reward points.** 50 points per approved recipe (once per recipe), 5 points for delivered orders of ৳1000 or more. Points can pay for up to 20% of an order's items (`POINT_VALUE_BDT` each) and are returned if the order is cancelled or rejected. Bounty rewards are held from the requester's balance until a submission is accepted.
 - **Live updates.** The browser opens an authenticated Socket.io connection. Notifications, new-order alerts for shops and the rider's live location only reach the people they belong to.
 
+## Brand
+
+The logo (a smiling bazar bag with a leaf) is drawn once in `shared/brand.mjs` and used by both apps. After changing it, run `npm run icons --prefix frontend` to regenerate the app icons and favicons.
+
 ## Testing
 
 ```bash

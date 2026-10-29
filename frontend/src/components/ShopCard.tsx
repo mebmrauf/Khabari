@@ -35,7 +35,7 @@ export default function ShopCard({ shop }: { shop: Shop }) {
   const t = useT();
   return (
     <Link href={`/shop/${shop._id}`} className="card flex flex-col">
-      <SafeImage src={shop.photos?.[0]} alt="" className="h-36 w-full object-cover" fallbackIcon={Store} />
+      <SafeImage src={shop.photos?.[0]} label={shop.storeName} alt="" className="h-36 w-full object-cover" fallbackIcon={Store} />
       <div className="p-4 flex flex-col gap-2 flex-1">
         <div className="flex items-start justify-between gap-3">
           <h3 className="font-bold text-lg text-stone-900 leading-snug">{shop.storeName}</h3>

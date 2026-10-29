@@ -1,6 +1,5 @@
 "use client";
-import Link from "next/link";
-import { CalendarDays, ClipboardList, Store, Bike, ArrowRight } from "lucide-react";
+import { CalendarDays, ClipboardList, Store, Bike } from "lucide-react";
 import SectionHeader from "./ui/SectionHeader";
 import { useT } from "../i18n";
 
@@ -30,12 +29,6 @@ export default function HowItWorks() {
           </li>
         ))}
       </ol>
-      <div className="mt-4 rounded-2xl border border-orange-200 bg-orange-50 px-4 py-3 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <p className="text-stone-800"><span className="font-semibold">{t("how.partnerQ")}</span> {t("how.partnerText")}</p>
-        <Link href="/partner" className="btn-outline btn-sm self-start sm:self-auto whitespace-nowrap">
-          {t("how.partnerCta")} <ArrowRight className="w-4 h-4" aria-hidden />
-        </Link>
-      </div>
     </section>
   );
 }

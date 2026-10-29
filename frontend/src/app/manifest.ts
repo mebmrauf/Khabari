@@ -14,7 +14,7 @@ export default async function manifest(): Promise<MetadataRoute.Manifest> {
     start_url: "/",
     display: "standalone",
     background_color: "#f9fafb",
-    theme_color: "#ea580c",
+    theme_color: "#c2410c",
     // PNG sizes are what Android needs to offer "Install app"; the maskable one fills launcher shapes
     icons: [
       { src: "/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },

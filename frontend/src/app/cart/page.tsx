@@ -214,7 +214,7 @@ export default function CartPage() {
             <ul className="divide-y divide-stone-100 -my-2">
               {lines.map(({ productId, quantity, product, lineTotal }) => (
                 <li key={productId} className="py-3 flex flex-wrap items-center gap-3 sm:gap-4">
-                  <SafeImage src={product?.image?.[0]} className="w-16 h-16 rounded-xl object-cover flex-shrink-0" />
+                  <SafeImage src={product?.image?.[0]} label={product ? catalogue.name(product) : undefined} className="w-16 h-16 rounded-xl object-cover flex-shrink-0" />
                   <div className="flex-1 min-w-[9rem]">
                     <p className="font-semibold text-stone-900">{product ? catalogue.name(product) : t("cart.loadingItem")}</p>
                     {product && (product.inStock
