@@ -158,7 +158,8 @@ const ShopContextProvider = ({ children }: { children: ReactNode }) => {
       setProfileChecked(false);
       refreshUser();
     });
-    const newSocket = io(backendUrl, { auth: { token } });
+    // WebSocket only: works across several API servers without sticky sessions, and skips the polling handshake on slow networks
+    const newSocket = io(backendUrl, { auth: { token }, transports: ["websocket"] });
     newSocket.on("connect_error", (err) => console.warn("Live updates unavailable:", err.message));
     queueMicrotask(() => setSocket(newSocket));
     return () => {

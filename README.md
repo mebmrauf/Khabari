@@ -37,6 +37,40 @@ npm run dev
 
 At minimum `backend/.env` needs `MONGODB_URI`, `JWT_SECRET`, `ADMIN_EMAIL` and `ADMIN_PASSWORD`. Every variable is documented in the `.env.example` files.
 
+### Redis (rate limits, email queue, live updates)
+
+Not needed for local development. Set `REDIS_URL` before running **more than one API server**: without it each server keeps its own rate-limit counts, sends emails inside the request, and only delivers live updates to users connected to that same server.
+
+With Redis:
+
+- Rate limits are shared by all servers and survive deploys.
+- Emails go through a queue (BullMQ): requests don't wait for the email provider, failed sends are retried 6 times over about 5 minutes, and sending is paced to `EMAIL_RATE_PER_SECOND` across all servers.
+- Socket.io messages (new orders, rider location) reach users on any server. Clients connect with WebSocket only, so the load balancer needs no sticky sessions.
+
+If Redis goes down, the API keeps working: rate limits let requests through, emails are sent directly, and live updates still reach users on the same server.
+
+**Local:**
+
+```bash
+brew install redis
+brew services start redis
+redis-cli ping                       # PONG
+```
+
+Then set `REDIS_URL=redis://localhost:6379` in `backend/.env` and restart the API.
+
+**Production:** use a managed Redis in the same region as the API (for example Singapore for Bangladesh):
+
+| Option | Notes |
+| --- | --- |
+| Render Key Value / Railway Redis | Simplest if the API is hosted there; private network, fixed monthly price |
+| Redis Cloud (fixed plan) or AWS ElastiCache | Good at large scale |
+| Upstash | Free tier is fine for testing, but it bills per command and BullMQ polls Redis constantly, so a fixed-price plan is cheaper in production |
+
+Whichever you choose: set the eviction policy to **`noeviction`** (BullMQ requires it), use the TLS URL (`rediss://`), and keep it on a private network if the host offers one.
+
+To send emails from a separate process (scale sending apart from the API), set `RUN_WORKERS=false` on the API servers and run `npm run worker --prefix backend`.
+
 ### Email
 
 Emails are sent through Resend's HTTPS API (not SMTP), so they work on hosts that block SMTP ports. Set `RESEND_API_KEY` (a "sending access" key is enough) and `EMAIL_FROM` using your verified domain.

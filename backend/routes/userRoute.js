@@ -19,7 +19,7 @@ userRouter.post('/admin', authLimiter, credentialLimiter, validateRequest(loginS
 
 userRouter.post('/verify-email', authUser, accountLimiter, validateRequest(codeSchema), verifyEmail);
 userRouter.post('/resend-verification', authUser, resendLimiter, resendVerification);
-userRouter.post('/forgot-password', emailLimiter, validateRequest(forgotPasswordSchema), forgotPassword);
+userRouter.post('/forgot-password', authLimiter, emailLimiter, validateRequest(forgotPasswordSchema), forgotPassword);
 userRouter.post('/reset-password', authLimiter, credentialLimiter, validateRequest(resetPasswordSchema), resetPassword);
 
 userRouter.get('/profile', authUser, getUserProfile);
