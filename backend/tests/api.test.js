@@ -1,3 +1,4 @@
+import { jest } from '@jest/globals';
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
 import app from '../app.js';
@@ -101,5 +102,56 @@ describe('Mess', () => {
     it('requires login', async () => {
         const res = await request(app).get('/api/mess');
         expect(res.statusCode).toBe(401);
+    });
+});
+
+describe('Login tokens after a password change', () => {
+    it('rejects a token from before the change', async () => {
+        const { resolveUser } = await import('../middleware/auth.js');
+        const { default: userModel } = await import('../models/userModel.js');
+        const id = '6ad9c92cc07053ffe263156f';
+        const findById = jest.spyOn(userModel, 'findById').mockReturnValue({ select: async () => ({ _id: id, role: 'user', name: 'A', tokenVersion: 1 }) });
+        try {
+            const old = jwt.sign({ id, role: 'user' }, process.env.JWT_SECRET);
+            const stale = jwt.sign({ id, role: 'user', v: 0 }, process.env.JWT_SECRET);
+            const fresh = jwt.sign({ id, role: 'user', v: 1 }, process.env.JWT_SECRET);
+            expect(await resolveUser(old)).toBeNull();
+            expect(await resolveUser(stale)).toBeNull();
+            expect(await resolveUser(fresh)).toMatchObject({ role: 'user' });
+        } finally {
+            findById.mockRestore();
+        }
+    });
+});
+
+describe('Rejected uploads', () => {
+    it('delete the temp files', async () => {
+        const fs = await import('fs');
+        const os = await import('os');
+        const path = await import('path');
+        const before = new Set(fs.readdirSync(os.tmpdir()));
+        process.env.ADMIN_EMAIL ||= 'admin@example.com';
+        const adminToken = jwt.sign({ id: 'env-admin', role: 'admin', email: process.env.ADMIN_EMAIL }, process.env.JWT_SECRET);
+        // Fails validation (no name), after multer has already saved the photo
+        const res = await request(app).post('/api/product/add').set('token', adminToken)
+            .attach('image1', Buffer.from([0xff, 0xd8, 0xff, 0xd9]), { filename: 'x.jpg', contentType: 'image/jpeg' });
+        expect(res.statusCode).toBe(400); // reached validation, so multer had saved the file
+        await new Promise(resolve => setTimeout(resolve, 100));
+        const leftover = fs.readdirSync(os.tmpdir()).filter(f => !before.has(f) && /^\d+-[0-9a-f-]{36}\.jpg$/.test(f));
+        expect(leftover).toEqual([]);
+        leftover.forEach(f => fs.unlinkSync(path.join(os.tmpdir(), f)));
+    });
+});
+
+describe('Admin login', () => {
+    it('is refused in production while ADMIN_PASSWORD is plain text', async () => {
+        const saved = { env: process.env.NODE_ENV, email: process.env.ADMIN_EMAIL, password: process.env.ADMIN_PASSWORD };
+        Object.assign(process.env, { NODE_ENV: 'production', ADMIN_EMAIL: 'admin@example.com', ADMIN_PASSWORD: 'plain-text-password' });
+        try {
+            const res = await request(app).post('/api/user/admin').send({ email: 'admin@example.com', password: 'plain-text-password' });
+            expect(res.statusCode).toBe(503);
+        } finally {
+            Object.assign(process.env, { NODE_ENV: saved.env, ADMIN_EMAIL: saved.email ?? '', ADMIN_PASSWORD: saved.password ?? '' });
+        }
     });
 });

@@ -20,7 +20,7 @@ const Row = ({ item }: { item: Item }) => {
         <span className={`block font-semibold ${item.tone === "danger" ? "text-red-600" : "text-stone-900"}`}>{item.label}</span>
         {item.hint && <span className="block text-sm text-gray-500">{item.hint}</span>}
       </span>
-      {item.href && <ChevronRight className="w-5 h-5 text-gray-400" aria-hidden />}
+      {item.href && <ChevronRight className="w-5 h-5 text-gray-500" aria-hidden />}
     </>
   );
   const className = "flex items-center gap-4 px-4 py-3.5 hover:bg-stone-50 transition-colors w-full";
@@ -95,7 +95,7 @@ export default function Account() {
             <Star className="w-4 h-4" aria-hidden /> {t("account.points", { points: user.points })}
           </span>
         </span>
-        <ChevronRight className="w-5 h-5 text-gray-400" aria-hidden />
+        <ChevronRight className="w-5 h-5 text-gray-500" aria-hidden />
       </Link>
 
       <Group items={[

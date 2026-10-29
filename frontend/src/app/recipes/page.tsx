@@ -13,6 +13,7 @@ import SafeImage from "../../components/ui/SafeImage";
 import { Heart, Bookmark, Clock, ChefHat, CalendarPlus, Search, Plus } from "lucide-react";
 import type { Recipe } from "../../types";
 import { useContent, useT, useTranslatorRef } from "../../i18n";
+import { returnHref } from "../../utils/next";
 
 const PAGE_SIZE = 10;
 
@@ -56,7 +57,7 @@ export default function Recipes() {
   const openPlanner = (recipe: Recipe) => {
     if (!token) {
       toast.info(t("recipes.loginToPlan"));
-      return navigate.push("/login");
+      return navigate.push(returnHref("/login"));
     }
     setPlannerRecipe(recipe);
   };
@@ -72,7 +73,7 @@ export default function Recipes() {
 
       <label className="relative block mb-6">
         <span className="sr-only">{t("recipes.search")}</span>
-        <Search className="w-5 h-5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" aria-hidden />
+        <Search className="w-5 h-5 text-gray-500 absolute left-3 top-1/2 -translate-y-1/2" aria-hidden />
         <input className="input-field !pl-10" placeholder={t("recipes.search")} value={query} onChange={e => setQuery(e.target.value)} type="search" />
       </label>
 

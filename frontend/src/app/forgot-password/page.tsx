@@ -7,6 +7,7 @@ import axiosInstance from "../../utils/axiosInstance";
 import { getErrorMessage } from "../../utils/errors";
 import { KeyRound } from "lucide-react";
 import { useT } from "../../i18n";
+import { latinDigits } from "../../utils/format";
 
 export default function ForgotPassword() {
   const { login, navigate } = useContext(ShopContext)!;
@@ -72,7 +73,7 @@ export default function ForgotPassword() {
               id="reset-code"
               required
               value={code}
-              onChange={e => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+              onChange={e => setCode(latinDigits(e.target.value).replace(/\D/g, "").slice(0, 6))}
               inputMode="numeric"
               autoComplete="one-time-code"
               className="input-field !text-xl text-center tracking-[0.4em] font-bold"

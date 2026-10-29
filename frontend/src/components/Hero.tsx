@@ -43,6 +43,8 @@ export default function Hero() {
           <div className="rounded-3xl overflow-hidden shadow-xl aspect-[4/3] bg-stone-100">
             <img
               src="https://images.unsplash.com/photo-1596797038530-2c107229654b?w=900&q=80"
+              // Hidden on phones: without lazy loading, browsers still download hidden images
+              loading="lazy"
               alt={t("home.heroAlt")}
               className="w-full h-full object-cover"
             />

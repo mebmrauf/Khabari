@@ -25,7 +25,6 @@ export const en = {
   "auth.terms": "Terms",
   "auth.and": "and",
   "auth.privacy": "Privacy Policy",
-  "auth.verifyToOrder": "Please verify your email to start ordering",
   "auth.welcome": "Welcome back",
   "auth.failed": "Something went wrong",
 
@@ -83,7 +82,6 @@ export const bn: Record<keyof typeof en, string> = {
   "auth.terms": "শর্তাবলি",
   "auth.and": "ও",
   "auth.privacy": "গোপনীয়তা নীতি মেনে নিচ্ছেন",
-  "auth.verifyToOrder": "অর্ডার শুরু করতে আপনার ইমেইল যাচাই করুন",
   "auth.welcome": "আবার স্বাগতম",
   "auth.failed": "কিছু একটা সমস্যা হয়েছে",
 

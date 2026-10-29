@@ -4,7 +4,7 @@ import { useT } from "../i18n";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useContext } from "react";
-import { LayoutDashboard, ShoppingBasket, Tags, Package, ChefHat, Store, Users, Mail, LogOut } from "lucide-react";
+import { LayoutDashboard, ShoppingBasket, Tags, Package, ChefHat, Store, Users, Mail, LogOut, History } from "lucide-react";
 import { ShopContext } from "../context/ShopContext";
 
 export const ADMIN_LINKS = [
@@ -16,6 +16,7 @@ export const ADMIN_LINKS = [
   { href: "/recipes", label: "Recipes", icon: ChefHat },
   { href: "/users", label: "Users", icon: Users },
   { href: "/messages", label: "Messages", icon: Mail },
+  { href: "/activity", label: "Activity log", icon: History },
 ];
 
 // Used both as the desktop sidebar and inside the mobile menu

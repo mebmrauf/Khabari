@@ -1,5 +1,7 @@
+import mongoose from "mongoose";
 import { translateText } from "../../shared/messages.mjs";
 import storeModel from "../models/storeModel.js";
+import reviewModel from "../models/reviewModel.js";
 import orderModel from "../models/orderModel.js";
 import userModel from "../models/userModel.js";
 import productModel from "../models/productModel.js";
@@ -12,7 +14,7 @@ import { emails, orderRef } from "../utils/mailer.js";
 import { publicStore } from "../utils/shops.js";
 import { getPagination, paginationMeta } from "../utils/paginate.js";
 import {
-    round2, pushStatus, recalculateTotals, releaseOrderFunds, notifyCustomer, markDelivered,
+    round2, pushStatus, recalculateTotals, releaseOrderFunds, returnPoints, notifyCustomer, markDelivered,
 } from "../utils/orders.js";
 import { CLOSED_ORDER_STATUSES } from "../config/constants.js";
 
@@ -69,7 +71,7 @@ const applyForShop = asyncHandler(async (req, res) => {
 
 // The current user's shop or application, whatever its status
 const getMyApplication = asyncHandler(async (req, res) => {
-    const store = await storeModel.findOne({ shopkeeper: req.user._id }).select('-inventory -reviews -riderInvites');
+    const store = await storeModel.findOne({ shopkeeper: req.user._id }).select('-inventory -riderInvites');
     res.json({ success: true, store });
 });
 
@@ -206,10 +208,11 @@ const acceptOrder = asyncHandler(async (req, res) => {
     order.items.forEach(item => { item.unavailable = unavailable.has(item.product.toString()); });
     if (order.items.every(i => i.unavailable)) throw new HttpError(400, "If you can't supply any item, reject the order instead");
 
-    await recalculateTotals(order);
+    const freedPoints = recalculateTotals(order);
     order.shopNote = req.body.note;
     pushStatus(order, 'Accepted', req.body.note);
     await order.save();
+    await returnPoints(order.user, freedPoints);
 
     const missing = order.items.filter(i => i.unavailable).map(i => i.name);
     await notifyCustomer(req, order,
@@ -224,10 +227,11 @@ const rejectOrder = asyncHandler(async (req, res) => {
     const order = await loadShopOrder(store, req.body.orderId);
     if (order.status !== 'Pending') throw new HttpError(400, "Only new orders can be rejected");
 
-    await releaseOrderFunds(order);
+    const points = releaseOrderFunds(order);
     pushStatus(order, 'Rejected', req.body.reason);
     order.shopNote = req.body.reason;
     await order.save();
+    await returnPoints(order.user, points);
     await notifyCustomer(req, order, `${store.storeName} couldn't take your order ${orderRef(order)}: ${req.body.reason}`, { email: true });
     res.json({ success: true, message: "Order rejected", order });
 });
@@ -303,9 +307,16 @@ const getStats = asyncHandler(async (req, res) => {
     const startOfToday = new Date(new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dhaka' }).format(new Date()) + 'T00:00:00+06:00');
     const weekAgo = new Date(startOfToday.getTime() - 6 * 86400000);
 
+    // Delivered since a date. Orders delivered before deliveredAt existed fall back to updatedAt.
+    const deliveredSince = (since) => ({
+        store: store._id,
+        status: 'Delivered',
+        $or: [{ deliveredAt: { $gte: since } }, { deliveredAt: { $exists: false }, updatedAt: { $gte: since } }],
+    });
+
     // Shop earnings = items + delivery fee (the service fee and points discount are the platform's)
     const sales = (since) => orderModel.aggregate([
-        { $match: { store: store._id, status: 'Delivered', updatedAt: { $gte: since } } },
+        { $match: deliveredSince(since) },
         { $group: { _id: null, revenue: { $sum: { $add: ['$itemsTotal', '$deliveryFee'] } }, orders: { $sum: 1 } } },
     ]);
     const [today, week, pending, topItems] = await Promise.all([
@@ -313,7 +324,7 @@ const getStats = asyncHandler(async (req, res) => {
         sales(weekAgo),
         orderModel.countDocuments({ store: store._id, status: 'Pending', ...SHOP_VISIBLE }),
         orderModel.aggregate([
-            { $match: { store: store._id, status: 'Delivered', updatedAt: { $gte: weekAgo } } },
+            { $match: deliveredSince(weekAgo) },
             { $unwind: '$items' },
             { $match: { 'items.unavailable': false } },
             { $group: { _id: '$items.name', quantity: { $sum: '$items.quantity' }, unit: { $first: '$items.unit' }, nameBn: { $first: '$items.nameBn' }, revenue: { $sum: '$items.lineTotal' } } },
@@ -345,10 +356,11 @@ const listKhata = asyncHandler(async (req, res) => {
 const addKhataCustomer = asyncHandler(async (req, res) => {
     const store = await loadOwnStore(req.user._id);
     const { name, phone, email } = req.body;
-    const linkedUser = email
-        ? await userModel.findOne({ email }).select('_id')
-        : phone ? await userModel.findOne({ phone }).select('_id') : null;
-    if (email && !linkedUser) throw new HttpError(404, "No Khabari account uses that email. Leave it empty to add them anyway.");
+    // Link to an app account only by an email that account has verified. Phone numbers aren't
+    // verified (no SMS yet), so matching by phone would show a customer's debts to whoever typed
+    // that number into their own profile.
+    const linkedUser = email ? await userModel.findOne({ email, emailVerified: true }).select('_id') : null;
+    if (email && !linkedUser) throw new HttpError(404, "No verified Khabari account uses that email. Leave it empty to add them anyway.");
 
     const customer = await khataCustomerModel.create({ store: store._id, name, phone, user: linkedUser?._id || null });
     res.status(201).json({ success: true, message: "Customer added", customer });
@@ -364,16 +376,31 @@ const getKhataEntries = asyncHandler(async (req, res) => {
 
 const addKhataEntry = asyncHandler(async (req, res) => {
     const store = await loadOwnStore(req.user._id);
-    const { customerId, type, amount, note } = req.body;
+    const { customerId, type, amount, note, requestId } = req.body;
     const change = type === 'credit' ? amount : -amount;
 
-    const customer = await khataCustomerModel.findOneAndUpdate(
-        { _id: customerId, store: store._id },
-        { $inc: { balance: change } },
-        { new: true }
-    );
-    if (!customer) throw new HttpError(404, "Customer not found");
-    await khataEntryModel.create({ store: store._id, customer: customer._id, type, amount, note });
+    // The entry and the balance change are saved together. On a slow network the app may resend the
+    // same entry (same requestId); the unique index rejects the copy and the balance isn't changed twice.
+    let customer;
+    const session = await mongoose.startSession();
+    try {
+        await session.withTransaction(async () => {
+            customer = await khataCustomerModel.findOneAndUpdate(
+                { _id: customerId, store: store._id },
+                { $inc: { balance: change } },
+                { new: true, session }
+            );
+            if (!customer) throw new HttpError(404, "Customer not found");
+            await khataEntryModel.create([{ store: store._id, customer: customer._id, type, amount, note, requestId }], { session });
+        });
+    } catch (error) {
+        if (error.code !== 11000) throw error;
+        // Already recorded by the first attempt: answer as if this one succeeded
+        customer = await khataCustomerModel.findOne({ _id: customerId, store: store._id });
+        return res.json({ success: true, message: type === 'credit' ? "Credit recorded" : "Payment recorded", customer });
+    } finally {
+        await session.endSession();
+    }
 
     if (customer.user) {
         await notify(req, customer.user, type === 'credit'
@@ -392,18 +419,29 @@ const reviewStore = asyncHandler(async (req, res) => {
     const hasOrder = await orderModel.exists({ user: req.user._id, status: 'Delivered', store: storeId });
     if (!hasOrder) throw new HttpError(403, "You can only review shops you have received an order from");
 
-    const store = await storeModel.findById(storeId);
-    if (!store) throw new HttpError(404, "Store not found");
+    if (!await storeModel.exists({ _id: storeId })) throw new HttpError(404, "Store not found");
 
-    const existing = store.reviews.find(r => r.user.toString() === req.user._id.toString());
-    if (existing) {
-        existing.rating = rating;
-        existing.comment = comment;
-    } else {
-        store.reviews.push({ user: req.user._id, rating, comment });
-    }
-    store.rating = Math.round((store.reviews.reduce((sum, r) => sum + r.rating, 0) / store.reviews.length) * 10) / 10;
-    await store.save();
+    // Returns the review as it was before (null for a first review), so the shop's totals change by the difference
+    const saveReview = () => reviewModel.findOneAndUpdate(
+        { store: storeId, user: req.user._id },
+        { $set: { rating, comment } },
+        { upsert: true, new: false },
+    );
+    // A double tap on a first review makes two inserts race on the unique index; the retry is an edit
+    const before = await saveReview().catch(error => {
+        if (error.code === 11000) return saveReview();
+        throw error;
+    });
+    const addSum = before ? rating - before.rating : rating;
+    const addCount = before ? 0 : 1;
+    const store = await storeModel.findOneAndUpdate({ _id: storeId }, [{
+        $set: {
+            ratingSum: { $add: [{ $ifNull: ['$ratingSum', 0] }, addSum] },
+            reviewCount: { $add: [{ $ifNull: ['$reviewCount', 0] }, addCount] },
+        },
+    }, {
+        $set: { rating: { $round: [{ $divide: ['$ratingSum', '$reviewCount'] }, 1] } },
+    }], { new: true }).select('rating');
 
     res.json({ success: true, message: "Thanks for your review!", rating: store.rating });
 });

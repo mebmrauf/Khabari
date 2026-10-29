@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useContext } from "react";
-import { Home, Store, CalendarDays, ShoppingCart, User } from "lucide-react";
+import { Home, Store, CalendarDays, ShoppingCart, User, Bike } from "lucide-react";
 import { ShopContext } from "../context/ShopContext";
 import { useT, type TranslationKey } from "../i18n";
 
@@ -11,20 +11,29 @@ const TABS: { href: string; key: TranslationKey; icon: typeof Home; match: (path
   { href: "/shops", key: "nav.shops", icon: Store, match: p => p === "/shops" || p.startsWith("/shop/") || p.startsWith("/product") || p.startsWith("/collection") },
   { href: "/planner", key: "nav.planner", icon: CalendarDays, match: p => p.startsWith("/planner") || p.startsWith("/grocery-list") || p.startsWith("/recipe") },
   { href: "/cart", key: "nav.cart", icon: ShoppingCart, match: p => p.startsWith("/cart") },
-  { href: "/account", key: "nav.account", icon: User, match: p => ["/account", "/profile", "/orders", "/login", "/shopkeeper", "/delivery", "/partner"].some(x => p.startsWith(x)) },
+  { href: "/account", key: "nav.account", icon: User, match: p => ["/account", "/profile", "/orders", "/login", "/partner"].some(x => p.startsWith(x)) },
 ];
+
+// Shopkeepers and riders work from their dashboard: it takes the Planner's place (Account stays,
+// for profile, orders and logout)
+const tabsFor = (role: string | null | undefined) => {
+  const swap = (tab: (typeof TABS)[number]) => TABS.map(t => (t.href === "/planner" ? tab : t));
+  if (role === "shopkeeper") return swap({ href: "/shopkeeper", key: "nav.myShop", icon: Store, match: p => p.startsWith("/shopkeeper") });
+  if (role === "delivery") return swap({ href: "/delivery", key: "nav.deliveries", icon: Bike, match: p => p.startsWith("/delivery") });
+  return TABS;
+};
 
 // App-style tab bar for phones and tablets, within thumb reach
 export default function BottomNav() {
   const pathname = usePathname();
-  const { getCartCount } = useContext(ShopContext)!;
+  const { getCartCount, role } = useContext(ShopContext)!;
   const t = useT();
   const cartCount = getCartCount();
 
   return (
     <nav aria-label={t("nav.main")} className="lg:hidden fixed bottom-0 inset-x-0 z-50 bg-white/95 backdrop-blur border-t border-stone-200" style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
       <ul className="grid grid-cols-5 max-w-xl mx-auto">
-        {TABS.map(({ href, key, icon: Icon, match }) => {
+        {tabsFor(role).map(({ href, key, icon: Icon, match }) => {
           const active = match(pathname);
           return (
             <li key={href}>

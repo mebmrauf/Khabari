@@ -56,7 +56,7 @@ export default function Storefront() {
       {/* Shop header */}
       <div className="panel overflow-hidden mb-5">
         <div className="flex flex-col sm:flex-row">
-          <SafeImage src={shop.photos?.[0]} alt="" className="w-full sm:w-56 h-36 sm:h-auto object-cover flex-shrink-0" fallbackIcon={Store} />
+          <SafeImage width={1000} src={shop.photos?.[0]} alt="" className="w-full sm:w-56 h-36 sm:h-auto object-cover flex-shrink-0" fallbackIcon={Store} />
           <div className="p-4 sm:p-6 space-y-2 min-w-0">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <h1 className="text-2xl font-bold text-stone-900">{shop.storeName}</h1>
@@ -87,16 +87,15 @@ export default function Storefront() {
       <div className="sticky top-16 z-30 -mx-4 px-4 sm:mx-0 sm:px-0 py-3 bg-[var(--canvas)]/95 backdrop-blur space-y-3">
         <label className="relative block max-w-md">
           <span className="sr-only">{t("store.search")}</span>
-          <Search className="w-5 h-5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" aria-hidden />
+          <Search className="w-5 h-5 text-gray-500 absolute left-3 top-1/2 -translate-y-1/2" aria-hidden />
           <input className="input-field !pl-10" placeholder={t("store.search")} value={query} onChange={e => setQuery(e.target.value)} />
         </label>
         {shopCategories.length > 1 && (
-          <div className="flex gap-2 overflow-x-auto scroll-chips pb-1 -mx-4 px-4 sm:mx-0 sm:px-0" role="tablist" aria-label={t("store.categories")}>
+          <div className="flex gap-2 overflow-x-auto scroll-chips pb-1 -mx-4 px-4 sm:mx-0 sm:px-0" role="group" aria-label={t("store.categories")}>
             {[{ value: "", name: t("store.all"), _id: "all" }, ...shopCategories].map(c => (
               <button
                 key={c._id}
-                role="tab"
-                aria-selected={category === c.value}
+                aria-pressed={category === c.value}
                 onClick={() => setCategory(c.value)}
                 className={`btn-sm whitespace-nowrap rounded-full border px-4 font-semibold ${category === c.value ? "bg-orange-600 border-orange-600 text-white" : "bg-white border-stone-300 text-stone-700 hover:border-orange-300"}`}
               >

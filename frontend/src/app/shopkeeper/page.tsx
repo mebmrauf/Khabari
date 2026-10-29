@@ -8,7 +8,8 @@ import { ShopContext } from "../../context/ShopContext";
 import axiosInstance from "../../utils/axiosInstance";
 import { getErrorMessage } from "../../utils/errors";
 import { useT, useTranslatorRef, type TranslationKey } from "../../i18n";
-import { Clock, Star } from "lucide-react";
+import { Clock, Star, WifiOff } from "lucide-react";
+import EmptyState from "../../components/ui/EmptyState";
 import OverviewTab from "../../components/shop/OverviewTab";
 import OrdersTab from "../../components/shop/OrdersTab";
 import InventoryTab from "../../components/shop/InventoryTab";
@@ -29,19 +30,23 @@ const TABS: { id: string; key: TranslationKey }[] = [
 ];
 
 export default function ShopDashboard() {
-  const { role, authLoading, socket } = useContext(ShopContext)!;
+  const { role, authLoading, socket, liveVersion } = useContext(ShopContext)!;
   const t = useT();
   const lang = useLang();
   const translateRef = useTranslatorRef();
   const [store, setStore] = useState<MyShop | null>(null);
   const [tab, setTab] = useState("overview");
   const [newOrders, setNewOrders] = useState(0);
+  // Shown instead of an endless loading skeleton when the shop couldn't be loaded
+  const [loadFailed, setLoadFailed] = useState(false);
 
   const loadStore = useCallback(async () => {
+    setLoadFailed(false);
     try {
       const res = await axiosInstance.get("/api/shopkeeper/store");
       setStore(res.data.store);
     } catch (err) {
+      setLoadFailed(true);
       toast.error(getErrorMessage(err, translateRef.current("shop.loadFailed")));
     }
   }, [translateRef]);
@@ -86,6 +91,14 @@ export default function ShopDashboard() {
       </div>
     );
   }
+  if (!store && loadFailed) {
+    return (
+      <div className="page">
+        <EmptyState icon={WifiOff} title={t("shop.loadFailed")} description={t("common.checkConnection")}
+          action={<button onClick={loadStore} className="btn-primary">{t("common.retry")}</button>} />
+      </div>
+    );
+  }
   if (!store) return <div className="page"><div className="skeleton h-40 rounded-2xl" /></div>;
 
   const statusLabel = !store.acceptingOrders ? t("shop.paused") : store.isOpen ? t("shop.open") : t("shop.closed");
@@ -106,13 +119,12 @@ export default function ShopDashboard() {
         </div>
       </div>
 
-      <div className="flex gap-2 mb-6 overflow-x-auto scroll-chips pb-1 -mx-4 px-4 sm:mx-0 sm:px-0" role="tablist">
+      <div className="flex gap-2 mb-6 overflow-x-auto scroll-chips pb-1 -mx-4 px-4 sm:mx-0 sm:px-0" role="group">
         {TABS.map(({ id, key }) => (
           <button
             key={id}
             onClick={() => { setTab(id); if (id === "orders") setNewOrders(0); }}
-            role="tab"
-            aria-selected={tab === id}
+            aria-pressed={tab === id}
             className={`relative btn-sm whitespace-nowrap rounded-full border px-4 font-semibold ${tab === id ? "bg-orange-600 border-orange-600 text-white" : "bg-white border-stone-300 text-stone-700 hover:border-orange-300"}`}
           >
             {t(key)}
@@ -122,7 +134,7 @@ export default function ShopDashboard() {
       </div>
 
       {tab === "overview" && <OverviewTab onOpenOrders={() => setTab("orders")} />}
-      {tab === "orders" && <OrdersTab store={store} refreshKey={newOrders} />}
+      {tab === "orders" && <OrdersTab store={store} refreshKey={newOrders + liveVersion} />}
       {tab === "inventory" && <InventoryTab store={store} onChange={loadStore} />}
       {tab === "riders" && <RidersTab store={store} onChange={loadStore} />}
       {tab === "cash" && <CashTab />}

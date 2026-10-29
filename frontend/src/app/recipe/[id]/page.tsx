@@ -13,6 +13,7 @@ import SafeImage from "../../../components/ui/SafeImage";
 import { Heart, Bookmark, Clock, Users, ChefHat, CalendarPlus, Info } from "lucide-react";
 import type { Recipe } from "../../../types";
 import { useContent, useT } from "../../../i18n";
+import { returnHref } from "../../../utils/next";
 
 export default function RecipeDetail() {
   const { id } = useParams<{ id: string }>();
@@ -47,7 +48,7 @@ export default function RecipeDetail() {
   const openPlanner = () => {
     if (!token) {
       toast.info(t("recipes.loginToPlan"));
-      return navigate.push("/login");
+      return navigate.push(returnHref("/login"));
     }
     setShowPlanner(true);
   };
@@ -63,7 +64,7 @@ export default function RecipeDetail() {
 
       {recipe.images.length > 0 ? (
         <div className="mb-6">
-          <SafeImage src={recipe.images[activeImage]} alt={content.title(recipe)} className="w-full h-64 sm:h-80 object-cover rounded-2xl" fallbackIcon={ChefHat} />
+          <SafeImage width={1000} src={recipe.images[activeImage]} alt={content.title(recipe)} className="w-full h-64 sm:h-80 object-cover rounded-2xl" fallbackIcon={ChefHat} />
           {recipe.images.length > 1 && (
             <div className="flex gap-2 mt-3">
               {recipe.images.map((img, i) => (

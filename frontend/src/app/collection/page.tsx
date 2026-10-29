@@ -2,7 +2,7 @@
 import { Suspense, useContext, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Search, X } from "lucide-react";
-import { ShopContext } from "../../context/ShopContext";
+import { ShopContext, useProducts } from "../../context/ShopContext";
 import ProductItem, { ProductSkeleton } from "../../components/ProductItem";
 import PageHeader from "../../components/ui/PageHeader";
 import EmptyState from "../../components/ui/EmptyState";
@@ -19,7 +19,8 @@ const chip = (active: boolean) =>
   `btn-sm whitespace-nowrap rounded-full border px-4 font-semibold ${active ? "bg-orange-600 border-orange-600 text-white" : "bg-white border-stone-300 text-stone-700 hover:border-orange-300"}`;
 
 function Catalogue() {
-  const { products, categories, search, setSearch, isLoading } = useContext(ShopContext)!;
+  const { categories, search, setSearch } = useContext(ShopContext)!;
+  const { products, isLoading } = useProducts();
   const searchParams = useSearchParams();
   const [category, setCategory] = useState("");
   const [subCategory, setSubCategory] = useState("");
@@ -61,7 +62,7 @@ function Catalogue() {
         <div className="flex flex-col sm:flex-row gap-3">
           <label className="relative flex-1">
             <span className="sr-only">{t("catalogue.search")}</span>
-            <Search className="w-5 h-5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" aria-hidden />
+            <Search className="w-5 h-5 text-gray-500 absolute left-3 top-1/2 -translate-y-1/2" aria-hidden />
             <input
               className="input-field !pl-10 !pr-10"
               placeholder={t("catalogue.searchPlaceholder")}

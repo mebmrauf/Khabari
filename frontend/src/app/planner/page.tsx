@@ -12,6 +12,7 @@ import { useDialog } from "../../components/ui/DialogProvider";
 import { Sparkles, ClipboardList, Plus, X } from "lucide-react";
 import PageHeader from "../../components/ui/PageHeader";
 import type { MealPlan, MealType } from "../../types";
+import { returnHref } from "../../utils/next";
 
 const MEAL_TYPES: MealType[] = ["Breakfast", "Lunch", "Dinner"];
 
@@ -67,7 +68,7 @@ export default function Planner() {
   const requireLogin = () => {
     if (token) return true;
     toast.info(t("planner.loginFirst"));
-    navigate.push("/login");
+    navigate.push(returnHref("/login"));
     return false;
   };
 
@@ -171,7 +172,7 @@ export default function Planner() {
                     {slot?.recipe ? (
                       <div className="flex items-start justify-between gap-2">
                         <Link href={`/recipe/${slot.recipe._id}`} className="font-semibold text-stone-900 leading-snug hover:text-orange-700">{content.title(slot.recipe)}</Link>
-                        <button onClick={() => removeSlot(day, meal)} className="p-1 -m-1 rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50" aria-label={t("planner.remove", { meal: t(`meal.${meal}`), day: formatDay(day) })}>
+                        <button onClick={() => removeSlot(day, meal)} className="p-1 -m-1 rounded-lg text-gray-500 hover:text-red-600 hover:bg-red-50" aria-label={t("planner.remove", { meal: t(`meal.${meal}`), day: formatDay(day) })}>
                           <X className="w-4 h-4" aria-hidden />
                         </button>
                       </div>

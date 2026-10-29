@@ -1,5 +1,5 @@
 "use client";
-import { createContext, useEffect, useMemo, useState, ReactNode, useCallback } from "react";
+import { createContext, useEffect, useMemo, useRef, useState, ReactNode, useCallback } from "react";
 import { toast } from "react-toastify";
 import axiosInstance, { backendUrl } from "../utils/axiosInstance";
 import { useRouter } from "next/navigation";
@@ -10,6 +10,7 @@ import { useLanguage, type Lang } from "./LanguageContext";
 import { getErrorMessage } from "../utils/errors";
 import { translate } from "../i18n";
 import { useDialog } from "../components/ui/DialogProvider";
+import { returnHref } from "../utils/next";
 
 // The cart always belongs to one shop: productId -> quantity (in the product's unit)
 export type Cart = { storeId: string; storeName: string; items: Record<string, number> } | null;
@@ -17,11 +18,11 @@ export type Cart = { storeId: string; storeName: string; items: Record<string, n
 type Fees = { serviceFee: number; pointValue: number; maxPointsShare: number };
 
 type ShopContextType = {
-  products: Product[];
   categories: Category[];
-  isLoading: boolean;
   currency: string;
   fees: Fees;
+  // False until the fees have loaded; checkout waits for them
+  feesReady: boolean;
   search: string;
   setSearch: React.Dispatch<React.SetStateAction<string>>;
   showSearch: boolean;
@@ -55,9 +56,30 @@ type ShopContextType = {
   refreshUser: () => Promise<void>;
   setUser: (user: User) => void;
   socket: Socket | null;
+  // Goes up after the live connection comes back; screens reload what they may have missed
+  liveVersion: number;
 };
 
 export const ShopContext = createContext<ShopContextType | null>(null);
+
+const NO_PRODUCTS: Product[] = [];
+
+// The catalogue, loaded only by screens that show products (not on login, orders, mess...), and
+// shared through the query cache so several components on one screen make a single request.
+// shortcut: loads up to 500 products in one go; switch to server-side search and paging when the catalogue grows past that
+export const useProducts = () => {
+  const { lang } = useLanguage();
+  const query = useQuery({
+    queryKey: ["products"],
+    queryFn: async () => (await axiosInstance.get("/api/product/list", { params: { limit: 500 } })).data.products as Product[],
+    staleTime: 5 * 60 * 1000,
+  });
+  useEffect(() => {
+    // One toast however many components use the catalogue
+    if (query.isError) toast.error(getErrorMessage(query.error, translate(lang, "common.somethingWrong")), { toastId: "products-error" });
+  }, [query.isError, query.error, lang]);
+  return { products: query.data ?? NO_PRODUCTS, isLoading: query.isLoading };
+}
 
 const readStored = <T,>(key: string, fallback: T): T => {
   try {
@@ -77,12 +99,16 @@ const ShopContextProvider = ({ children }: { children: ReactNode }) => {
   const [token, setToken] = useState("");
   const [user, setUser] = useState<User | null>(null);
   const [socket, setSocket] = useState<Socket | null>(null);
+  const [liveVersion, setLiveVersion] = useState(0);
   const [sessionRestored, setSessionRestored] = useState(false);
   const [profileChecked, setProfileChecked] = useState(false);
   const navigate = useRouter();
   const queryClient = useQueryClient();
   const dialog = useDialog();
   const { lang, setLang } = useLanguage();
+  // Read by refreshUser, which must not change with the language (that would reconnect the socket)
+  const langRef = useRef(lang);
+  useEffect(() => { langRef.current = lang; }, [lang]);
 
   // Restore login, cart and guest location saved in this browser
   useEffect(() => {
@@ -111,11 +137,19 @@ const ShopContextProvider = ({ children }: { children: ReactNode }) => {
     localStorage.removeItem("token");
     setToken("");
     setUser(null);
-    queryClient.removeQueries({ queryKey: ["recipes"] });
+    // Mess, recipes and anything else cached belonged to this account
+    queryClient.clear();
+    window.dispatchEvent(new Event("auth:logout"));
   }, [queryClient]);
 
+  // Logging out on purpose also clears the cart and saved location: phones are often shared in a mess.
+  // (An expired session keeps them, so the same person can log back in and carry on.)
   const logout = useCallback(() => {
     clearSession();
+    localStorage.removeItem("cart.v2");
+    localStorage.removeItem("guestLocation");
+    setCart(null);
+    setGuestLocationState(null);
     navigate.push("/login");
   }, [clearSession, navigate]);
 
@@ -124,21 +158,32 @@ const ShopContextProvider = ({ children }: { children: ReactNode }) => {
     const onExpired = () => {
       clearSession();
       toast.info(translate(lang, "nav.sessionExpired"));
-      navigate.push("/login");
+      navigate.push(returnHref("/login"));
     };
     window.addEventListener("auth:expired", onExpired);
     return () => window.removeEventListener("auth:expired", onExpired);
   }, [clearSession, navigate, lang]);
 
+  // On a flaky connection the profile request can fail. Keep showing "loading" and retry instead of
+  // carrying on without a profile, which would treat a shopkeeper or rider as a plain customer.
   const refreshUser = useCallback(async () => {
-    try {
-      const res = await axiosInstance.get("/api/user/profile");
-      if (res.data.success) setUser(res.data.user);
-    } catch {
-      // 401s are handled by the interceptor; other errors keep the current state
-    } finally {
-      setProfileChecked(true);
+    for (let attempt = 0; ; attempt++) {
+      try {
+        const res = await axiosInstance.get("/api/user/profile");
+        if (res.data.success) setUser(res.data.user);
+        break;
+      } catch (err) {
+        // 401s are handled by the interceptor (it logs out)
+        const status = (err as { response?: { status?: number } }).response?.status;
+        if (status === 401 || attempt === 4) {
+          if (status !== 401) toast.error(translate(langRef.current, "common.connectionProblem"), { toastId: "profile-error" });
+          break;
+        }
+        // 1, 2, 4, 8 s apart, with jitter so many phones coming back online don't retry together
+        await new Promise(resolve => setTimeout(resolve, 1000 * 2 ** attempt * (0.5 + Math.random())));
+      }
     }
+    setProfileChecked(true);
   }, []);
 
   const login = useCallback((newToken: string, newUser: User) => {
@@ -157,24 +202,24 @@ const ShopContextProvider = ({ children }: { children: ReactNode }) => {
       setProfileChecked(false);
       refreshUser();
     });
-    const newSocket = io(backendUrl, { auth: { token } });
+    // WebSocket only: works across several API servers without sticky sessions, and skips the polling handshake on slow networks
+    const newSocket = io(backendUrl, { auth: { token }, transports: ["websocket"] });
     newSocket.on("connect_error", (err) => console.warn("Live updates unavailable:", err.message));
+    // Events sent while the phone was offline are lost, so screens reload after a reconnect. A random
+    // wait spreads the reloads: after a server restart every client reconnects at the same moment.
+    let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
+    newSocket.io.on("reconnect", () => {
+      clearTimeout(reconnectTimer);
+      reconnectTimer = setTimeout(() => setLiveVersion(v => v + 1), Math.random() * 5000);
+    });
     queueMicrotask(() => setSocket(newSocket));
     return () => {
+      clearTimeout(reconnectTimer);
       newSocket.disconnect();
     };
   }, [token, refreshUser]);
 
-  const { data: productsData, isLoading: isProductsLoading, isError: isProductsError, error: productsError } = useQuery({
-    queryKey: ["products"],
-    queryFn: async () => {
-      const response = await axiosInstance.get("/api/product/list", { params: { limit: 500 } });
-      return response.data.products as Product[];
-    },
-    staleTime: 60 * 1000,
-  });
-
-  const { data: categoriesData, isLoading: isCategoriesLoading } = useQuery({
+  const { data: categoriesData } = useQuery({
     queryKey: ["categories"],
     queryFn: async () => (await axiosInstance.get("/api/category/list")).data.categories as Category[],
     staleTime: 5 * 60 * 1000,
@@ -189,14 +234,9 @@ const ShopContextProvider = ({ children }: { children: ReactNode }) => {
     staleTime: Infinity,
   });
 
-  const products = useMemo(() => productsData || [], [productsData]);
   const categories = useMemo(() => categoriesData || [], [categoriesData]);
   const fees = feesData || { serviceFee: 0, pointValue: 0, maxPointsShare: 0 };
-  const isLoading = isProductsLoading || isCategoriesLoading;
 
-  useEffect(() => {
-    if (isProductsError && productsError) toast.error(getErrorMessage(productsError, translate(lang, "common.somethingWrong")));
-  }, [isProductsError, productsError, lang]);
 
   // Returns false if the user chose to keep their cart from another shop
   const addToCart = useCallback(async (shop: { _id: string; storeName: string }, productId: string, quantity: number, options?: { silent?: boolean }) => {
@@ -241,7 +281,7 @@ const ShopContextProvider = ({ children }: { children: ReactNode }) => {
     : guestLocation?.label || "";
 
   const value: ShopContextType = {
-    products, categories, isLoading, currency, fees,
+    categories, currency, fees, feesReady: Boolean(feesData),
     search, setSearch, showSearch, setShowSearch,
     cart, addToCart, setCartQuantity, replaceCart, clearCart, getCartCount,
     deliveryLocation, locationLabel, setGuestLocation,
@@ -253,6 +293,7 @@ const ShopContextProvider = ({ children }: { children: ReactNode }) => {
     authLoading: !sessionRestored || (!!token && !user && !profileChecked),
     login, logout, refreshUser, setUser,
     socket,
+    liveVersion,
   };
 
   return <ShopContext.Provider value={value}>{children}</ShopContext.Provider>;

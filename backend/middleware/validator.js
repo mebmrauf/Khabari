@@ -3,6 +3,7 @@ import { z } from 'zod';
 import {
     RECIPE_STATUSES, MEAL_TYPES, ORDER_STATUSES, PRODUCT_UNITS, PAYMENT_METHODS, SHOP_PROGRESS_STATUSES,
 } from '../config/constants.js';
+import { removeUploads } from './errorHandler.js';
 
 // Validates req.body against a zod schema and replaces it with the parsed (stripped, coerced) value
 export const validateRequest = (schema) => (req, res, next) => {
@@ -36,6 +37,7 @@ export const validateRequest = (schema) => (req, res, next) => {
         const fullPath = first.path.join('.');
         const lastPart = first.path[first.path.length - 1];
         const label = req.lang === 'bn' ? (labels[fullPath] || labels[lastPart] || labels[first.path[0]] || 'তথ্য') : field;
+        removeUploads(req);
         return res.status(400).json({
             success: false,
             message: field ? `${label}: ${localizedIssue(first)}` : localizedIssue(first),
@@ -144,20 +146,29 @@ export const changePasswordSchema = z.object({
 
 // --- Products & categories ---
 
-export const productSchema = z.object({
+const productShape = z.object({
     name: text(120, 'Name'),
-    nameBn: z.string().trim().max(120).default(''),
+    nameBn: z.string().trim().max(120),
     description: text(2000, 'Description'),
-    descriptionBn: z.string().trim().max(2000).default(''),
+    descriptionBn: z.string().trim().max(2000),
     price: z.coerce.number().positive("Typical price must be greater than 0"),
     unit: z.enum(PRODUCT_UNITS),
     category: text(60, 'Category'),
     subCategory: text(60, 'Sub-category'),
-    bestseller: boolField.default(false),
-    aliases: jsonField(z.array(z.string().trim().min(1).max(60)).max(20)).default([]),
+    bestseller: boolField,
+    aliases: jsonField(z.array(z.string().trim().min(1).max(60)).max(20)),
 });
 
-export const productUpdateSchema = productSchema.partial().extend({ id: objectId });
+// Defaults apply only when adding a product: an edit that leaves a field out must keep its current
+// value (Bangla name, aliases used for recipe matching, bestseller flag), not reset it.
+export const productSchema = productShape.extend({
+    nameBn: productShape.shape.nameBn.default(''),
+    descriptionBn: productShape.shape.descriptionBn.default(''),
+    bestseller: productShape.shape.bestseller.default(false),
+    aliases: productShape.shape.aliases.default([]),
+});
+
+export const productUpdateSchema = productShape.partial().extend({ id: objectId });
 
 export const idSchema = z.object({ id: objectId });
 
@@ -272,9 +283,13 @@ export const placeOrderSchema = z.object({
     paymentMethod: z.enum(PAYMENT_METHODS),
     usePoints: z.boolean().default(false),
     source: z.enum(['shop', 'grocery-list']).default('shop'),
+    // Idempotency key from the app (see placeOrder)
+    requestId: z.string().trim().min(8).max(64).optional(),
 });
 
 export const orderIdSchema = z.object({ orderId: objectId });
+
+export const userSuspendSchema = z.object({ id: objectId, suspended: z.boolean() });
 
 export const adminOrderStatusSchema = z.object({
     orderId: objectId,
@@ -388,6 +403,8 @@ export const khataEntrySchema = z.object({
     type: z.enum(['credit', 'payment']),
     amount: z.coerce.number().positive("Amount must be greater than 0").max(10_000_000),
     note: z.string().trim().max(200).default(''),
+    // Idempotency key from the app (see addKhataEntry)
+    requestId: z.string().trim().min(8).max(64).optional(),
 });
 
 // --- Mess ---

@@ -1,4 +1,5 @@
 import { translateText } from "../../shared/messages.mjs";
+import { enqueueEmail } from "./emailQueue.js";
 // Sends email through Resend's HTTPS API (port 443), so it works on hosts that block SMTP ports.
 
 const RESEND_URL = 'https://api.resend.com/emails';
@@ -23,11 +24,31 @@ const renderEmail = ({ heading, lines = [], highlight, action, lang = "en" }) =>
   <p style="font-size:12px;color:#9ca3af;margin-top:24px">${escapeHtml(translateText("You received this email because of your Khabari account.", lang))}</p>
 </div>`;
 
+// Hands one rendered message to Resend. Throws on failure, so the email queue can retry it.
+export const deliverEmail = async (message) => {
+    const response = await fetch(RESEND_URL, {
+        method: 'POST',
+        headers: {
+            Authorization: `Bearer ${getApiKey()}`,
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ from: process.env.EMAIL_FROM, ...message, to: [message.to] }),
+        signal: AbortSignal.timeout(10000),
+    });
+    if (!response.ok) {
+        const error = new Error(`Resend answered ${response.status}: ${await response.text()}`);
+        // 4xx other than 429 (rate limited) means the message itself is wrong; retrying won't help
+        error.permanent = response.status >= 400 && response.status < 500 && response.status !== 429;
+        throw error;
+    }
+};
+
 /**
- * Sends an email. Never throws: failures are logged so a mail outage doesn't break the request.
- * Returns true when the provider accepted the message.
+ * Sends an email: queued when Redis is set up (retried, paced), otherwise sent right away.
+ * Never throws: failures are logged so a mail outage doesn't break the request.
+ * Returns true when the message was queued or accepted by the provider.
  */
-export const sendEmail = async ({ to, subject, heading, lines, highlight, action, lang = 'en' }) => {
+export const sendEmail = async ({ to, subject, heading, lines, highlight, action, lang = 'en', urgent = false }) => {
     subject = translateText(subject, lang);
     heading = heading ? translateText(heading, lang) : heading;
     lines = lines?.map(line => translateText(line, lang));
@@ -42,26 +63,19 @@ export const sendEmail = async ({ to, subject, heading, lines, highlight, action
         return false;
     }
 
+    const message = {
+        to,
+        subject,
+        html: renderEmail({ heading: heading || subject, lines, highlight, action, lang }),
+        text: [heading || subject, ...(lines || []), highlight, action?.url].filter(Boolean).join('\n\n'),
+    };
     try {
-        const response = await fetch(RESEND_URL, {
-            method: 'POST',
-            headers: {
-                Authorization: `Bearer ${getApiKey()}`,
-                'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({
-                from: process.env.EMAIL_FROM,
-                to: [to],
-                subject,
-                html: renderEmail({ heading: heading || subject, lines, highlight, action, lang }),
-                text: [heading || subject, ...(lines || []), highlight, action?.url].filter(Boolean).join('\n\n'),
-            }),
-            signal: AbortSignal.timeout(10000),
-        });
-        if (!response.ok) {
-            console.error(`Email to ${to} failed: ${response.status} ${await response.text()}`);
-            return false;
-        }
+        if (await enqueueEmail(message, { urgent })) return true;
+    } catch (error) {
+        console.error('Email queue unavailable, sending directly:', error.message);
+    }
+    try {
+        await deliverEmail(message);
         return true;
     } catch (error) {
         console.error(`Email to ${to} failed:`, error.message);
@@ -77,6 +91,7 @@ export const emails = {
     verificationCode: (user, code) => sendEmail({
         to: user.email,
         lang: user.preferredLanguage,
+        urgent: true,
         subject: `${code} is your Khabari verification code`,
         heading: 'Verify your email',
         lines: [`Hi ${user.name}, use this code to verify your email address. It expires in 15 minutes.`],
@@ -85,6 +100,7 @@ export const emails = {
     passwordResetCode: (user, code) => sendEmail({
         to: user.email,
         lang: user.preferredLanguage,
+        urgent: true,
         subject: `${code} is your Khabari password reset code`,
         heading: 'Reset your password',
         lines: [`Hi ${user.name}, use this code to reset your password. It expires in 15 minutes.`, "If you didn't ask for this, you can ignore this email."],

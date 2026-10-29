@@ -2,8 +2,10 @@
 import LocationPicker from "./LocationPicker";
 import { useT } from "../i18n";
 import type { OrderAddress, User, LatLng } from "../types";
+import { latinDigits } from "../utils/format";
+import { cityNear } from "../utils/cities";
 
-export const EMPTY_ADDRESS: OrderAddress = { fullName: "", phone: "", street: "", area: "", city: "Dhaka", notes: "" };
+export const EMPTY_ADDRESS: OrderAddress = { fullName: "", phone: "", street: "", area: "", city: "", notes: "" };
 
 // Starts checkout from the profile: name, phone and saved address
 export const addressFromProfile = (user: User | null, fallbackLocation: LatLng | null): OrderAddress => ({
@@ -11,7 +13,7 @@ export const addressFromProfile = (user: User | null, fallbackLocation: LatLng |
   phone: user?.phone ? user.phone.replace(/^\+88/, "") : "",
   street: user?.address?.street || "",
   area: user?.address?.area || "",
-  city: user?.address?.city || "Dhaka",
+  city: user?.address?.city || cityNear(user?.address?.location || fallbackLocation),
   notes: user?.address?.notes || "",
   location: user?.address?.location || fallbackLocation || undefined,
 });
@@ -31,7 +33,7 @@ export default function AddressForm({ value, onChange }: { value: OrderAddress; 
   const optional = t("address.optional");
   const field = (key: keyof Omit<OrderAddress, "location">) => ({
     value: value[key] || "",
-    onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => onChange({ ...value, [key]: e.target.value }),
+    onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => onChange({ ...value, [key]: ["phone"].includes(key) ? latinDigits(e.target.value) : e.target.value }),
   });
 
   return (

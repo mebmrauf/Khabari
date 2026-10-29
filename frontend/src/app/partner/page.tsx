@@ -10,6 +10,9 @@ import PageHeader from "../../components/ui/PageHeader";
 import { ShoppingCart, NotebookPen, Bike, Wallet, CheckCircle2, Clock, AlertTriangle } from "lucide-react";
 import type { LatLng } from "../../types";
 import { useT } from "../../i18n";
+import { shrinkImage } from "../../utils/shrinkImage";
+import { latinDigits } from "../../utils/format";
+import { cityNear } from "../../utils/cities";
 
 type Application = {
   storeName: string;
@@ -43,7 +46,7 @@ export default function Partner() {
   const [photos, setPhotos] = useState<File[]>([]);
   const t = useT();
   const [form, setForm] = useState({
-    storeName: "", phone: "", street: "", area: "", city: "Dhaka", nidNumber: "", tradeLicense: "",
+    storeName: "", phone: "", street: "", area: "", city: "", nidNumber: "", tradeLicense: "",
     deliveryRadiusKm: "3", deliveryFee: "60", minOrder: "0", openTime: "08:00", closeTime: "22:00",
   });
 
@@ -78,7 +81,7 @@ export default function Partner() {
 
   const field = (key: keyof typeof form) => ({
     value: form[key],
-    onChange: (e: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, [key]: e.target.value }),
+    onChange: (e: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, [key]: ["phone", "nidNumber"].includes(key) ? latinDigits(e.target.value) : e.target.value }),
   });
 
   const submit = async (e: React.FormEvent) => {
@@ -135,12 +138,12 @@ export default function Partner() {
       ) : !token ? (
         <div className="text-center panel p-8">
           <p className="text-stone-700 mb-4">{t("partner.accountFirst")}</p>
-          <Link href="/login" className="btn-primary">{t("partner.signup")}</Link>
+          <Link href="/login?next=/partner" className="btn-primary">{t("partner.signup")}</Link>
         </div>
       ) : !user?.emailVerified ? (
         <div className="text-center panel p-8">
           <p className="text-stone-700 mb-4">{t("partner.verifyFirst")}</p>
-          <Link href="/verify-email" className="btn-primary">{t("partner.verify")}</Link>
+          <Link href="/verify-email?next=/partner" className="btn-primary">{t("partner.verify")}</Link>
         </div>
       ) : user.role !== "user" ? (
         <p className="text-center text-gray-500">{t("partner.ridersCant")}</p>
@@ -160,7 +163,7 @@ export default function Partner() {
             <Field label={t("partner.area")}><input maxLength={80} className="input-field" placeholder={t("partner.areaPlaceholder")} {...field("area")} /></Field>
             <Field label={t("partner.city")}><input required maxLength={60} className="input-field" {...field("city")} /></Field>
             <Field label={t("partner.map")} wide plain>
-              <LocationPicker value={location} onChange={setLocation} radiusKm={Number(form.deliveryRadiusKm) || undefined} />
+              <LocationPicker value={location} onChange={pin => { setLocation(pin); if (!form.city) setForm({ ...form, city: cityNear(pin) }); }} radiusKm={Number(form.deliveryRadiusKm) || undefined} />
             </Field>
           </div>
 
@@ -176,7 +179,7 @@ export default function Partner() {
             <Field label={t("partner.nid")}><input required inputMode="numeric" pattern="\d{10}|\d{13}|\d{17}" title={t("partner.nidTitle")} className="input-field" {...field("nidNumber")} /></Field>
             <Field label={t("partner.licence")}><input maxLength={40} className="input-field" {...field("tradeLicense")} /></Field>
             <Field label={t("partner.photos")} wide>
-              <input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={e => setPhotos(Array.from(e.target.files || []).slice(0, 3))} className="block w-full text-sm file:mr-3 file:btn-secondary file:!min-h-10 file:cursor-pointer" />
+              <input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={async e => setPhotos(await Promise.all(Array.from(e.target.files || []).slice(0, 3).map(shrinkImage)))} className="block w-full text-sm file:mr-3 file:btn-secondary file:!min-h-10 file:cursor-pointer" />
               <p className="field-hint">{t("partner.photosHint")}</p>
             </Field>
           </div>

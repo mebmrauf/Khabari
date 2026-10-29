@@ -6,6 +6,8 @@ import axiosInstance from "../../utils/axiosInstance";
 import { getErrorMessage } from "../../utils/errors";
 import { MailCheck } from "lucide-react";
 import { useT } from "../../i18n";
+import { nextPath, returnHref } from "../../utils/next";
+import { latinDigits } from "../../utils/format";
 
 export default function VerifyEmail() {
   const { user, token, authLoading, navigate, setUser } = useContext(ShopContext)!;
@@ -16,8 +18,8 @@ export default function VerifyEmail() {
 
   useEffect(() => {
     if (authLoading) return;
-    if (!token) navigate.push("/login");
-    else if (user?.emailVerified) navigate.push("/");
+    if (!token) navigate.push(returnHref("/login"));
+    else if (user?.emailVerified) navigate.push(nextPath());
   }, [authLoading, token, user, navigate]);
 
   // A new code can be requested once a minute
@@ -34,7 +36,7 @@ export default function VerifyEmail() {
       const res = await axiosInstance.post("/api/user/verify-email", { code });
       setUser(res.data.user);
       toast.success(t("verify.done"));
-      navigate.push("/");
+      navigate.push(nextPath());
     } catch (err) {
       toast.error(getErrorMessage(err, t("verify.failed")));
     } finally {
@@ -66,7 +68,7 @@ export default function VerifyEmail() {
         <input
           id="code"
           value={code}
-          onChange={e => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+          onChange={e => setCode(latinDigits(e.target.value).replace(/\D/g, "").slice(0, 6))}
           inputMode="numeric"
           autoComplete="one-time-code"
           placeholder="000000"
@@ -78,7 +80,7 @@ export default function VerifyEmail() {
         </button>
         <p className="text-gray-500">
           {t("verify.noCode")}{" "}
-          <button type="button" onClick={resend} disabled={cooldown > 0} className="font-semibold text-orange-700 hover:underline disabled:text-gray-400 disabled:no-underline">
+          <button type="button" onClick={resend} disabled={cooldown > 0} className="font-semibold text-orange-700 hover:underline disabled:text-gray-500 disabled:no-underline">
             {cooldown > 0 ? t("verify.resendIn", { s: cooldown }) : t("verify.resend")}
           </button>
         </p>

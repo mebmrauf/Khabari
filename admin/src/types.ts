@@ -59,4 +59,7 @@ export type Category = {
 export const formatAddress = (address: Partial<OrderAddress> | undefined) =>
   address ? [address.street, address.area, address.city].filter(Boolean).join(", ") : "";
 
-export const money = (amount: number) => `৳${Number.isInteger(amount) ? amount : amount.toFixed(2)}`;
+// Lakh grouping, as written in Bangladesh: ৳1,25,000.50
+const whole = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 });
+const paisa = new Intl.NumberFormat("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+export const money = (amount: number) => `৳${(Number.isInteger(amount) ? whole : paisa).format(amount)}`;
