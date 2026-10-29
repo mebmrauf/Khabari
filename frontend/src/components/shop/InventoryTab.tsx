@@ -3,8 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "react-toastify";
 import axiosInstance from "../../utils/axiosInstance";
 import { getErrorMessage } from "../../utils/errors";
-import { money } from "../../utils/format";
-import { useCatalogue, useT } from "../../i18n";
+import { useCatalogue, useT, useMoney } from "../../i18n";
 import { useDialog } from "../ui/DialogProvider";
 import { Check, Search } from "lucide-react";
 import type { Product } from "../../types";
@@ -14,6 +13,7 @@ import { sizedImage } from "../ui/SafeImage";
 type Row = { productId: string; price: string; inStock: boolean };
 
 export default function InventoryTab({ store, onChange }: { store: MyShop; onChange: () => void }) {
+  const money = useMoney();
   const t = useT();
   const catalogue = useCatalogue();
   const dialog = useDialog();

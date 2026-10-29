@@ -5,9 +5,9 @@ import axiosInstance from "../../utils/axiosInstance";
 import { toast } from "react-toastify";
 import Link from "next/link";
 import { getErrorMessage } from "../../utils/errors";
-import { Eye, EyeOff } from "lucide-react";
 import { useT } from "../../i18n";
 import { nextPath, returnHref } from "../../utils/next";
+import PasswordInput from "../../components/ui/PasswordInput";
 import { latinDigits } from "../../utils/format";
 
 export default function Login() {
@@ -18,7 +18,6 @@ export default function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
-  const [showPw, setShowPw] = useState(false);
   const t = useT();
 
   // Already logged in when arriving here: go back. (After submitting, handleSubmit decides where to go.)
@@ -57,7 +56,6 @@ export default function Login() {
 
   const switchMode = (next: "login" | "signup") => {
     setMode(next);
-    setShowPw(false);
   };
 
   return (
@@ -107,26 +105,15 @@ export default function Login() {
               <label htmlFor="password" className="field-label">{t("auth.password")}</label>
               {mode === "login" && <Link href="/forgot-password" className="text-sm font-semibold text-orange-700 hover:underline mb-1.5">{t("auth.forgot")}</Link>}
             </div>
-            <div className="relative">
-              <input
-                id="password"
-                type={showPw ? "text" : "password"}
-                value={password}
-                onChange={e => setPassword(e.target.value)}
-                required
-                minLength={mode === "signup" ? 8 : undefined}
-                autoComplete={mode === "signup" ? "new-password" : "current-password"}
-                className="input-field !pr-12"
-              />
-              <button
-                type="button"
-                onClick={() => setShowPw(!showPw)}
-                className="absolute right-1.5 top-1/2 -translate-y-1/2 p-2 rounded-lg text-gray-500 hover:text-stone-800 hover:bg-stone-100"
-                aria-label={showPw ? t("auth.hidePassword") : t("auth.showPassword")}
-              >
-                {showPw ? <EyeOff className="w-5 h-5" aria-hidden /> : <Eye className="w-5 h-5" aria-hidden />}
-              </button>
-            </div>
+            <PasswordInput
+              key={mode}
+              id="password"
+              value={password}
+              onChange={e => setPassword(e.target.value)}
+              required
+              minLength={mode === "signup" ? 8 : undefined}
+              autoComplete={mode === "signup" ? "new-password" : "current-password"}
+            />
             {mode === "signup" && <p className="field-hint">{t("auth.min8")}</p>}
           </div>
 

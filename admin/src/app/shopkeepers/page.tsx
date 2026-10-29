@@ -28,6 +28,8 @@ type Store = {
   openTime: string;
   closeTime: string;
   rating: number;
+  verified?: boolean;
+  usualDeliveryMinutes?: number | null;
   inventoryCount: number;
   riders: string[];
   shopkeeper?: { name: string; email: string; phone?: string; emailVerified: boolean } | null;
@@ -70,6 +72,13 @@ export default function Shops() {
       queryClient.invalidateQueries({ queryKey: ["adminStores"] });
       queryClient.invalidateQueries({ queryKey: ["dashboardStats"] });
     },
+    onError: (err) => toast.error(getErrorMessage(err)),
+  });
+
+  // "Verified shop" badge, after someone from Khabari has visited the shop
+  const verify = useMutation({
+    mutationFn: async (body: { id: string; verified: boolean }) => (await axiosInstance.put("/api/admin/store/verify", body)).data,
+    onSuccess: (data) => { toast.success(data.message); queryClient.invalidateQueries({ queryKey: ["adminStores"] }); },
     onError: (err) => toast.error(getErrorMessage(err)),
   });
 
@@ -141,6 +150,13 @@ export default function Shops() {
                     <button disabled={decide.isPending} onClick={() => withReason(store._id, "reject", "Why is this application rejected? (sent to the applicant)")} className="flex-1 bg-red-100 text-red-700 py-2 rounded-xl font-bold disabled:opacity-50"> {t("Reject")} </button>
                   </>
                 )}
+                {store.status === "Active" && (
+                  <button disabled={verify.isPending} onClick={() => verify.mutate({ id: store._id, verified: !store.verified })}
+                    className={`px-4 py-2 rounded-xl text-sm font-bold disabled:opacity-50 ${store.verified ? "bg-blue-100 text-blue-700" : "bg-white border text-gray-700"}`}>
+                    {store.verified ? t("Verified · remove badge") : t("Mark verified (after a visit)")}
+                  </button>
+                )}
+                {store.status === "Active" && store.usualDeliveryMinutes ? <span className="text-sm text-gray-600 self-center">{t("Usually delivers in")} ~{store.usualDeliveryMinutes} {t("min")}</span> : null}
                 {store.status === "Active" && (
                   <button disabled={decide.isPending} onClick={() => withReason(store._id, "suspend", "Reason for suspending (optional, sent to the shopkeeper)")} className="px-4 py-2 rounded-xl text-sm font-bold bg-red-50 text-red-600 disabled:opacity-50"> {t("Suspend")} </button>
                 )}

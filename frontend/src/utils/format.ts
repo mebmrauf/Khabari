@@ -35,3 +35,7 @@ export const formatQuantity = (quantity: number, unit: ProductUnit) => `${format
 const whole = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 });
 const paisa = new Intl.NumberFormat("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 export const money = (amount: number) => `৳${(Number.isInteger(amount) ? whole : paisa).format(amount)}`;
+
+// Bangla screens show Bangla digits (৳১,২৫,০০০), as bKash and newspapers do. Inputs accept both (latinDigits).
+const BANGLA_DIGITS = "০১২৩৪৫৬৭৮৯";
+export const banglaDigits = (text: string) => text.replace(/[0-9]/g, d => BANGLA_DIGITS[Number(d)]);

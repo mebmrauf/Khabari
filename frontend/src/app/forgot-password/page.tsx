@@ -7,6 +7,7 @@ import axiosInstance from "../../utils/axiosInstance";
 import { getErrorMessage } from "../../utils/errors";
 import { KeyRound } from "lucide-react";
 import { useT } from "../../i18n";
+import PasswordInput from "../../components/ui/PasswordInput";
 import { latinDigits } from "../../utils/format";
 
 export default function ForgotPassword() {
@@ -80,7 +81,7 @@ export default function ForgotPassword() {
             />
             <label className="block">
               <span className="field-label">{t("reset.newPassword")}</span>
-              <input type="password" required minLength={8} value={newPassword} onChange={e => setNewPassword(e.target.value)} className="input-field" autoComplete="new-password" />
+              <PasswordInput required minLength={8} value={newPassword} onChange={e => setNewPassword(e.target.value)} autoComplete="new-password" />
               <span className="field-hint block">{t("auth.min8")}</span>
             </label>
             <button type="submit" disabled={loading || code.length !== 6} className="btn-primary btn-lg btn-block">{loading ? t("reset.saving") : t("reset.set")}</button>
