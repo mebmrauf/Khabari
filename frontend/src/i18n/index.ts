@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useLanguage, type Lang } from "../context/LanguageContext";
-import { formatNumber } from "../utils/format";
+import { formatNumber, money, banglaDigits } from "../utils/format";
 import * as nav from "./nav";
 import * as shopkeeper from "./shopkeeper";
 import * as mess from "./mess";
@@ -30,7 +30,11 @@ type Params = Record<string, string | number>;
 
 export const translate = (lang: Lang, key: TranslationKey, params?: Params) => {
   const text: string = (lang === "bn" ? bn[key] : en[key]) ?? en[key] ?? key;
-  return params ? text.replace(/\{(\w+)\}/g, (_, name) => String(params[name] ?? "")) : text;
+  // Numbers inside Bangla text use Bangla digits; values that are already text (an order number) are left alone
+  return params ? text.replace(/\{(\w+)\}/g, (_, name) => {
+    const value = params[name];
+    return typeof value === "number" && lang === "bn" ? banglaDigits(formatNumber(value)) : String(value ?? "");
+  }) : text;
 };
 
 export const useT = () => {
@@ -39,6 +43,12 @@ export const useT = () => {
 };
 
 export const useLang = () => useLanguage().lang;
+
+// ৳1,25,000 in English, ৳১,২৫,০০০ in Bangla
+export const useMoney = () => {
+  const lang = useLang();
+  return useCallback((amount: number) => (lang === "bn" ? banglaDigits(money(amount)) : money(amount)), [lang]);
+};
 
 // The current translator for callbacks and effects that shouldn't re-run when the language changes
 export const useTranslatorRef = () => {
@@ -49,7 +59,7 @@ export const useTranslatorRef = () => {
 };
 
 // Bangla month and day names with the same 0-9 digits used for prices, phone numbers and codes
-const locale = (lang: Lang) => (lang === "bn" ? "bn-BD-u-nu-latn" : "en-GB");
+const locale = (lang: Lang) => (lang === "bn" ? "bn-BD" : "en-GB");
 
 // Dates in the reader's language: "22 Oct 2026" or "২২ অক্টো, ২০২৬"
 export const formatDate = (lang: Lang, date: string | number | Date, options: Intl.DateTimeFormatOptions = { day: "numeric", month: "short", year: "numeric" }) =>
@@ -67,7 +77,7 @@ export const useCatalogue = () => {
     const unit = (value: string) => (UNITS as readonly string[]).includes(value) ? t(`unit.${value}` as TranslationKey) : value;
     return {
       unit,
-      qty: (quantity: number, value: string) => `${formatNumber(quantity)} ${unit(value)}`,
+      qty: (quantity: number, value: string) => `${lang === "bn" ? banglaDigits(formatNumber(quantity)) : formatNumber(quantity)} ${unit(value)}`,
       name: (item: { name: string; nameBn?: string }) => (lang === "bn" && item.nameBn) || item.name,
     };
   }, [lang, t]);

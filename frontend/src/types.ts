@@ -44,6 +44,9 @@ export type Product = {
   // Present when listed for a specific shop
   shopPrice?: number;
   inStock?: boolean;
+  // The shop's price before its last change, when that was within 30 days
+  previousPrice?: number;
+  priceChangedAt?: string;
 };
 
 export type Category = {
@@ -70,6 +73,9 @@ export type Shop = {
   photos: string[];
   rating: number;
   reviewCount: number;
+  // Median minutes from order to door over the last 30 deliveries (null until there are 5)
+  usualDeliveryMinutes?: number | null;
+  verified?: boolean;
   distanceKm?: number;
   productCount?: number;
   deliversHere?: boolean;
@@ -139,6 +145,7 @@ export type OrderItem = {
   // Set once the shop changed the item (real weight or a replacement)
   orderedQuantity?: number;
   replacedFrom?: string;
+  ifMissing?: IfMissing;
 };
 
 export type IfMissing = "call" | "similar" | "remove";
@@ -170,6 +177,10 @@ export type Order = {
   statusHistory: { status: OrderStatus; at: string; note: string }[];
   shopNote: string;
   ifMissing?: IfMissing;
+  wantsPhoto?: boolean;
+  packingPhotos?: string[];
+  // Only in the customer's own orders
+  deliveryCode?: string;
   paymentMethod: "COD" | "Online";
   paymentStatus: PaymentStatus;
   refundDue: number;

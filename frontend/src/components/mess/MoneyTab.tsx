@@ -6,8 +6,7 @@ import { ShoppingBasket, Receipt, Wallet, Trash2, PackageCheck, Plus } from "luc
 import { ShopContext } from "../../context/ShopContext";
 import axiosInstance from "../../utils/axiosInstance";
 import { getErrorMessage } from "../../utils/errors";
-import { money } from "../../utils/format";
-import { useT, useLang, formatDate } from "../../i18n";
+import { useT, useLang, formatDate, useMoney } from "../../i18n";
 import Modal from "../ui/Modal";
 import { useDialog } from "../ui/DialogProvider";
 import { dayKey, parseDayKey, type EntryKind, type MonthData } from "./types";
@@ -17,6 +16,7 @@ const KIND_ICON = { bazar: ShoppingBasket, shared: Receipt, deposit: Wallet };
 type ImportableOrder = { _id: string; storeName: string; amount: number; itemCount: number; deliveredAt: string };
 
 export default function MoneyTab({ data, month, onChange }: { data: MonthData; month: string; onChange: () => void }) {
+  const money = useMoney();
   const t = useT();
   const lang = useLang();
   const dialog = useDialog();
@@ -164,6 +164,7 @@ export default function MoneyTab({ data, month, onChange }: { data: MonthData; m
 }
 
 function OrdersModal({ onClose, onAdded }: { onClose: () => void; onAdded: () => void }) {
+  const money = useMoney();
   const t = useT();
   const lang = useLang();
   const [adding, setAdding] = useState<string | null>(null);

@@ -1,7 +1,6 @@
 "use client";
 import { AlertTriangle, CalendarDays } from "lucide-react";
-import { money } from "../../utils/format";
-import { useT } from "../../i18n";
+import { useT, useMoney } from "../../i18n";
 import EmptyState from "../ui/EmptyState";
 import { formatMeals, type MonthData } from "./types";
 
@@ -14,6 +13,7 @@ const Stat = ({ label, value, hint }: { label: string; value: string; hint?: str
 );
 
 export default function SummaryTab({ data, onOpenMeals }: { data: MonthData; onOpenMeals: () => void }) {
+  const money = useMoney();
   const t = useT();
   const { summary, mess } = data;
   const me = summary.members.find(m => m.memberId === mess.me.memberId);

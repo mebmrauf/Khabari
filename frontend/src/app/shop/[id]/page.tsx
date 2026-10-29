@@ -5,15 +5,18 @@ import Link from "next/link";
 import { MapPin, Search, Store, Truck, ShoppingCart, ArrowRight, AlertTriangle, Plus, Star } from "lucide-react";
 import { ShopContext } from "../../../context/ShopContext";
 import axiosInstance from "../../../utils/axiosInstance";
-import { defaultQuantity, money } from "../../../utils/format";
-import { ShopStatus, Rating } from "../../../components/ShopCard";
+import { defaultQuantity } from "../../../utils/format";
+import { ShopStatus, Rating, ShopBadges } from "../../../components/ShopCard";
 import QuantityInput from "../../../components/QuantityInput";
 import SafeImage from "../../../components/ui/SafeImage";
 import EmptyState from "../../../components/ui/EmptyState";
 import type { Product, Shop } from "../../../types";
-import { useT, useCatalogue } from "../../../i18n";
+import { useT, useCatalogue, useMoney, useDates } from "../../../i18n";
+
+const PAGE = 30;
 
 export default function Storefront() {
+  const money = useMoney();
   const { id } = useParams<{ id: string }>();
   const { deliveryLocation, addToCart, setCartQuantity, cart, categories } = useContext(ShopContext)!;
   const [shop, setShop] = useState<Shop | null>(null);
@@ -21,8 +24,11 @@ export default function Storefront() {
   const [notFound, setNotFound] = useState(false);
   const [category, setCategory] = useState("");
   const [query, setQuery] = useState("");
+  // Products are drawn 30 at a time: fewer images and buttons for a cheap phone to handle
+  const [shown, setShown] = useState(PAGE);
   const t = useT();
   const catalogue = useCatalogue();
+  const dates = useDates();
 
   useEffect(() => {
     axiosInstance.get(`/api/stores/${id}`, { params: deliveryLocation || {} })
@@ -68,6 +74,7 @@ export default function Storefront() {
             </p>
             <div className="flex flex-wrap items-center gap-2">
               <ShopStatus shop={shop} />
+              <ShopBadges shop={shop} />
               <span className="badge badge-gray"><Truck className="w-3.5 h-3.5" aria-hidden />{t("store.delivery", { fee: money(shop.deliveryFee) })}</span>
               {shop.minOrder > 0 && <span className="badge badge-gray">{t("store.minOrder", { amount: money(shop.minOrder) })}</span>}
             </div>
@@ -88,7 +95,7 @@ export default function Storefront() {
         <label className="relative block max-w-md">
           <span className="sr-only">{t("store.search")}</span>
           <Search className="w-5 h-5 text-gray-500 absolute left-3 top-1/2 -translate-y-1/2" aria-hidden />
-          <input className="input-field !pl-10" placeholder={t("store.search")} value={query} onChange={e => setQuery(e.target.value)} />
+          <input className="input-field !pl-10" placeholder={t("store.search")} value={query} onChange={e => { setQuery(e.target.value); setShown(PAGE); }} />
         </label>
         {shopCategories.length > 1 && (
           <div className="flex gap-2 overflow-x-auto scroll-chips pb-1 -mx-4 px-4 sm:mx-0 sm:px-0" role="group" aria-label={t("store.categories")}>
@@ -96,7 +103,7 @@ export default function Storefront() {
               <button
                 key={c._id}
                 aria-pressed={category === c.value}
-                onClick={() => setCategory(c.value)}
+                onClick={() => { setCategory(c.value); setShown(PAGE); }}
                 className={`btn-sm whitespace-nowrap rounded-full border px-4 font-semibold ${category === c.value ? "bg-orange-600 border-orange-600 text-white" : "bg-white border-stone-300 text-stone-700 hover:border-orange-300"}`}
               >
                 {catalogue.name(c)}
@@ -113,7 +120,7 @@ export default function Storefront() {
         <EmptyState icon={Search} title={products.length === 0 ? t("store.noProducts") : t("store.noMatch")} description={products.length === 0 ? t("store.noProductsText") : t("store.noMatchText")} />
       ) : (
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 sm:gap-4 mt-2">
-          {visible.map(p => {
+          {visible.slice(0, shown).map(p => {
             const inCart = cartHere?.items[p._id];
             return (
               <div key={p._id} className="card flex flex-col">
@@ -127,6 +134,11 @@ export default function Storefront() {
                     <span className="text-lg font-bold text-stone-900">{money(p.shopPrice ?? p.price)}</span>
                     <span className="text-sm text-gray-500"> / {catalogue.unit(p.unit)}</span>
                   </p>
+                  {p.previousPrice !== undefined && p.priceChangedAt && (
+                    <p className={`text-xs ${p.previousPrice < (p.shopPrice ?? 0) ? "text-red-700" : "text-green-700"}`}>
+                      {t("store.priceWas", { price: money(p.previousPrice), date: dates.date(p.priceChangedAt, { day: "numeric", month: "short" }) })}
+                    </p>
+                  )}
                   <div className="mt-auto pt-2">
                     {!p.inStock ? (
                       <p className="text-sm font-semibold text-gray-500 py-2.5">{t("store.outOfStock")}</p>
@@ -148,6 +160,9 @@ export default function Storefront() {
             );
           })}
         </div>
+      )}
+      {products && visible.length > shown && (
+        <button onClick={() => setShown(shown + PAGE)} className="btn-secondary btn-block mt-4">{t("store.showMore", { count: visible.length - shown })}</button>
       )}
 
       {/* Reviews */}
