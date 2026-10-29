@@ -136,6 +136,21 @@ export type OrderItem = {
   price: number;
   lineTotal: number;
   unavailable: boolean;
+  // Set once the shop changed the item (real weight or a replacement)
+  orderedQuantity?: number;
+  replacedFrom?: string;
+};
+
+export type IfMissing = "call" | "similar" | "remove";
+export type ComplaintReason = "missing" | "damaged" | "wrong" | "quality" | "other";
+export type Complaint = {
+  _id: string;
+  reason: ComplaintReason;
+  status: "Open" | "Shop replied" | "Resolved" | "Rejected";
+  shopReply: string;
+  adminNote: string;
+  refundAmount: number;
+  createdAt: string;
 };
 
 export type Order = {
@@ -154,12 +169,15 @@ export type Order = {
   status: OrderStatus;
   statusHistory: { status: OrderStatus; at: string; note: string }[];
   shopNote: string;
+  ifMissing?: IfMissing;
   paymentMethod: "COD" | "Online";
   paymentStatus: PaymentStatus;
   refundDue: number;
   refundRef?: string;
   rider?: { _id: string; name: string; phone?: string } | null;
   cashSettled?: boolean;
+  deliveredAt?: string;
+  complaint?: Complaint | null;
   createdAt: string;
 };
 
