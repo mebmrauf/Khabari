@@ -155,9 +155,14 @@ All routes are under `/api`. Authenticated routes expect the login token in a `t
 
 ## Deploying
 
-- **The backend imports `shared/`** (translations), so deploy from the repository root, not from `backend/` alone. On Render or Railway: root directory = repo root, build `npm install --prefix backend`, start `npm start --prefix backend`. Same for the worker (`npm run worker --prefix backend`).
-- The customer site and admin panel are separate Next.js apps (`frontend/`, `admin/`); they also read `shared/`, so build them from the repo root too (`npm run build --prefix frontend`).
-- Before going live, follow the production checklist in `backend/.env.example`: `NODE_ENV=production`, a new `JWT_SECRET` (and optionally `ADMIN_JWT_SECRET`), `ADMIN_PASSWORD` as a bcrypt hash, real `CORS_ORIGINS` / `FRONTEND_URL` / `BACKEND_URL`, `TRUST_PROXY=1` behind a proxy, `REDIS_URL` for more than one API server, and `NEXT_PUBLIC_MAP_TILE_URL` for a commercial map tile provider.
+Free setup for testing: the API on **Render** (it keeps live connections and background jobs running), the customer site and admin panel on **Vercel**, MongoDB Atlas and Render Key Value (Redis) as today. Moving to paid plans later is a plan change in each dashboard, nothing in the code.
+
+1. **API on Render.** Dashboard → New → Blueprint → this repository; `render.yaml` creates `khabari-api` in Singapore (the same region as your Key Value). Fill in the values it asks for (MongoDB, Redis internal URL, Cloudinary, Resend, SSLCommerz sandbox, VAPID keys, `ADMIN_EMAIL`). `ADMIN_PASSWORD` must be a bcrypt hash in production: `node -e "console.log(require('bcrypt').hashSync('your-password', 10))"` run inside `backend/`. In MongoDB Atlas → Network Access, allow `0.0.0.0/0` (free Render has no fixed IP).
+2. **Customer site on Vercel.** New Project → this repository → Root Directory `frontend` (keep "Include files outside the root directory" on: it reads `shared/`). Environment variable `NEXT_PUBLIC_BACKEND_URL` = the Render URL. Deploy.
+3. **Admin panel on Vercel.** Same again with Root Directory `admin` and the same `NEXT_PUBLIC_BACKEND_URL`.
+4. **Connect them.** On Render set `CORS_ORIGINS` to both Vercel URLs (comma-separated), `FRONTEND_URL` to the customer site and `BACKEND_URL` to the Render URL, then redeploy. SSLCommerz callbacks and the payment notification (IPN) now reach the API.
+
+The free Render API sleeps after 15 minutes without requests and takes about a minute to wake, so the first request after a quiet spell is slow and timed jobs (refund checks, unpaid-order expiry) pause while it sleeps. Vercel's free Hobby plan is for non-commercial use: move the two sites to Pro before taking real orders.
 
 ## Not included yet
 
