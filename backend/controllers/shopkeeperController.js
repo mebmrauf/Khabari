@@ -12,7 +12,7 @@ import { emails, orderRef } from "../utils/mailer.js";
 import { publicStore } from "../utils/shops.js";
 import { getPagination, paginationMeta } from "../utils/paginate.js";
 import {
-    round2, pushStatus, recalculateTotals, releaseOrderFunds, notifyCustomer, markDelivered,
+    round2, pushStatus, recalculateTotals, releaseOrderFunds, returnPoints, notifyCustomer, markDelivered,
 } from "../utils/orders.js";
 import { CLOSED_ORDER_STATUSES } from "../config/constants.js";
 
@@ -206,10 +206,11 @@ const acceptOrder = asyncHandler(async (req, res) => {
     order.items.forEach(item => { item.unavailable = unavailable.has(item.product.toString()); });
     if (order.items.every(i => i.unavailable)) throw new HttpError(400, "If you can't supply any item, reject the order instead");
 
-    await recalculateTotals(order);
+    const freedPoints = recalculateTotals(order);
     order.shopNote = req.body.note;
     pushStatus(order, 'Accepted', req.body.note);
     await order.save();
+    await returnPoints(order.user, freedPoints);
 
     const missing = order.items.filter(i => i.unavailable).map(i => i.name);
     await notifyCustomer(req, order,
@@ -224,10 +225,11 @@ const rejectOrder = asyncHandler(async (req, res) => {
     const order = await loadShopOrder(store, req.body.orderId);
     if (order.status !== 'Pending') throw new HttpError(400, "Only new orders can be rejected");
 
-    await releaseOrderFunds(order);
+    const points = releaseOrderFunds(order);
     pushStatus(order, 'Rejected', req.body.reason);
     order.shopNote = req.body.reason;
     await order.save();
+    await returnPoints(order.user, points);
     await notifyCustomer(req, order, `${store.storeName} couldn't take your order ${orderRef(order)}: ${req.body.reason}`, { email: true });
     res.json({ success: true, message: "Order rejected", order });
 });

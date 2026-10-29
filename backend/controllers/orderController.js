@@ -9,12 +9,12 @@ import { isOpenNow, deliversTo } from "../utils/shops.js";
 import { orderRef } from "../utils/mailer.js";
 import { notify } from "../utils/notify.js";
 import {
-    round2, pushStatus, releaseOrderFunds, notifyShopOfNewOrder, notifyCustomer, markDelivered,
+    round2, pushStatus, releaseOrderFunds, returnPoints, notifyShopOfNewOrder, notifyCustomer, markDelivered,
 } from "../utils/orders.js";
 import {
     SERVICE_FEE, POINTS, WHOLE_NUMBER_UNITS, CUSTOMER_CANCELLABLE_STATUSES,
 } from "../config/constants.js";
-import { initiateRefund, isPaymentConfigured } from "./paymentController.js";
+import { initiateRefund, isRefundAccepted, isPaymentConfigured } from "./paymentController.js";
 
 const CUSTOMER_POPULATE = [
     { path: 'store', select: 'storeName phone address' },
@@ -129,9 +129,10 @@ const cancelOrder = asyncHandler(async (req, res) => {
     }
 
     const shopKnew = order.paymentMethod === 'COD' || order.paymentStatus === 'Paid';
-    await releaseOrderFunds(order);
+    const points = releaseOrderFunds(order);
     pushStatus(order, 'Cancelled', 'Cancelled by customer');
     await order.save();
+    await returnPoints(order.user, points);
 
     if (shopKnew) {
         const store = await storeModel.findById(order.store).select('shopkeeper');
@@ -169,9 +170,10 @@ const adminUpdateStatus = asyncHandler(async (req, res) => {
     if (status === 'Delivered') {
         await markDelivered(req, order);
     } else {
-        if (['Cancelled', 'Rejected'].includes(status)) await releaseOrderFunds(order);
+        const points = ['Cancelled', 'Rejected'].includes(status) ? releaseOrderFunds(order) : 0;
         pushStatus(order, status, 'Updated by admin');
         await order.save();
+        await returnPoints(order.user, points);
         await notifyCustomer(req, order, `Your order ${orderRef(order)} is now: ${status}`, { email: true });
     }
     res.json({ success: true, message: "Status updated", order });
@@ -179,33 +181,54 @@ const adminUpdateStatus = asyncHandler(async (req, res) => {
 
 // Admin processes a refund (initiating gateway refund if paid online via SSLCommerz, or recording it)
 const markRefunded = asyncHandler(async (req, res) => {
-    const order = await orderModel.findOne({ _id: req.body.orderId, refundDue: { $gt: 0 } });
-    if (!order) throw new HttpError(400, "This order has no refund due");
+    const found = await orderModel.findOne({ _id: req.body.orderId, refundDue: { $gt: 0 } });
+    if (!found) throw new HttpError(400, "This order has no refund due");
 
-    const amount = order.refundDue;
+    const amount = found.refundDue;
+    const refundTransId = found.refundTransId || `r${found._id.toString().slice(-16)}${Date.now().toString(36)}`;
+
+    // Claim the refund atomically, so a double click or a second admin can't send the money twice
+    const order = await orderModel.findOneAndUpdate(
+        { _id: found._id, refundDue: amount, __v: found.__v },
+        { $set: { refundDue: 0, refundTransId }, $inc: { __v: 1 } },
+        { new: true },
+    );
+    if (!order) throw new HttpError(409, "This refund is already being processed");
+    const giveBack = (set) => orderModel.updateOne({ _id: order._id }, { $inc: { refundDue: amount, __v: 1 }, $set: set });
+
+    const done = { refundTransId: '' };
     let gatewayResult = null;
 
     // If order was paid online with bank transaction id, execute automated gateway refund
     if (order.paymentMethod === 'Online' && order.bankTranId && isPaymentConfigured()) {
-        const result = await initiateRefund({
-            bankTranId: order.bankTranId,
-            amount,
-            remarks: req.body.remarks || `Refund for order ${orderRef(order)}`,
-            orderId: order._id.toString(),
-        });
-        if (result.status === 'failed' || result.APIConnect === 'FAILED') {
-            throw new HttpError(502, `Gateway refund failed: ${result.errorReason || result.failedreason || 'Gateway rejected refund'}`);
+        let result;
+        try {
+            result = await initiateRefund({
+                bankTranId: order.bankTranId,
+                amount,
+                remarks: req.body.remarks || `Refund for order ${orderRef(order)}`,
+                refundTransId,
+            });
+        } catch (error) {
+            // Outcome unknown: keep refundTransId so a retry can't create a second refund
+            await giveBack({ refundRemarks: 'The gateway did not answer. Check the SSLCommerz panel before retrying.' });
+            throw error;
         }
-        order.refundRef = result.refund_ref_id || result.trans_id || '';
-        order.refundRemarks = req.body.remarks || 'Automated SSLCommerz refund';
+        if (!isRefundAccepted(result)) {
+            await giveBack({ refundTransId: '' });
+            throw new HttpError(502, `Gateway refund failed: ${result.errorReason || result.failedreason || result.APIConnect || 'Gateway rejected refund'}`);
+        }
+        done.refundRef = result.refund_ref_id || result.trans_id || '';
+        done.refundRemarks = req.body.remarks || 'Automated SSLCommerz refund';
         gatewayResult = result;
     }
 
-    order.refundDue = 0;
-    if (order.paymentStatus === 'Refund Due') order.paymentStatus = 'Refunded';
-    await order.save();
-    await notifyCustomer(req, order, `৳${amount} for order ${orderRef(order)} has been refunded.`, { email: true });
-    res.json({ success: true, message: gatewayResult ? "Refund initiated with payment gateway" : "Refund recorded", order, gateway: gatewayResult });
+    // Money has moved: write the result without a version check so a concurrent edit can't hide it
+    await orderModel.updateOne({ _id: order._id }, { $set: done, $inc: { __v: 1 } });
+    await orderModel.updateOne({ _id: order._id, paymentStatus: 'Refund Due' }, { $set: { paymentStatus: 'Refunded' } });
+    const updated = await orderModel.findById(order._id);
+    await notifyCustomer(req, updated, `৳${amount} for order ${orderRef(updated)} has been refunded.`, { email: true });
+    res.json({ success: true, message: gatewayResult ? "Refund initiated with payment gateway" : "Refund recorded", order: updated, gateway: gatewayResult });
 });
 
 export { getFees, placeOrder, userOrders, cancelOrder, allOrders, adminUpdateStatus, markRefunded };

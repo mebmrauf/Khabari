@@ -38,6 +38,8 @@ const orderSchema = new mongoose.Schema({
     serviceFee: { type: Number, required: true },
     pointsUsed: { type: Number, default: 0 },
     pointsDiscount: { type: Number, default: 0 },
+    // Set once the points were given back, so a second cancel/reject can't return them again
+    pointsReturned: { type: Boolean, default: false },
     totalAmount: { type: Number, required: true },
     address: { type: addressSchema, required: true },
 
@@ -52,6 +54,8 @@ const orderSchema = new mongoose.Schema({
     paymentMethod: { type: String, enum: PAYMENT_METHODS, required: true },
     paymentStatus: { type: String, enum: PAYMENT_STATUSES, default: 'Unpaid' },
     transactionId: { type: String },
+    // Other checkout sessions for this order that were also paid; their money is added to refundDue once
+    duplicateTranIds: { type: [String], default: [] },
     paidAt: { type: Date },
     // Amount to send back to an online payer (rejection, cancellation, unavailable items)
     refundDue: { type: Number, default: 0 },
@@ -59,11 +63,15 @@ const orderSchema = new mongoose.Schema({
     valId: { type: String, default: '' },
     refundRef: { type: String, default: '' },
     refundRemarks: { type: String, default: '' },
+    // Kept when the gateway didn't answer, so the retry reuses it and can't refund twice
+    refundTransId: { type: String, default: '' },
 
     rider: { type: mongoose.Schema.Types.ObjectId, ref: 'user', default: null },
     // Cash collected by a rider and handed over to the shopkeeper
     cashSettled: { type: Boolean, default: false },
-}, { timestamps: true });
+// optimisticConcurrency: a save fails with VersionError if someone else saved the order since it was
+// loaded, so a customer cancel and a shop accept (or two taps) can't both win
+}, { timestamps: true, optimisticConcurrency: true });
 
 orderSchema.index({ user: 1, createdAt: -1 });
 orderSchema.index({ store: 1, status: 1, createdAt: -1 });
