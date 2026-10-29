@@ -56,7 +56,7 @@ export default function Storefront() {
       {/* Shop header */}
       <div className="panel overflow-hidden mb-5">
         <div className="flex flex-col sm:flex-row">
-          <SafeImage src={shop.photos?.[0]} alt="" className="w-full sm:w-56 h-36 sm:h-auto object-cover flex-shrink-0" fallbackIcon={Store} />
+          <SafeImage width={1000} src={shop.photos?.[0]} alt="" className="w-full sm:w-56 h-36 sm:h-auto object-cover flex-shrink-0" fallbackIcon={Store} />
           <div className="p-4 sm:p-6 space-y-2 min-w-0">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <h1 className="text-2xl font-bold text-stone-900">{shop.storeName}</h1>

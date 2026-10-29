@@ -9,6 +9,7 @@ import { useDialog } from "../ui/DialogProvider";
 import { Check, Search } from "lucide-react";
 import type { Product } from "../../types";
 import type { MyShop } from "./types";
+import { sizedImage } from "../ui/SafeImage";
 
 type Row = { productId: string; price: string; inStock: boolean };
 
@@ -104,7 +105,7 @@ export default function InventoryTab({ store, onChange }: { store: MyShop; onCha
             {results.map(p => (
               <li key={p._id} className="flex items-center justify-between gap-3 px-3 py-2">
                 <span className="flex items-center gap-3 min-w-0">
-                  {p.image?.[0] && <img src={p.image[0]} alt="" className="w-10 h-10 rounded-lg object-cover" />}
+                  {p.image?.[0] && <img src={sizedImage(p.image[0], 96)} loading="lazy" alt="" className="w-10 h-10 rounded-lg object-cover" />}
                   <span className="min-w-0">
                     <span className="block text-sm font-semibold truncate">{catalogue.name(p)}</span>
                     <span className="block text-xs text-gray-500">~{money(p.price)} / {catalogue.unit(p.unit)}</span>
@@ -129,7 +130,7 @@ export default function InventoryTab({ store, onChange }: { store: MyShop; onCha
               if (!row) return null;
               return (
                 <li key={item._id} className="flex flex-wrap items-center gap-3 px-4 py-3">
-                  {item.product.image?.[0] && <img src={item.product.image[0]} alt="" className="w-10 h-10 rounded-lg object-cover" />}
+                  {item.product.image?.[0] && <img src={sizedImage(item.product.image[0], 96)} loading="lazy" alt="" className="w-10 h-10 rounded-lg object-cover" />}
                   <div className="flex-1 min-w-[8rem]">
                     <p className="font-semibold text-gray-900 text-sm">{catalogue.name(item.product)}</p>
                   </div>

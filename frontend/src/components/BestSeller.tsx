@@ -1,13 +1,13 @@
 "use client";
-import { useContext, useMemo } from "react";
-import { ShopContext } from "../context/ShopContext";
+import { useMemo } from "react";
+import { useProducts } from "../context/ShopContext";
 import ProductItem, { ProductSkeleton } from "./ProductItem";
 import SectionHeader from "./ui/SectionHeader";
 import { useT } from "../i18n";
 
 // Popular products first, then the newest, so the section is never empty
 export default function BestSeller() {
-  const { products, isLoading } = useContext(ShopContext)!;
+  const { products, isLoading } = useProducts();
   const t = useT();
   const featured = useMemo(() => [...products].sort((a, b) => Number(Boolean(b.bestseller)) - Number(Boolean(a.bestseller))).slice(0, 10), [products]);
 

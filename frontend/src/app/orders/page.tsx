@@ -52,7 +52,7 @@ const CANCELLABLE: OrderStatus[] = ["Pending", "Accepted"];
 const PAGE_SIZE = 10;
 
 export default function Orders() {
-  const { token, authLoading, navigate, socket } = useContext(ShopContext)!;
+  const { token, authLoading, navigate, socket, liveVersion } = useContext(ShopContext)!;
   const dialog = useDialog();
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
@@ -95,6 +95,11 @@ export default function Orders() {
     else toast.error(translateRef.current("orders.payFailedReturn"));
     window.history.replaceState(null, "", "/orders");
   }, [translateRef]);
+
+  // Reload status changes missed while the live connection was down
+  useEffect(() => {
+    if (liveVersion) queueMicrotask(() => loadPage(1));
+  }, [liveVersion, loadPage]);
 
   // Live updates: status changes arrive as notifications, driver positions as locationUpdate
   useEffect(() => {

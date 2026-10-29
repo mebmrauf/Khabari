@@ -10,6 +10,7 @@ import PageHeader from "../../components/ui/PageHeader";
 import { ShoppingCart, NotebookPen, Bike, Wallet, CheckCircle2, Clock, AlertTriangle } from "lucide-react";
 import type { LatLng } from "../../types";
 import { useT } from "../../i18n";
+import { shrinkImage } from "../../utils/shrinkImage";
 
 type Application = {
   storeName: string;
@@ -176,7 +177,7 @@ export default function Partner() {
             <Field label={t("partner.nid")}><input required inputMode="numeric" pattern="\d{10}|\d{13}|\d{17}" title={t("partner.nidTitle")} className="input-field" {...field("nidNumber")} /></Field>
             <Field label={t("partner.licence")}><input maxLength={40} className="input-field" {...field("tradeLicense")} /></Field>
             <Field label={t("partner.photos")} wide>
-              <input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={e => setPhotos(Array.from(e.target.files || []).slice(0, 3))} className="block w-full text-sm file:mr-3 file:btn-secondary file:!min-h-10 file:cursor-pointer" />
+              <input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={async e => setPhotos(await Promise.all(Array.from(e.target.files || []).slice(0, 3).map(shrinkImage)))} className="block w-full text-sm file:mr-3 file:btn-secondary file:!min-h-10 file:cursor-pointer" />
               <p className="field-hint">{t("partner.photosHint")}</p>
             </Field>
           </div>

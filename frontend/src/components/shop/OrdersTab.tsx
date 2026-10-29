@@ -28,6 +28,8 @@ export default function OrdersTab({ store, refreshKey }: { store: MyShop; refres
   // orderId -> products the shop doesn't have
   const [missing, setMissing] = useState<Record<string, string[]>>({});
   const { sharingOrder, start, stop } = useLocationSharing();
+  // The order whose action is being sent; its buttons stay disabled so a second tap on 3G does nothing
+  const [busy, setBusy] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -46,13 +48,17 @@ export default function OrdersTab({ store, refreshKey }: { store: MyShop; refres
     });
   }, [load, refreshKey]);
 
-  const act = async (path: string, body: object, message?: string) => {
+  const act = async (path: string, body: { orderId: string } & Record<string, unknown>, message?: string) => {
+    if (busy) return;
+    setBusy(body.orderId);
     try {
       const res = await axiosInstance.put(`/api/shopkeeper/orders/${path}`, body);
       toast.success(message || res.data.message);
       load();
     } catch (err) {
       toast.error(getErrorMessage(err));
+    } finally {
+      setBusy(null);
     }
   };
 
@@ -124,10 +130,10 @@ export default function OrdersTab({ store, refreshKey }: { store: MyShop; refres
             <div className="flex flex-wrap items-center gap-3">
               {order.status === "Pending" && (
                 <>
-                  <button onClick={() => act("accept", { orderId: order._id, unavailable: orderMissing })} className="btn-primary">
+                  <button disabled={busy === order._id} onClick={() => act("accept", { orderId: order._id, unavailable: orderMissing })} className="btn-primary">
                     {orderMissing.length ? t("shop.acceptWithout") : t("shop.accept")}
                   </button>
-                  <button onClick={() => reject(order._id)} className="btn-danger">{t("shop.reject")}</button>
+                  <button disabled={busy === order._id} onClick={() => reject(order._id)} className="btn-danger">{t("shop.reject")}</button>
                 </>
               )}
 
@@ -136,6 +142,7 @@ export default function OrdersTab({ store, refreshKey }: { store: MyShop; refres
                   <span className="text-gray-500">{t("shop.assign")}:</span>
                   <select
                     value={order.rider?._id || ""}
+                    disabled={busy === order._id}
                     onChange={e => act("assign", { orderId: order._id, riderId: e.target.value || null })}
                     className="input-field !w-auto !min-h-10 !py-1.5"
                   >
@@ -146,7 +153,7 @@ export default function OrdersTab({ store, refreshKey }: { store: MyShop; refres
               )}
 
               {next && (selfDelivering || next.status !== "Delivered") && (
-                <button onClick={() => { act("status", { orderId: order._id, status: next.status }); if (next.status === "Delivered") stop(); }} className="btn-primary">
+                <button disabled={busy === order._id} onClick={() => { act("status", { orderId: order._id, status: next.status }); if (next.status === "Delivered") stop(); }} className="btn-primary">
                   {t(next.key)}
                 </button>
               )}

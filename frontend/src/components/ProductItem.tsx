@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useContext } from "react";
 import { ArrowRight } from "lucide-react";
-import { ShopContext } from "../context/ShopContext";
+import { ShopContext, useProducts } from "../context/ShopContext";
 import SafeImage from "./ui/SafeImage";
 import { useT, useCatalogue } from "../i18n";
 
@@ -22,7 +22,8 @@ export function ProductSkeleton() {
 
 // Catalogue card: shows the typical price; shop prices are compared on the product page
 export default function ProductItem({ id, image, name, price }: ProductItemProps) {
-  const { currency, products } = useContext(ShopContext)!;
+  const { currency } = useContext(ShopContext)!;
+  const { products } = useProducts();
   const imgSrc = Array.isArray(image) ? image[0] : image;
   const product = products.find(p => p._id === id);
   const t = useT();

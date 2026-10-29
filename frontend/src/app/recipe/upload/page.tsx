@@ -2,13 +2,14 @@
 import { useState, useContext, useEffect } from "react";
 import { toast } from "react-toastify";
 import { useRouter } from "next/navigation";
-import { ShopContext } from "../../../context/ShopContext";
+import { ShopContext, useProducts } from "../../../context/ShopContext";
 import axiosInstance from "../../../utils/axiosInstance";
 import { getErrorMessage } from "../../../utils/errors";
 import PageHeader from "../../../components/ui/PageHeader";
 import { Camera, Plus, Trash2, X } from "lucide-react";
 import { useCatalogue, useT } from "../../../i18n";
 import { returnHref } from "../../../utils/next";
+import { shrinkImage } from "../../../utils/shrinkImage";
 
 const MAX_IMAGES = 4;
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
@@ -17,7 +18,8 @@ type IngredientRow = { name: string; quantity: string; unit: string; product?: s
 
 export default function RecipeUpload() {
   const router = useRouter();
-  const { token, authLoading, products } = useContext(ShopContext)!;
+  const { token, authLoading } = useContext(ShopContext)!;
+  const { products } = useProducts();
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [prepTime, setPrepTime] = useState("");
@@ -54,9 +56,10 @@ export default function RecipeUpload() {
     }));
   };
 
-  const addImages = (files: FileList | null) => {
+  const addImages = async (files: FileList | null) => {
     if (!files) return;
-    const picked = Array.from(files);
+    // Shrunk first, so a large camera photo isn't rejected as too big
+    const picked = await Promise.all(Array.from(files).map(shrinkImage));
     const tooBig = picked.filter(f => f.size > MAX_IMAGE_BYTES);
     if (tooBig.length) toast.error(t("upload.tooBig"));
     setImages(prev => [...prev, ...picked.filter(f => f.size <= MAX_IMAGE_BYTES)].slice(0, MAX_IMAGES));
