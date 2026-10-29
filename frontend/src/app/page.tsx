@@ -6,6 +6,8 @@ import HowItWorks from "../components/HowItWorks";
 import Categories from "../components/Categories";
 import BestSeller from "../components/BestSeller";
 import OurPolicy from "../components/OurPolicy";
+import WhyKhabari from "../components/WhyKhabari";
+import PartnerBand from "../components/PartnerBand";
 import { useT } from "../i18n";
 
 // Short pointer to mess hisab for flatmates who share bazar
@@ -33,10 +35,12 @@ export default function Home() {
     <div className="pb-12">
       <Hero />
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12 sm:space-y-16 mt-10 sm:mt-14">
+        <WhyKhabari />
         <HowItWorks />
         <Categories />
         <BestSeller />
         <MessPromo />
+        <PartnerBand />
         <OurPolicy />
       </div>
     </div>
