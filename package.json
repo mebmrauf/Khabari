@@ -11,7 +11,8 @@
     "seed:categories": "npm run seed:categories --prefix backend",
     "seed:demo": "MONGODB_DB=khabari_demo npm run seed:demo --prefix backend",
     "dev:demo": "MONGODB_DB=khabari_demo npm run dev",
-    "push:demo-to-real": "npm run push:demo-to-real --prefix backend"
+    "push:demo-to-real": "npm run push:demo-to-real --prefix backend",
+    "hash:password": "node -e \"const p = process.argv[1]; if(!p){console.error('Usage: npm run hash:password <password>');process.exit(1);} console.log(require('./backend/node_modules/bcrypt').hashSync(p, 10))\" --"
   },
   "devDependencies": {
     "concurrently": "^9.2.1"

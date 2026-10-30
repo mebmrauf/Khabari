@@ -280,7 +280,8 @@ export const suggestVarietySchema = z.object({
 export const generateCartSchema = z.object({ mealPlanId: objectId });
 
 export const updateCartSchema = z.object({
-    items: z.array(z.object({ _id: objectId, checked: z.boolean() })).max(300),
+    // checked: "already have it"; remove: take the item off the list
+    items: z.array(z.object({ _id: objectId, checked: z.boolean().optional(), remove: z.boolean().optional() })).max(300),
 });
 
 // --- Orders & payments ---
@@ -320,7 +321,8 @@ export const userSuspendSchema = z.object({ id: objectId, suspended: z.boolean()
 
 export const adminOrderStatusSchema = z.object({
     orderId: objectId,
-    status: z.enum(ORDER_STATUSES),
+    status: z.enum(['Cancelled', 'Delivered']),
+    reason: text(300, 'Reason'),
 });
 
 // --- Shops ---
@@ -503,7 +505,7 @@ export const messMealsSchema = z.object({
     day: dateString,
     counts: z.array(z.object({
         memberId: objectId,
-        count: z.coerce.number().min(0).max(10).multipleOf(0.5, 'Use whole or half meals'),
+        count: z.coerce.number().int('Meals are whole numbers').min(0).max(10),
     })).min(1).max(50),
 });
 

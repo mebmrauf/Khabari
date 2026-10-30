@@ -30,9 +30,9 @@ export default function Messages() {
       <h1 className="text-2xl font-bold text-gray-900 mb-6"> {t("Contact Messages")} </h1>
       <div className="space-y-4">
         {messages.map(msg => (
-          <div key={msg._id} className={`bg-white rounded-2xl border p-6 ${msg.isRead ? "border-gray-200" : "border-orange-300 shadow-sm"}`}>
+          <div key={msg._id} className={`bg-white rounded-2xl border p-4 sm:p-6 [overflow-wrap:anywhere] ${msg.isRead ? "border-gray-200" : "border-orange-300 shadow-sm"}`}>
             <div className="flex flex-wrap justify-between gap-3 mb-2">
-              <div>
+              <div className="min-w-0">
                 <p className="font-bold text-gray-900">{msg.subject}</p>
                 <p className="text-sm text-gray-500">
                   {msg.name} · <a href={`mailto:${msg.email}?subject=${encodeURIComponent(`Re: ${msg.subject}`)}`} className="text-orange-600 hover:underline">{msg.email}</a> · {new Date(msg.createdAt).toLocaleString(locale)}

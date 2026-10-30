@@ -58,7 +58,7 @@ export const en = {
   "mess.noActivityHint": "Add meals and bazar to see the meal rate and everyone's balance.",
 
   "mess.mealsFor": "Meals on {day}",
-  "mess.mealsHint": "Use half meals (0.5) for a light meal. You can change your own; managers can change everyone's.",
+  "mess.mealsHint": "Count each meal as 1. You can change your own; managers can change everyone's.",
   "mess.less": "One less",
   "mess.more": "One more",
   "mess.saveMeals": "Save meals",
@@ -185,7 +185,7 @@ export const bn: Record<keyof typeof en, string> = {
   "mess.noActivityHint": "মিল ও বাজার যোগ করলে মিল রেট ও সবার হিসাব দেখা যাবে।",
 
   "mess.mealsFor": "{day} তারিখের মিল",
-  "mess.mealsHint": "হালকা খাবারের জন্য আধা মিল (০.৫) দিন। নিজের মিল আপনি বদলাতে পারবেন, ম্যানেজার সবারটা পারবেন।",
+  "mess.mealsHint": "প্রতিটি মিল ১ ধরুন। নিজের মিল আপনি বদলাতে পারবেন, ম্যানেজার সবারটা পারবেন।",
   "mess.less": "একটি কম",
   "mess.more": "একটি বেশি",
   "mess.saveMeals": "মিল সেভ করুন",

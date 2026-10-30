@@ -66,10 +66,10 @@ export default function Complaints() {
     <div>
       <h1 className="text-2xl font-bold text-gray-900">{t("Complaints")}</h1>
       <p className="text-gray-500 mt-1 mb-4">{t("Problems customers reported after delivery. A refund you agree is added to the order's refund due; send it from Orders.")}</p>
-      <div className="flex flex-wrap gap-2 mb-6">
+      <div className="flex gap-2 overflow-x-auto pb-1 mb-6">
         {FILTERS.map(([value, label]) => (
           <button key={value} onClick={() => { setStatus(value); setPage(1); }} aria-pressed={status === value}
-            className={`px-4 py-2 rounded-full border text-sm font-semibold ${status === value ? "bg-gray-900 text-white border-gray-900" : "bg-white text-gray-700"}`}>{t(label)}</button>
+            className={`px-4 py-2 rounded-full border text-sm font-semibold whitespace-nowrap ${status === value ? "bg-gray-900 text-white border-gray-900" : "bg-white text-gray-700"}`}>{t(label)}</button>
         ))}
       </div>
       {!!shopStats?.shops.length && (
@@ -101,7 +101,7 @@ export default function Complaints() {
             const overdue = c.status === "Open" && dataUpdatedAt - new Date(c.createdAt).getTime() > OVERDUE_MS;
             const open = c.status === "Open" || c.status === "Shop replied";
             return (
-              <li key={c._id} className="bg-white rounded-2xl border border-gray-200 p-5 text-sm space-y-2">
+              <li key={c._id} className="bg-white rounded-2xl border border-gray-200 p-4 sm:p-5 text-sm space-y-2 [overflow-wrap:anywhere]">
                 <div className="flex flex-wrap justify-between gap-2">
                   <p className="font-bold text-gray-900">{shortId(c.order._id)} · {t(REASONS[c.reason] || c.reason)}</p>
                   <p className="text-gray-600">{new Date(c.createdAt).toLocaleString(locale)} · <span className={overdue ? "text-red-700 font-semibold" : ""}>{t(c.status)}{overdue ? ` · ${t("Shop hasn't replied")}` : ""}</span></p>

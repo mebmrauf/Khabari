@@ -7,7 +7,7 @@ import { getErrorMessage } from "../../utils/errors";
 import { useT, useLang, formatDate } from "../../i18n";
 import { dayKey, parseDayKey, shiftDay, formatMeals, type MonthData } from "./types";
 
-const STEP = 0.5;
+const STEP = 1;
 
 // Today when viewing this month, otherwise the month's last day
 const defaultDay = (month: string, today: string) =>
@@ -72,7 +72,7 @@ export default function MealsTab({ data, month, onMonthChange, onSaved }: {
   };
 
   const set = (memberId: string, count: number) =>
-    setEdits(e => ({ day, counts: { ...(e.day === day ? e.counts : {}), [memberId]: Math.max(0, Math.min(10, count)) } }));
+    setEdits(e => ({ day, counts: { ...(e.day === day ? e.counts : {}), [memberId]: Math.max(0, Math.min(10, Math.round(count))) } }));
   const dayLabel = formatDate(lang, parseDayKey(day), { weekday: "short", day: "numeric", month: "short" });
 
   return (

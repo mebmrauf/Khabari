@@ -112,3 +112,12 @@
 .badge-gray { background: #f5f5f4; color: #44403c; }
 .badge-orange { background: #ffedd5; color: #7c2d12; }
 .badge-blue { background: #dbeafe; color: #1e3a8a; }
+
+/* ---- Tables that become cards on phones: give each <td> a data-label ---- */
+@media (max-width: 767px) {
+  .stack-table thead { display: none; }
+  .stack-table tr { display: block; padding: 0.75rem 0; }
+  .stack-table td { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 0.375rem 1rem; text-align: right; overflow-wrap: anywhere; }
+  .stack-table td[data-label]::before { content: attr(data-label); font-weight: 600; color: var(--muted); text-align: left; flex-shrink: 0; }
+  .stack-table td:not([data-label]) { justify-content: flex-start; text-align: left; }
+}

@@ -8,11 +8,11 @@ import LocationPicker from "./LocationPicker";
 import Modal from "./ui/Modal";
 import type { LatLng, SavedAddress } from "../types";
 import { useT } from "../i18n";
-import { cityNear } from "../utils/cities";
+import { cityNear, AREAS, areaLocation } from "../utils/cities";
 
 // Sets where orders are delivered. Logged-in users save it to their profile address.
 export default function LocationModal({ onClose }: { onClose: () => void }) {
-  const { user, deliveryLocation, locationLabel, setGuestLocation, setUser, deliverTo, setDeliverTo } = useContext(ShopContext)!;
+  const { user, deliveryLocation, locationLabel, setGuestLocation, setUser, deliverTo, setDeliverTo, lang } = useContext(ShopContext)!;
   const [location, setLocation] = useState<LatLng | null>(deliveryLocation);
   const [area, setArea] = useState(user?.address?.area || locationLabel || "");
   const [saving, setSaving] = useState(false);
@@ -82,7 +82,10 @@ export default function LocationModal({ onClose }: { onClose: () => void }) {
         <LocationPicker value={location} onChange={setLocation} />
         <label className="block">
           <span className="field-label">{t("location.areaName")}</span>
-          <input className="input-field" value={area} maxLength={80} onChange={e => setArea(e.target.value)} placeholder={t("location.areaPlaceholder")} />
+          <input className="input-field" value={area} maxLength={80} list="khabari-areas" placeholder={t("location.areaPlaceholder")}
+            onChange={e => { setArea(e.target.value); const hit = areaLocation(e.target.value); if (hit) setLocation(hit); }} />
+          <datalist id="khabari-areas">{AREAS.map(a => <option key={a.en} value={lang === "bn" ? a.bn : a.en} />)}</datalist>
+          <span className="field-hint">{t("location.pinDecides")}</span>
         </label>
         {user && (
           <label className="flex items-center gap-3 cursor-pointer">

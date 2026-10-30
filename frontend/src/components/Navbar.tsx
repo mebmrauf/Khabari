@@ -7,7 +7,7 @@ import { Bell, BellRing, ChevronDown, MapPin, Search, ShoppingCart, UserRound, L
 import { ShopContext } from "../context/ShopContext";
 import axiosInstance from "../utils/axiosInstance";
 import { useT, useDates, type TranslationKey } from "../i18n";
-import { returnHref } from "../utils/next";
+import { returnHref, homeFor } from "../utils/next";
 import LocationModal from "./LocationModal";
 import usePushNotifications from "./usePushNotifications";
 import Logo from "./Logo";
@@ -117,7 +117,7 @@ export default function Navbar() {
         <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
           <div className="flex items-center h-16 gap-2 sm:gap-4">
             {/* Logo */}
-            <Link href="/" className="flex items-center gap-2 flex-shrink-0" aria-label={t("common.homeLink")}>
+            <Link href={homeFor(role)} className="flex items-center gap-2 flex-shrink-0" aria-label={t("common.homeLink")}>
               <Logo className="w-9 h-9" />
               <span className="font-bold text-xl text-stone-900 tracking-tight hidden sm:inline">
                 {lang === "bn" ? <>খা<span className="text-orange-600">বারি</span></> : <>Kha<span className="text-orange-600">bari</span></>}
@@ -141,7 +141,7 @@ export default function Navbar() {
 
             {/* Desktop navigation */}
             <nav aria-label={t("nav.main")} className="hidden lg:flex items-center gap-6 ml-2">
-              {NAV_LINKS.map(link => {
+              {[...(role === "shopkeeper" ? [{ href: "/shopkeeper", key: "nav.myShop" as const }] : role === "delivery" ? [{ href: "/delivery", key: "nav.deliveries" as const }] : []), ...NAV_LINKS].map(link => {
                 const active = pathname.startsWith(link.href);
                 return (
                   <Link key={link.href} href={link.href} aria-current={active ? "page" : undefined} className={`nav-link ${active ? "active" : ""}`}>
