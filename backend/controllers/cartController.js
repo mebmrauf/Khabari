@@ -125,14 +125,16 @@ const getCart = asyncHandler(async (req, res) => {
     res.json({ success: true, cart, quotes, hasLocation: Boolean(location) });
 });
 
-// Only the "already have it" checkbox can be changed by the client
+// The client can tick "already have it" or remove an item; quantities come from the meal plan
 const updateCart = asyncHandler(async (req, res) => {
     const cart = await cartModel.findOne({ user: req.user._id }).sort({ createdAt: -1 });
     if (!cart) throw new HttpError(404, "Grocery list not found");
 
-    const checkedById = new Map(req.body.items.map(i => [i._id, i.checked]));
+    const changes = new Map(req.body.items.map(i => [i._id, i]));
+    cart.items = cart.items.filter(item => !changes.get(item._id.toString())?.remove);
     cart.items.forEach(item => {
-        if (checkedById.has(item._id.toString())) item.checked = checkedById.get(item._id.toString());
+        const checked = changes.get(item._id.toString())?.checked;
+        if (checked !== undefined) item.checked = checked;
     });
     await cart.save();
 
