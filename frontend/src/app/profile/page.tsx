@@ -297,16 +297,15 @@ export default function UserProfile() {
 
       <DataSaverSetting />
 
-      <Section title={t("profile.email")}>
+      <Section title={t("profile.signIn")} description={t("profile.signInHint")}>
+        <h3 className="font-semibold text-stone-900 mb-3">{t("profile.email")}</h3>
         <form onSubmit={changeEmail} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <input type="email" required placeholder={t("profile.newEmail")} className="input-field" value={emailForm.newEmail} onChange={e => setEmailForm({ ...emailForm, newEmail: e.target.value })} autoComplete="email" />
           <PasswordInput required placeholder={t("profile.yourPassword")} value={emailForm.password} onChange={e => setEmailForm({ ...emailForm, password: e.target.value })} autoComplete="current-password" />
           <button type="submit" className="btn-secondary sm:col-span-2">{t("profile.changeEmail")}</button>
           <p className="text-xs text-gray-500 sm:col-span-2">{t("profile.emailHint")}</p>
         </form>
-      </Section>
-
-      <Section title={t("profile.password")}>
+        <h3 className="font-semibold text-stone-900 mt-8 pt-6 mb-3 border-t border-stone-100">{t("profile.password")}</h3>
         <form onSubmit={changePassword} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <PasswordInput required autoComplete="current-password" placeholder={t("profile.currentPassword")} value={passwords.currentPassword} onChange={e => setPasswords({ ...passwords, currentPassword: e.target.value })} />
           <PasswordInput required minLength={8} autoComplete="new-password" placeholder={t("profile.newPassword")} value={passwords.newPassword} onChange={e => setPasswords({ ...passwords, newPassword: e.target.value })} />

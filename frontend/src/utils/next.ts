@@ -11,3 +11,7 @@ export const returnHref = (page: "/login" | "/verify-email", from?: string) => {
   const here = from ?? (typeof window === "undefined" ? "/" : window.location.pathname + window.location.search);
   return here === "/" ? page : `${page}?next=${encodeURIComponent(here)}`;
 };
+
+// Where each role starts: shopkeepers and riders work from their dashboard, everyone else from the shop front
+export const homeFor = (role: string | null | undefined) =>
+  role === "shopkeeper" ? "/shopkeeper" : role === "delivery" ? "/delivery" : "/";

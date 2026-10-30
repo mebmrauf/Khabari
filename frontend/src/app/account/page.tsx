@@ -4,6 +4,7 @@ import Link from "next/link";
 import {
   Package, UserRound, ClipboardList, BookOpen, Store, Bike, Handshake, Trophy, Languages,
   LifeBuoy, Info, FileText, LogOut, ChevronRight, Star, UsersRound, type LucideIcon,
+  ShoppingBasket,
 } from "lucide-react";
 import { ShopContext } from "../../context/ShopContext";
 import { useT } from "../../i18n";
@@ -51,6 +52,13 @@ export default function Account() {
     hint: t("account.toBanglaHint"),
   };
 
+  // The header's links (Products, Recipes, Bounties) are hidden on phones; this is where they live
+  const exploreItems: Item[] = [
+    { href: "/collection", icon: ShoppingBasket, label: t("nav.catalogue") },
+    { href: "/recipes", icon: BookOpen, label: t("nav.recipes") },
+    { href: "/bounties", icon: Trophy, label: t("nav.bounties") },
+  ];
+
   const helpItems: Item[] = [
     { href: "/contact", icon: LifeBuoy, label: t("nav.contact") },
     { href: "/about", icon: Info, label: t("nav.about") },
@@ -70,6 +78,7 @@ export default function Account() {
           <p className="text-gray-500 mt-1">{t("account.welcomeText")}</p>
           <Link href="/login" className="btn-primary btn-block mt-5">{t("account.login")}</Link>
         </div>
+        <Group title={t("account.explore")} items={exploreItems} />
         <Group items={[languageItem]} />
         <Group title={t("account.help")} items={helpItems} />
       </div>
@@ -107,10 +116,7 @@ export default function Account() {
 
       {roleItems.length > 0 && <Group items={roleItems} />}
 
-      <Group title={t("account.explore")} items={[
-        { href: "/recipes", icon: BookOpen, label: t("nav.recipes") },
-        { href: "/bounties", icon: Trophy, label: t("nav.bounties") },
-      ]} />
+      <Group title={t("account.explore")} items={exploreItems} />
 
       <Group items={[languageItem]} />
       <Group title={t("account.help")} items={helpItems} />
