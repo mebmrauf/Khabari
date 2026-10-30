@@ -190,6 +190,7 @@ export type Order = {
   refundDue: number;
   refundRef?: string;
   rider?: { _id: string; name: string; phone?: string } | null;
+  deliveryName?: string;
   cashSettled?: boolean;
   deliveredAt?: string;
   complaint?: Complaint | null;

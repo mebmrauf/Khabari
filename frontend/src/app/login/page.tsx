@@ -27,6 +27,11 @@ export default function Login() {
     if (token && !submitted.current) navigate.push(nextPath());
   }, [token, navigate]);
 
+  // An invite link for someone new opens on sign-up
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("mode") === "signup") queueMicrotask(() => setMode("signup"));
+  }, []);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     submitted.current = true;
