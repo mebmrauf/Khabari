@@ -51,11 +51,11 @@ export default function Recipes() {
 
   return (
     <div>
-      <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
+      <div className="space-y-3 mb-6">
         <h1 className="text-2xl font-bold text-gray-900"> {t("Recipe Moderation")} </h1>
-        <div className="flex gap-2">
+        <div className="flex gap-2 overflow-x-auto pb-1">
           {(["Pending", "Approved", "Rejected", ""] as const).map(s => (
-            <button key={s || "all"} onClick={() => setFilter(s)} className={`px-3 py-1.5 rounded-lg text-sm font-semibold ${filter === s ? "bg-orange-600 text-white" : "bg-white border border-gray-200 text-gray-600"}`}>
+            <button key={s || "all"} onClick={() => setFilter(s)} className={`px-3 py-1.5 rounded-lg text-sm font-semibold whitespace-nowrap ${filter === s ? "bg-orange-600 text-white" : "bg-white border border-gray-200 text-gray-600"}`}>
               {t(s || "All")}
             </button>
           ))}
@@ -65,12 +65,12 @@ export default function Recipes() {
       {isLoading ? <p className="text-gray-500"> {t("Loading recipes...")} </p> : isError ? <p className="text-red-500"> {t("Error:")} {getErrorMessage(error)}</p> : (
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
           {recipes.map((recipe) => (
-            <div key={recipe._id} className="bg-white p-6 rounded-2xl border border-gray-200 shadow-sm">
+            <div key={recipe._id} className="bg-white p-4 sm:p-6 rounded-2xl border border-gray-200 shadow-sm">
               <div className="flex justify-between items-start gap-4 mb-3">
-                <div className="flex gap-3">
-                  {recipe.images[0] && <img src={recipe.images[0]} alt="" className="w-16 h-16 rounded-xl object-cover" />}
-                  <div>
-                    <h2 className="text-xl font-bold text-gray-900">{locale.startsWith("bn") && recipe.titleBn ? recipe.titleBn : recipe.title}</h2>
+                <div className="flex gap-3 min-w-0">
+                  {recipe.images[0] && <img src={recipe.images[0]} alt="" className="w-16 h-16 rounded-xl object-cover flex-shrink-0" />}
+                  <div className="min-w-0">
+                    <h2 className="text-lg sm:text-xl font-bold text-gray-900 break-words">{locale.startsWith("bn") && recipe.titleBn ? recipe.titleBn : recipe.title}</h2>
                     <p className="text-sm text-gray-500"> {t("By")} {recipe.author?.name || t("Unknown")} · {new Date(recipe.createdAt).toLocaleDateString(locale)}{recipe.prepTime ? t(` · ${recipe.prepTime} min`) : ""}</p>
                   </div>
                 </div>

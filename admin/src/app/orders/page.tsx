@@ -61,7 +61,7 @@ export default function Orders() {
   };
 
   const statusMutation = useMutation({
-    mutationFn: async ({ orderId, status }: { orderId: string; status: string }) => (await axiosInstance.put("/api/admin/order/status", { orderId, status })).data,
+    mutationFn: async (body: { orderId: string; status: "Cancelled" | "Delivered"; reason: string }) => (await axiosInstance.put("/api/admin/order/status", body)).data,
     onSuccess: (data) => { toast.success(data.message); invalidate(); },
     onError: (err) => toast.error(getErrorMessage(err)),
   });
@@ -72,9 +72,15 @@ export default function Orders() {
     onError: (err) => toast.error(getErrorMessage(err)),
   });
 
-  const changeStatus = async (order: Order, status: string) => {
-    if (!await dialog.confirm({ title: t(`Change order ${shortId(order._id)}?`), message: t(`From "${t(order.status)}" to "${status}". The customer will be notified.`), confirmLabel: t("Change status") })) return;
-    statusMutation.mutate({ orderId: order._id, status });
+  // Support actions only; the shop moves orders through the normal steps
+  const supportAction = async (order: Order, status: "Cancelled" | "Delivered") => {
+    const reason = await dialog.prompt({
+      title: t(status === "Cancelled" ? "Cancel this order?" : "Close as delivered?"),
+      label: t(status === "Cancelled" ? "Reason (sent to the customer; any payment is refunded)" : "Reason (for example, the customer lost the delivery code)"),
+      required: true, multiline: true,
+      confirmLabel: t(status === "Cancelled" ? "Cancel order" : "Close as delivered"),
+    });
+    if (reason?.trim()) statusMutation.mutate({ orderId: order._id, status, reason: reason.trim() });
   };
 
   if (isLoading) return <p className="p-8 text-gray-500 font-medium"> {t("Loading Orders...")} </p>;
@@ -85,10 +91,10 @@ export default function Orders() {
 
   return (
     <div className="animate-fade-in w-full">
-      <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
+      <div className="space-y-3 mb-6">
         <h1 className="text-2xl font-bold text-gray-800 tracking-tight"> {t("Orders")} <span className="text-gray-500 text-lg">({data?.pagination.total || 0})</span></h1>
         <div className="flex flex-wrap gap-2">
-          <input value={search} onChange={e => setSearch(e.target.value)} aria-label={t("Search orders")} placeholder={t("Order ID, customer email or phone, shop")} className="p-2 text-sm bg-white border border-slate-200 rounded-lg min-w-[16rem]" />
+          <input value={search} onChange={e => setSearch(e.target.value)} aria-label={t("Search orders")} placeholder={t("Order ID, customer email or phone, shop")} className="input-field sm:max-w-sm" />
           <select value={statusFilter} onChange={e => { setStatusFilter(e.target.value); setPage(1); }} className="p-2 text-sm font-semibold bg-white border border-slate-200 rounded-lg">
             <option value=""> {t("All statuses")} </option>
             {ORDER_STATUSES.map(s => <option key={s} value={s}>{t(s)}</option>)}
@@ -106,7 +112,7 @@ export default function Orders() {
       <div className="flex flex-col gap-4">
         {orders.map((order) => (
           <div key={order._id} className={`glass p-5 flex flex-col md:flex-row justify-between items-start gap-6 ${order.refundDue > 0 ? "ring-2 ring-red-200" : ""}`}>
-            <div className="min-w-0 space-y-1 text-sm text-gray-600">
+            <div className="min-w-0 w-full space-y-1 text-sm text-gray-600 [overflow-wrap:anywhere]">
               <p className="font-semibold text-gray-800">
                 <span className="font-mono">{shortId(order._id)}</span> · <Store className="inline w-4 h-4 text-gray-500 -mt-0.5" aria-hidden /> {order.store?.storeName || t("Deleted shop")}
                 <span className="ml-2 text-xs text-gray-500">{new Date(order.createdAt).toLocaleString(locale)}</span>
@@ -128,7 +134,7 @@ export default function Orders() {
               </details>
             </div>
 
-            <div className="flex flex-col items-start md:items-end gap-2 w-full md:w-auto flex-shrink-0">
+            <div className="flex flex-col items-start md:items-end gap-2 w-full md:w-auto flex-shrink-0 [overflow-wrap:anywhere]">
               <p className="font-bold text-2xl text-gray-800">{money(order.totalAmount)}</p>
               <p className="text-xs text-gray-500">
                 {order.paymentMethod === "COD" ? t("Cash") : t("Online")} · <b>{t(order.paymentStatus)}</b>
@@ -136,7 +142,7 @@ export default function Orders() {
                 {order.refundRef ? <span className="block font-mono text-[10px] text-green-700 font-semibold">{t("Refund Ref:")} {order.refundRef}</span> : null}
               </p>
               {order.refundDue > 0 && (
-                <div className="text-right">
+                <div className="md:text-right">
                   <p className="text-sm font-bold text-red-600"> {t("Refund due:")} {money(order.refundDue)}</p>
                   {order.refundRemarks && <p className="text-xs text-gray-600 max-w-64 mt-0.5">{order.refundRemarks}</p>}
                   <button
@@ -150,14 +156,14 @@ export default function Orders() {
                      {t("Process refund")} </button>
                 </div>
               )}
-              <select
-                onChange={(e) => changeStatus(order, e.target.value)}
-                value={order.status}
-                disabled={statusMutation.isPending || ["Delivered", "Cancelled", "Rejected"].includes(order.status)}
-                className="p-2 font-semibold bg-slate-50 border border-slate-200 rounded-lg outline-none w-full md:w-auto text-sm disabled:opacity-50"
-              >
-                {ORDER_STATUSES.map(s => <option key={s} value={s}>{t(s)}</option>)}
-              </select>
+              {!["Delivered", "Cancelled", "Rejected"].includes(order.status) && (
+                <div className="flex flex-wrap gap-2">
+                  <button disabled={statusMutation.isPending} onClick={() => supportAction(order, "Cancelled")} className="px-3 py-2 rounded-lg text-sm font-semibold border border-red-200 text-red-700 bg-white disabled:opacity-50">{t("Cancel order")}</button>
+                  {order.status === "Out for Delivery" && (
+                    <button disabled={statusMutation.isPending} onClick={() => supportAction(order, "Delivered")} className="px-3 py-2 rounded-lg text-sm font-semibold border border-slate-200 bg-white disabled:opacity-50">{t("Close as delivered")}</button>
+                  )}
+                </div>
+              )}
             </div>
           </div>
         ))}
