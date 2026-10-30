@@ -68,16 +68,18 @@ export const formatDate = (lang: Lang, date: string | number | Date, options: In
 const UNITS = ["kg", "g", "l", "ml", "pcs", "dozen", "pack", "bundle"] as const;
 
 // Language-aware helpers for catalogue data:
-// unit("kg") -> "kg" / "কেজি"; qty(1.5, "kg") -> "1.5 kg" / "1.5 কেজি";
+// unit("kg") -> "kg" / "কেজি"; num(1.5) -> "1.5" / "১.৫"; qty(1.5, "kg") -> "1.5 kg" / "১.৫ কেজি";
 // name(product) -> its Bangla name in Bangla when the catalogue has one
 export const useCatalogue = () => {
   const lang = useLang();
   const t = useT();
   return useMemo(() => {
     const unit = (value: string) => (UNITS as readonly string[]).includes(value) ? t(`unit.${value}` as TranslationKey) : value;
+    const num = (value: number) => (lang === "bn" ? banglaDigits(formatNumber(value)) : formatNumber(value));
     return {
       unit,
-      qty: (quantity: number, value: string) => `${lang === "bn" ? banglaDigits(formatNumber(quantity)) : formatNumber(quantity)} ${unit(value)}`,
+      num,
+      qty: (quantity: number, value: string) => `${num(quantity)} ${unit(value)}`,
       name: (item: { name: string; nameBn?: string }) => (lang === "bn" && item.nameBn) || item.name,
     };
   }, [lang, t]);
