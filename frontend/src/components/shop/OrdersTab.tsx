@@ -236,6 +236,19 @@ export default function OrdersTab({ store, refreshKey }: { store: MyShop; refres
                 </label>
               )}
 
+              {["Accepted", "Preparing", "Out for Delivery"].includes(order.status) && selfDelivering && (
+                <input
+                  key={order.deliveryName || ""}
+                  defaultValue={order.deliveryName || ""}
+                  maxLength={60}
+                  aria-label={t("shop.deliveryName")}
+                  placeholder={t("shop.deliveryName")}
+                  onKeyDown={e => { if (e.key === "Enter") e.currentTarget.blur(); }}
+                  onBlur={e => { const deliveryName = e.target.value.trim(); if (deliveryName !== (order.deliveryName || "")) act("assign", { orderId: order._id, riderId: null, deliveryName }); }}
+                  className="input-field sm:!w-64 !min-h-10 !py-1.5"
+                />
+              )}
+
               {editable && order.status !== "Pending" && (order.packingPhotos?.length || 0) < 3 && (
                 <label className={`btn-secondary cursor-pointer ${order.wantsPhoto && !order.packingPhotos?.length ? "!border-orange-500" : ""}`}>
                   <Camera className="w-4 h-4" aria-hidden />{order.packingPhotos?.length ? t("shop.photoSent", { count: order.packingPhotos.length }) : t("shop.sendPhoto")}

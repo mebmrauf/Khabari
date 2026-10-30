@@ -434,7 +434,11 @@ export const assignRiderSchema = z.object({
     orderId: objectId,
     // null = the shopkeeper delivers it personally
     riderId: objectId.nullable(),
+    // Someone delivering without an account; only kept when no rider is chosen
+    deliveryName: z.string().trim().max(60, 'Name is too long').optional(),
 });
+
+export const riderLinkSchema = z.object({ code: z.string().regex(/^[0-9a-f]{32}$/, 'This invite link has expired or was already used') });
 
 export const riderStatusSchema = z.object({
     orderId: objectId,
@@ -544,6 +548,8 @@ export const bountyAcceptSchema = z.object({ bountyId: objectId, submissionId: o
 export const bountyIdSchema = z.object({ bountyId: objectId });
 
 // --- Contact ---
+
+export const messageReplySchema = z.object({ id: objectId, reply: text(3000, 'Reply') });
 
 export const contactSchema = z.object({
     name: text(80, 'Name'),

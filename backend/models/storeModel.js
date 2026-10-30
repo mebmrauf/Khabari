@@ -45,6 +45,11 @@ const storeSchema = new mongoose.Schema({
 
     inventory: [inventoryItemSchema],
     riders: [{ type: mongoose.Schema.Types.ObjectId, ref: 'user' }],
+    // Shareable rider invitation: works once, then it is removed. Only ever returned to the shop's owner
+    riderLink: {
+        type: new mongoose.Schema({ code: String, expiresAt: Date }, { _id: false }),
+        select: false,
+    },
     riderInvites: [{
         user: { type: mongoose.Schema.Types.ObjectId, ref: 'user', required: true },
         invitedAt: { type: Date, default: Date.now },
@@ -66,6 +71,7 @@ const storeSchema = new mongoose.Schema({
 
 storeSchema.index({ location: '2dsphere' });
 storeSchema.index({ status: 1 });
+storeSchema.index({ 'riderLink.code': 1 }, { sparse: true });
 
 // Admin payouts list: shops with the most money to settle first
 storeSchema.index({ balance: -1 });
