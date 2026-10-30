@@ -1,11 +1,14 @@
 "use client";
 import Link from "next/link";
+import { useContext, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { ArrowRight, UsersRound } from "lucide-react";
+import { ShopContext } from "../context/ShopContext";
+import { homeFor } from "../utils/next";
 import Hero from "../components/Hero";
 import HowItWorks from "../components/HowItWorks";
 import Categories from "../components/Categories";
 import BestSeller from "../components/BestSeller";
-import OurPolicy from "../components/OurPolicy";
 import WhyKhabari from "../components/WhyKhabari";
 import PartnerBand from "../components/PartnerBand";
 import { useT } from "../i18n";
@@ -31,6 +34,12 @@ function MessPromo() {
 }
 
 export default function Home() {
+  const { role, authLoading } = useContext(ShopContext)!;
+  const router = useRouter();
+  const home = homeFor(role);
+  // Shopkeepers and riders start on their dashboard; the shop front stays one tap away under Shops
+  useEffect(() => { if (!authLoading && home !== "/") router.replace(home); }, [authLoading, home, router]);
+
   return (
     <div className="pb-12">
       <Hero />
@@ -41,7 +50,6 @@ export default function Home() {
         <BestSeller />
         <MessPromo />
         <PartnerBand />
-        <OurPolicy />
       </div>
     </div>
   );

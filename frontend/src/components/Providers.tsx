@@ -53,5 +53,5 @@ export default function Providers({ children, initialLang }: { children: React.R
 
 function LocalizedToasts(props: ToastContainerProps) {
   const {lang} = useLanguage();
-  return <ToastContainer {...props} aria-label={lang === 'bn' ? 'নোটিফিকেশন' : 'Notifications'} closeButton={({ closeToast }) => <button type="button" className="text-gray-500 px-1 self-start" aria-label={lang === 'bn' ? 'বন্ধ করুন' : 'Close'} onClick={closeToast}>×</button>} />;
+  return <ToastContainer {...props} aria-label={lang === 'bn' ? 'নোটিফিকেশন' : 'Notifications'} closeButton={false} closeOnClick />;
 }
