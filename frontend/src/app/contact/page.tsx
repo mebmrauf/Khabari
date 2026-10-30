@@ -1,20 +1,20 @@
 "use client";
-import { MapPin, Phone, Mail, Clock } from "lucide-react";
+import { MapPin, MessageCircle, Mail, Clock } from "lucide-react";
+import { supportWhatsApp } from "../../../../shared/site.mjs";
 import ContactForm from "../../components/ContactForm";
 import PageHeader from "../../components/ui/PageHeader";
-import { supportPhone } from "../../../../shared/site.mjs";
 import { useT, type TranslationKey } from "../../i18n";
 
 const DETAILS: { icon: typeof MapPin; title: TranslationKey; lines: (TranslationKey | string)[]; href?: string }[] = [
   { icon: MapPin, title: "contactPage.office", lines: ["contactPage.officeLine1", "contactPage.officeLine2"] },
-  { icon: Phone, title: "contactPage.phone", lines: [supportPhone.display], href: `tel:${supportPhone.tel}` },
+  { icon: MessageCircle, title: "contactPage.whatsapp", lines: [supportWhatsApp] },
   { icon: Mail, title: "contactPage.email", lines: ["bmrauf.me@gmail.com"], href: "mailto:bmrauf.me@gmail.com" },
   { icon: Clock, title: "contactPage.hours", lines: ["contactPage.hours1", "contactPage.hours2"] },
 ];
 
 export default function Contact() {
   const t = useT();
-  // Lines are translation keys, except the phone number and email address
+  // Lines are translation keys, except the WhatsApp username and email address
   const line = (value: string) => value.startsWith("contactPage.") ? t(value as TranslationKey) : value;
   return (
     <div className="page page-medium">

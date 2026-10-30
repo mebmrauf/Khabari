@@ -248,11 +248,13 @@ export default function Bounties() {
           onClose={() => setShowSubmitModal(null)}
           footer={<>
             <button onClick={() => setShowSubmitModal(null)} className="btn-secondary">{t("common.cancel")}</button>
-            <button onClick={handleSubmitRecipe} disabled={!selectedRecipe} className="btn-primary">{t("bounty.submit")}</button>
+            {myRecipes.length === 0
+              ? <Link href="/recipe/upload" className="btn-primary">{t("bounty.shareRecipe")}</Link>
+              : <button onClick={handleSubmitRecipe} disabled={!selectedRecipe} className="btn-primary">{t("bounty.submit")}</button>}
           </>}
         >
           {myRecipes.length === 0 ? (
-            <p className="text-gray-500">{t("bounty.noApproved")} <Link href="/recipe/upload" className="font-semibold text-orange-700 hover:underline">{t("bounty.shareOne")}</Link> {t("bounty.noApprovedEnd")}</p>
+            <p className="text-gray-500">{t("bounty.noApproved")}</p>
           ) : (
             <label className="block">
               <span className="field-label">{t("bounty.yourRecipe")}</span>

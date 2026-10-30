@@ -1,7 +1,5 @@
 "use client";
 import Link from "next/link";
-import { Phone, Mail } from "lucide-react";
-import { supportPhone } from "../../../shared/site.mjs";
 import Logo from "./Logo";
 import { useT, type TranslationKey } from "../i18n";
 
@@ -44,10 +42,7 @@ export default function Footer() {
           ))}
         </nav>
 
-        <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-gray-500">
-          <a href={`tel:${supportPhone.tel}`} className="inline-flex items-center gap-1.5 hover:text-orange-700"><Phone className="w-4 h-4" aria-hidden />{supportPhone.display}</a>
-          <a href="mailto:bmrauf.me@gmail.com" className="inline-flex items-center gap-1.5 hover:text-orange-700"><Mail className="w-4 h-4" aria-hidden />bmrauf.me@gmail.com</a>
-        </div>
+        <a href="https://bmrauf.me" target="_blank" rel="noopener noreferrer" className="text-sm text-gray-500 hover:text-orange-700">bmrauf.me</a>
       </div>
     </footer>
   );
