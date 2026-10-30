@@ -7,12 +7,14 @@ import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { Menu, Plus, X } from "lucide-react";
 import Logo from "./Logo";
-import { AdminNav } from "./Sidebar";
+import { AdminNav, useAdminCounts } from "./Sidebar";
 
 export default function Navbar() {
   const t = useT();
   const [menuOpen, setMenuOpen] = useState(false);
   const pathname = usePathname();
+  const { data: counts } = useAdminCounts();
+  const waiting = Object.values(counts || {}).some(Boolean);
 
   useEffect(() => {
     queueMicrotask(() => setMenuOpen(false));
@@ -22,8 +24,9 @@ export default function Navbar() {
     <>
       <header className="h-16 bg-white border-b border-stone-200 sticky top-0 z-40 flex items-center justify-between px-4 sm:px-6">
         <div className="flex items-center gap-2">
-          <button onClick={() => setMenuOpen(true)} className="lg:hidden btn-ghost !p-2 !min-h-0" aria-label={t("Open menu")}>
+          <button onClick={() => setMenuOpen(true)} className="relative lg:hidden btn-ghost !p-2 !min-h-0" aria-label={t("Open menu")}>
             <Menu className="w-6 h-6" aria-hidden />
+            {waiting && <span className="absolute top-1 right-1 w-2.5 h-2.5 rounded-full bg-orange-600" aria-hidden />}
           </button>
           <Link href="/" className="flex items-center gap-2.5">
             <Logo className="w-9 h-9" />

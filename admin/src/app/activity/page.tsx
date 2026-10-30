@@ -18,6 +18,7 @@ const ACTIONS: Record<string, string> = {
   "PUT /api/admin/complaint": "Decided a complaint",
   "POST /api/admin/payouts": "Recorded a shop payment",
   "PUT /api/admin/message/read": "Read a contact message",
+  "PUT /api/admin/message/reply": "Replied to a message",
   "POST /api/product/add": "Added a product",
   "POST /api/product/update": "Edited a product",
   "POST /api/product/remove": "Removed a product",
