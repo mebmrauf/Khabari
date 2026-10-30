@@ -6,6 +6,7 @@ import { ArrowRight, UsersRound } from "lucide-react";
 import { ShopContext } from "../context/ShopContext";
 import { homeFor } from "../utils/next";
 import Hero from "../components/Hero";
+import SignedInHome from "../components/SignedInHome";
 import HowItWorks from "../components/HowItWorks";
 import Categories from "../components/Categories";
 import BestSeller from "../components/BestSeller";
@@ -34,11 +35,24 @@ function MessPromo() {
 }
 
 export default function Home() {
-  const { role, authLoading } = useContext(ShopContext)!;
+  const { role, authLoading, token, user } = useContext(ShopContext)!;
   const router = useRouter();
   const home = homeFor(role);
   // Shopkeepers and riders start on their dashboard; the shop front stays one tap away under Shops
   useEffect(() => { if (!authLoading && home !== "/") router.replace(home); }, [authLoading, home, router]);
+
+  // Signed-in customers get their orders and shortcuts; the pitch is for first-time visitors
+  if (token && user && home === "/") {
+    return (
+      <div className="pb-12">
+        <SignedInHome />
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12 sm:space-y-16 mt-10 sm:mt-14">
+          <Categories />
+          <BestSeller />
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="pb-12">

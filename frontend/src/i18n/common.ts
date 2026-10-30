@@ -34,6 +34,7 @@ export const en = {
   "common.somethingWrong": "Something went wrong. Please try again.",
   "common.connectionProblem": "Couldn't load your account. Check your internet connection and reload the page.",
 
+  "home.hello": "Hi, {name}",
   "home.planWeek": "Plan my week",
   "home.shopsNear": "Shops near me",
   "home.motto": "The shop you trust,",
@@ -163,6 +164,7 @@ export const bn: Record<keyof typeof en, string> = {
   "common.somethingWrong": "কিছু একটা সমস্যা হয়েছে। আবার চেষ্টা করুন।",
   "common.connectionProblem": "আপনার অ্যাকাউন্ট লোড করা যায়নি। ইন্টারনেট সংযোগ দেখে পেজটি রিলোড করুন।",
 
+  "home.hello": "স্বাগতম, {name}",
   "home.planWeek": "সপ্তাহের প্ল্যান করুন",
   "home.shopsNear": "কাছের দোকান",
   "home.motto": "চেনা দোকান,",
