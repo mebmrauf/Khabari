@@ -6,7 +6,7 @@ import { toast } from "react-toastify";
 import { ShopContext } from "../../context/ShopContext";
 import axiosInstance from "../../utils/axiosInstance";
 import { getErrorMessage } from "../../utils/errors";
-import { Package, Store, MapPin, Radio, Star, Check, Bike, CreditCard, X, Phone, MessageSquareWarning, RotateCcw, Share2 } from "lucide-react";
+import { Package, Store, MapPin, Radio, Star, Check, Bike, CreditCard, X, MessageSquareWarning, RotateCcw, Share2, MessageCircle } from "lucide-react";
 import EmptyState from "../../components/ui/EmptyState";
 import PageHeader from "../../components/ui/PageHeader";
 import SafeImage from "../../components/ui/SafeImage";
@@ -16,7 +16,7 @@ import { useT, useCatalogue, useDates, useTranslatorRef, useMoney, useLang } fro
 import Modal from "../../components/ui/Modal";
 import { shrinkImage } from "../../utils/shrinkImage";
 import { latinDigits, banglaDigits } from "../../utils/format";
-import { supportPhone } from "../../../../shared/site.mjs";
+import { supportWhatsApp } from "../../../../shared/site.mjs";
 import type { ComplaintReason, Order, OrderStatus } from "../../types";
 import { returnHref } from "../../utils/next";
 
@@ -433,9 +433,9 @@ function ComplaintStatus({ complaint }: { complaint: NonNullable<Order["complain
       {complaint.shopReply && <p className="text-stone-700 mt-1">{t("orders.shopSaid")}: {complaint.shopReply}</p>}
       {complaint.adminNote && <p className="text-stone-700 mt-1">{t("orders.khabariSaid")}: {complaint.adminNote}</p>}
       {!done && (
-        <a href={`tel:${supportPhone.tel}`} className="inline-flex items-center gap-1.5 mt-2 font-semibold text-orange-700">
-          <Phone className="w-4 h-4" aria-hidden />{t("orders.helpline", { phone: supportPhone.display })}
-        </a>
+        <p className="inline-flex items-center gap-1.5 mt-2 font-semibold text-orange-700">
+          <MessageCircle className="w-4 h-4" aria-hidden />{t("orders.helpline", { whatsapp: supportWhatsApp })}
+        </p>
       )}
     </div>
   );
