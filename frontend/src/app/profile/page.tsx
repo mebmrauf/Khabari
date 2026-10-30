@@ -91,9 +91,11 @@ export default function UserProfile() {
         name,
         phone,
         address,
-        preferences: { dietaryRestrictions, budget, householdSize },
+        // Text still in the box counts too, or typing a diet and tapping Save would lose it
+        preferences: { dietaryRestrictions: [...new Set([...dietaryRestrictions, ...(dietaryInput.trim() ? [dietaryInput.trim()] : [])])], budget, householdSize },
       });
       setUser(res.data.user);
+      setDietaryInput("");
       toast.success(t("profile.saved"));
     } catch (err) {
       toast.error(getErrorMessage(err, t("profile.saveFailed")));

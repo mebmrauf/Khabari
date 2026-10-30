@@ -203,6 +203,9 @@ export default function Orders() {
                     <ProgressSteps status={order.status} />
                     <p className="text-sm text-stone-700">
                       {order.status === "Pending" ? (awaitingPayment ? t("orders.waitingPayment") : t("orders.waitingShop")) : null}
+                      {!order.rider && order.deliveryName && (
+                        <span className="inline-flex items-center gap-1.5"><Bike className="w-4 h-4 text-orange-600" aria-hidden />{t("orders.rider")} <b>{order.deliveryName}</b></span>
+                      )}
                       {order.rider && (
                         <span className="inline-flex items-center gap-1.5"><Bike className="w-4 h-4 text-orange-600" aria-hidden />{t("orders.rider")} <b>{order.rider.name}</b>{order.rider.phone && <> · <a href={`tel:${order.rider.phone}`} className="text-orange-700 font-semibold">{order.rider.phone}</a></>}</span>
                       )}
