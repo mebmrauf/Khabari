@@ -91,12 +91,12 @@ export default function Shops() {
 
   return (
     <div>
-      <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
+      <div className="space-y-3 mb-6">
         <h1 className="text-2xl font-bold text-gray-900"> {t("Shops & Applications")} </h1>
-        <div className="flex flex-wrap gap-2">
-          <input value={search} onChange={e => setSearch(e.target.value)} aria-label={t("Search shops")} placeholder={t("Search shops...")} className="input-field max-w-xs" />
+        <input value={search} onChange={e => setSearch(e.target.value)} aria-label={t("Search shops")} placeholder={t("Search shops...")} className="input-field sm:max-w-sm" />
+        <div className="flex gap-2 overflow-x-auto pb-1 -mx-4 px-4 sm:mx-0 sm:px-0">
           {(["Pending", "Active", "Suspended", "Rejected", ""] as const).map(s => (
-            <button key={s || "all"} onClick={() => { setFilter(s); setPage(1); }} className={`px-3 py-1.5 rounded-lg text-sm font-semibold ${filter === s ? "bg-orange-600 text-white" : "bg-white border border-gray-200 text-gray-600"}`}>
+            <button key={s || "all"} onClick={() => { setFilter(s); setPage(1); }} className={`px-3 py-1.5 rounded-lg text-sm font-semibold whitespace-nowrap ${filter === s ? "bg-orange-600 text-white" : "bg-white border border-gray-200 text-gray-600"}`}>
               {t(s === "Pending" ? "Applications" : s || "All")}
             </button>
           ))}
@@ -110,22 +110,22 @@ export default function Shops() {
           {stores.map(store => (
             <div key={store._id} className="bg-white rounded-2xl border border-gray-200 p-5 space-y-4">
               <div className="flex justify-between items-start gap-3">
-                <div>
-                  <h2 className="text-lg font-bold text-gray-900">{store.storeName}</h2>
+                <div className="min-w-0">
+                  <h2 className="text-lg font-bold text-gray-900 break-words">{store.storeName}</h2>
                   <p className="text-sm text-gray-500">{[store.address.street, store.address.area, store.address.city].filter(Boolean).join(", ")}</p>
                 </div>
                 <span className={`px-3 py-1 rounded-full text-xs font-bold ${STATUS_STYLE[store.status]}`}>{t(store.status)}</span>
               </div>
 
               {store.photos.length > 0 && (
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   {store.photos.map(photo => (
                     <a key={photo} href={photo} target="_blank" rel="noopener noreferrer"><img src={photo} alt="" className="w-20 h-20 rounded-xl object-cover" /></a>
                   ))}
                 </div>
               )}
 
-              <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+              <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2 text-sm">
                 <Item label={t("Owner")}>{store.shopkeeper?.name || "—"} {store.shopkeeper && !store.shopkeeper.emailVerified && <span className="text-red-500"> {t("(email unverified)")} </span>}</Item>
                 <Item label={t("Owner email")}>{store.shopkeeper?.email}</Item>
                 <Item label={t("Shop phone")}><a href={`tel:${store.phone}`} className="text-orange-600">{store.phone}</a></Item>
@@ -146,7 +146,7 @@ export default function Shops() {
               <div className="flex flex-wrap gap-3">
                 {store.status === "Pending" && (
                   <>
-                    <button disabled={decide.isPending} onClick={() => decide.mutate({ storeId: store._id, action: "approve" })} className="flex-1 bg-orange-600 text-white py-2 rounded-xl font-bold disabled:opacity-50"> {t("Approve")} </button>
+                    <button disabled={decide.isPending} onClick={() => decide.mutate({ storeId: store._id, action: "approve" })} className="flex-1 bg-orange-600 text-white px-4 py-2 rounded-xl font-bold disabled:opacity-50"> {t("Approve")} </button>
                     <button disabled={decide.isPending} onClick={() => withReason(store._id, "reject", "Why is this application rejected? (sent to the applicant)")} className="flex-1 bg-red-100 text-red-700 py-2 rounded-xl font-bold disabled:opacity-50"> {t("Reject")} </button>
                   </>
                 )}
@@ -180,7 +180,7 @@ export default function Shops() {
 }
 
 const Item = ({ label, children }: { label: string; children: React.ReactNode }) => (
-  <div>
+  <div className="min-w-0">
     <dt className="text-xs text-gray-500">{label}</dt>
     <dd className="text-gray-800 break-words">{children}</dd>
   </div>

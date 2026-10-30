@@ -1,5 +1,5 @@
 "use client";
-import { useT, useLocale } from "../i18n";
+import { useT, useLocale, useCatalogue } from "../i18n";
 
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
@@ -15,16 +15,20 @@ type Stats = {
   pendingApplications: number; products: number; categories: number; subCategories: number; revenue: number;
   serviceFees: number; refundsDue: number; unreadMessages: number;
 };
+type TopSeller = { _id: string; name: string; nameBn?: string; unit: string; orders: number; quantity: number; bestseller: boolean };
 
 export default function Dashboard() {
   const t = useT();
   const locale = useLocale();
   const { currency } = useContext(ShopContext)!;
+  const name = useCatalogue();
 
-  const { data: stats, isLoading, isError, error } = useQuery({
+  const { data, isLoading, isError, error } = useQuery({
     queryKey: ["dashboardStats"],
-    queryFn: async () => (await axiosInstance.get("/api/admin/dashboard")).data.stats as Stats,
+    queryFn: async () => (await axiosInstance.get("/api/admin/dashboard")).data as { stats: Stats; topSellers: TopSeller[]; topSellersAt?: string },
   });
+  const stats = data?.stats;
+  const topSellers = data?.topSellers || [];
 
   const { data: recentOrders = [] } = useQuery({
     queryKey: ["recentOrders"],
@@ -88,7 +92,7 @@ export default function Dashboard() {
             <ul className="divide-y divide-gray-100">
               {recentOrders.map(order => (
                 <li key={order._id} className="py-3 flex items-center justify-between gap-3 text-sm">
-                  <div>
+                  <div className="min-w-0">
                     <p className="font-mono font-semibold text-gray-800">{shortId(order._id)}</p>
                     <p className="text-gray-500">{order.store?.storeName || t("Shop")} · {order.user?.name || t("Deleted user")} · {new Date(order.createdAt).toLocaleDateString(locale)}</p>
                   </div>
@@ -112,6 +116,32 @@ export default function Dashboard() {
               </Link>
             ))}
           </div>
+        </div>
+
+        <div className="panel p-5 sm:p-6 xl:col-span-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-4 border-b border-stone-100 pb-3">
+            <div>
+              <h2 className="text-lg font-bold text-stone-900"> {t("Best sellers, last 30 days")} </h2>
+              {data?.topSellersAt && <p className="text-xs text-gray-500">{t("Updated once a day")} · {new Date(data.topSellersAt).toLocaleString(locale)}</p>}
+            </div>
+            <Link href="/products" className="inline-flex items-center gap-1 text-sm font-semibold text-orange-700 hover:underline"> {t("Set Popular products")} <ArrowRight className="w-4 h-4" aria-hidden /></Link>
+          </div>
+          {topSellers.length === 0 ? (
+            <p className="py-6 text-center text-gray-500"> {t("No delivered orders in the last 30 days.")} </p>
+          ) : (
+            <ol className="divide-y divide-gray-100">
+              {topSellers.map((p, i) => (
+                <li key={p._id} className="py-3 flex items-center justify-between gap-3 text-sm">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span className="w-6 text-right font-bold text-gray-500">{(i + 1).toLocaleString(locale)}</span>
+                    <p className="font-semibold text-gray-800 truncate">{name(p)}</p>
+                    {p.bestseller && <span className="px-2 py-0.5 rounded-full bg-orange-100 text-orange-700 text-xs font-bold"> {t("Popular")} </span>}
+                  </div>
+                  <p className="text-gray-500 whitespace-nowrap">{t(`${p.orders.toLocaleString(locale)} orders`)}</p>
+                </li>
+              ))}
+            </ol>
+          )}
         </div>
       </div>
     </div>

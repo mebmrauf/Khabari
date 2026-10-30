@@ -58,7 +58,8 @@ export function AdminNav({ onNavigate }: { onNavigate?: () => void }) {
 
 export default function Sidebar() {
   return (
-    <aside className="w-64 flex-shrink-0 bg-white border-r border-stone-200 min-h-[calc(100vh-4rem)] p-4 hidden lg:block">
+    // Stays in place under the sticky header while the page scrolls; scrolls itself on short screens
+    <aside className="w-64 flex-shrink-0 bg-white border-r border-stone-200 h-[calc(100vh-4rem)] sticky top-16 overflow-y-auto p-4 hidden lg:block">
       <AdminNav />
     </aside>
   );
