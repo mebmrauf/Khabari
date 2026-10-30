@@ -5,6 +5,7 @@ import storeModel from "../models/storeModel.js";
 import productModel from "../models/productModel.js";
 import categoryModel from "../models/categoryModel.js";
 import contactModel from "../models/contactModel.js";
+import complaintModel from "../models/complaintModel.js";
 import adminLogModel from "../models/adminLogModel.js";
 import asyncHandler from "../utils/asyncHandler.js";
 import HttpError from "../utils/httpError.js";
@@ -217,6 +218,29 @@ const getActivity = asyncHandler(async (req, res) => {
     res.json({ success: true, activity, pagination: paginationMeta(total, pagination) });
 });
 
+// Small counts for the admin menu, refreshed every minute while the panel is open
+const attentionCounts = asyncHandler(async (req, res) => {
+    const [unreadMessages, pendingApplications, refundsDue, pendingRecipes, openComplaints] = await Promise.all([
+        contactModel.countDocuments({ isRead: false }),
+        storeModel.countDocuments({ status: 'Pending' }),
+        orderModel.countDocuments({ refundDue: { $gt: 0 } }),
+        recipeModel.countDocuments({ status: 'Pending' }),
+        complaintModel.countDocuments({ status: { $in: ['Open', 'Shop replied'] } }),
+    ]);
+    res.json({ success: true, counts: { unreadMessages, pendingApplications, refundsDue, pendingRecipes, openComplaints } });
+});
+
+// Recorded only once the email is on its way, so a failure can simply be sent again
+const replyToMessage = asyncHandler(async (req, res) => {
+    const contact = await contactModel.findById(req.body.id);
+    if (!contact) throw new HttpError(404, "Message not found");
+    if (!await emails.contactReply(contact, req.body.reply)) throw new HttpError(502, "Couldn't send the email. Please try again.");
+    contact.replies.push({ text: req.body.reply });
+    contact.isRead = true;
+    await contact.save();
+    res.json({ success: true, message: "Reply sent", contact });
+});
+
 const markMessageRead = asyncHandler(async (req, res) => {
     const message = await contactModel.findByIdAndUpdate(req.body.id, { isRead: true }, { new: true });
     if (!message) throw new HttpError(404, "Message not found");
@@ -225,5 +249,5 @@ const markMessageRead = asyncHandler(async (req, res) => {
 
 export {
     dashboardStats, getUsers, getAllRecipes, updateRecipeStatus,
-    getStores, decideStore, setStoreVerified, getMessages, markMessageRead, getActivity, setUserSuspended,
+    getStores, decideStore, setStoreVerified, getMessages, markMessageRead, attentionCounts, replyToMessage, getActivity, setUserSuspended,
 };

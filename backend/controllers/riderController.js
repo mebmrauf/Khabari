@@ -8,6 +8,38 @@ import { orderRef } from "../utils/mailer.js";
 import { pushStatus, markDelivered, checkDeliveryCode, notifyOnTheWay } from "../utils/orders.js";
 import { CLOSED_ORDER_STATUSES } from "../config/constants.js";
 
+const becomeRider = async (req, store) => {
+    // A rider delivers for one shop, so other invitations are dropped
+    await storeModel.updateMany({ _id: { $ne: store._id } }, { $pull: { riderInvites: { user: req.user._id } } });
+    await userModel.updateOne({ _id: req.user._id }, { role: 'delivery', riderOf: store._id });
+    await notify(req, store.shopkeeper, `${req.user.name} is now a rider for ${store.storeName}.`, 'rider');
+};
+
+const LINK_GONE = "This invite link has expired or was already used";
+
+// Public: the page behind the link names the shop before anyone signs in
+const riderLinkInfo = asyncHandler(async (req, res) => {
+    const store = await storeModel.findOne({ 'riderLink.code': req.params.code, 'riderLink.expiresAt': { $gt: new Date() }, status: 'Active' }).select('storeName address.area address.city');
+    if (!store) throw new HttpError(404, LINK_GONE);
+    res.json({ success: true, store: { storeName: store.storeName, area: store.address?.area || store.address?.city || '' } });
+});
+
+const acceptRiderLink = asyncHandler(async (req, res) => {
+    if (req.user.role !== 'user') throw new HttpError(400, "You are already a shopkeeper or a rider");
+    if (!req.user.emailVerified) throw new HttpError(403, "Please verify your email address first");
+
+    // One conditional update, so two people opening the same link can't both join
+    const store = await storeModel.findOneAndUpdate(
+        { 'riderLink.code': req.body.code, 'riderLink.expiresAt': { $gt: new Date() }, status: 'Active' },
+        { $unset: { riderLink: '' }, $pull: { riderInvites: { user: req.user._id } }, $addToSet: { riders: req.user._id } },
+        { new: true }
+    );
+    if (!store) throw new HttpError(404, LINK_GONE);
+
+    await becomeRider(req, store);
+    res.json({ success: true, message: `You now deliver for ${store.storeName}` });
+});
+
 const acceptInvite = asyncHandler(async (req, res) => {
     if (req.user.role !== 'user') throw new HttpError(400, "You are already a shopkeeper or a rider");
 
@@ -18,10 +50,7 @@ const acceptInvite = asyncHandler(async (req, res) => {
     );
     if (!store) throw new HttpError(404, "Invitation not found");
 
-    // A rider delivers for one shop, so other invitations are dropped
-    await storeModel.updateMany({ _id: { $ne: store._id } }, { $pull: { riderInvites: { user: req.user._id } } });
-    await userModel.updateOne({ _id: req.user._id }, { role: 'delivery', riderOf: store._id });
-    await notify(req, store.shopkeeper, `${req.user.name} is now a rider for ${store.storeName}.`, 'rider');
+    await becomeRider(req, store);
     res.json({ success: true, message: `You now deliver for ${store.storeName}` });
 });
 
@@ -64,4 +93,4 @@ const updateDeliveryStatus = asyncHandler(async (req, res) => {
     res.json({ success: true, message: `Order marked as ${status}`, order });
 });
 
-export { acceptInvite, declineInvite, myDeliveries, updateDeliveryStatus };
+export { riderLinkInfo, acceptRiderLink, acceptInvite, declineInvite, myDeliveries, updateDeliveryStatus };
