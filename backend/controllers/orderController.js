@@ -47,6 +47,8 @@ const placeOrder = asyncHandler(async (req, res) => {
 
     const store = await storeModel.findOne({ _id: storeId, status: 'Active' });
     if (!store) throw new HttpError(404, "This shop is not available");
+    // Shopkeepers can order from other shops; ordering from their own would only farm points and bonuses
+    if (store.shopkeeper.equals(req.user._id)) throw new HttpError(400, "You can't order from your own shop");
     if (!isOpenNow(store)) throw new HttpError(409, `${store.storeName} is closed right now (open ${store.openTime}–${store.closeTime})`);
     if (!deliversTo(store, address.location)) throw new HttpError(409, `${store.storeName} doesn't deliver to your address. Choose a shop near you.`);
 
@@ -226,8 +228,10 @@ const exportOrders = asyncHandler(async (req, res) => {
 });
 
 // Admin override, e.g. to cancel a stuck order or resolve a dispute
+// Support actions only: the shop runs the normal flow. The admin can cancel an order (refund and points are
+// settled) or close it as delivered when the customer can't give the code, always with a reason.
 const adminUpdateStatus = asyncHandler(async (req, res) => {
-    const { orderId, status } = req.body;
+    const { orderId, status, reason } = req.body;
     const order = await orderModel.findById(orderId);
     if (!order) throw new HttpError(404, "Order not found");
     if (order.status === status) return res.json({ success: true, message: "No change", order });
@@ -237,12 +241,13 @@ const adminUpdateStatus = asyncHandler(async (req, res) => {
     }
 
     if (status === 'Delivered') {
+        order.shopNote = addNote(order.shopNote, `Closed by Khabari: ${reason}`);
         await markDelivered(req, order);
     } else {
-        const points = ['Cancelled', 'Rejected'].includes(status) ? releaseOrderFunds(order) : 0;
-        pushStatus(order, status, 'Updated by admin');
+        const points = releaseOrderFunds(order);
+        pushStatus(order, status, `Khabari: ${reason}`);
         await saveWithPoints(order, points);
-        await notifyCustomer(req, order, `Your order ${orderRef(order)} is now: ${status}`, { email: true });
+        await notifyCustomer(req, order, `Khabari cancelled your order ${orderRef(order)}: ${reason}`, { email: true });
     }
     res.json({ success: true, message: "Status updated", order });
 });

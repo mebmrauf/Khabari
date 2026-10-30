@@ -12,6 +12,7 @@ import { notify } from "../utils/notify.js";
 import { emails } from "../utils/mailer.js";
 import { getPagination, paginationMeta } from "../utils/paginate.js";
 import { storePoint } from "../utils/shops.js";
+import { getTopSellers } from "../utils/topSellers.js";
 import { CLOSED_ORDER_STATUSES, POINTS } from "../config/constants.js";
 
 const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -19,7 +20,7 @@ const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const dashboardStats = asyncHandler(async (req, res) => {
     const [
         users, orders, activeOrders, recipes, pendingRecipes, activeStores, pendingApplications,
-        products, categories, delivered, refundsDue, unreadMessages,
+        products, categories, delivered, refundsDue, unreadMessages, topSellers,
     ] = await Promise.all([
         userModel.countDocuments({}),
         orderModel.countDocuments({}),
@@ -36,6 +37,7 @@ const dashboardStats = asyncHandler(async (req, res) => {
         ]),
         orderModel.countDocuments({ refundDue: { $gt: 0 } }),
         contactModel.countDocuments({ isRead: false }),
+        getTopSellers(),
     ]);
 
     res.json({
@@ -56,7 +58,9 @@ const dashboardStats = asyncHandler(async (req, res) => {
             serviceFees: delivered[0]?.serviceFees || 0,
             refundsDue,
             unreadMessages,
-        }
+        },
+        topSellers: topSellers.items,
+        topSellersAt: topSellers.computedAt,
     });
 });
 

@@ -75,7 +75,7 @@ export default function Users() {
 
   return (
     <div>
-      <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
+      <div className="space-y-3 mb-6">
         <h1 className="text-2xl font-bold text-gray-900"> {t("Users")} <span className="text-gray-500 text-lg">({data?.pagination.total ?? 0})</span></h1>
         <div className="flex flex-wrap gap-2">
           <select value={role} onChange={e => { setRole(e.target.value); setPage(1); }} className="input-field !w-auto">
@@ -84,11 +84,11 @@ export default function Users() {
             <option value="shopkeeper"> {t("Shopkeepers")} </option>
             <option value="delivery"> {t("Riders")} </option>
           </select>
-          <input value={search} onChange={e => setSearch(e.target.value)} placeholder={t("Search name, email or phone...")} className="input-field max-w-xs" />
+          <input value={search} onChange={e => setSearch(e.target.value)} aria-label={t("Search users")} placeholder={t("Search name, email or phone...")} className="input-field sm:max-w-xs flex-1 min-w-56" />
         </div>
       </div>
       <div className="bg-white rounded-2xl border border-gray-200 overflow-x-auto">
-        <table className="w-full text-left text-sm">
+        <table className="stack-table w-full text-left text-sm">
           <thead className="bg-gray-50 border-b border-gray-200 font-semibold text-gray-600">
             <tr>
               <th className="p-4"> {t("Name")} </th>
@@ -109,16 +109,16 @@ export default function Users() {
             ) : users.map((user) => (
               <tr key={user._id} className="hover:bg-gray-50">
                 <td className="p-4 font-bold text-gray-800">{user.name}</td>
-                <td className="p-4 text-gray-600">{user.email} {user.emailVerified ? <BadgeCheck className="inline w-4 h-4 text-green-600 -mt-0.5" aria-label={t("Verified")} /> : <span className="text-xs text-amber-600"> {t("unverified")} </span>}</td>
-                <td className="p-4 text-gray-600">{user.phone || "—"}</td>
-                <td className="p-4 text-gray-600">{[user.address?.area, user.address?.city].filter(Boolean).join(", ") || "—"}</td>
-                <td className="p-4 text-gray-600">{user.points}</td>
-                <td className="p-4">
-                  <span className={`px-3 py-1 rounded-full text-xs font-bold ${ROLE_STYLE[user.role]}`}>{t(ROLE_LABEL[user.role])}</span>
-                  {user.riderOf && <span className="block text-xs text-gray-500 mt-1"> {t("for")} {user.riderOf.storeName}</span>}
+                <td data-label={t("Email")} className="p-4 text-gray-600"><span>{user.email} {user.emailVerified ? <BadgeCheck className="inline w-4 h-4 text-green-600 -mt-0.5" aria-label={t("Verified")} /> : <span className="text-xs text-amber-600"> {t("unverified")} </span>}</span></td>
+                <td data-label={t("Phone")} className="p-4 text-gray-600">{user.phone || "—"}</td>
+                <td data-label={t("Area")} className="p-4 text-gray-600">{[user.address?.area, user.address?.city].filter(Boolean).join(", ") || "—"}</td>
+                <td data-label={t("Points")} className="p-4 text-gray-600">{user.points}</td>
+                <td data-label={t("Role")} className="p-4">
+                  <span><span className={`px-3 py-1 rounded-full text-xs font-bold ${ROLE_STYLE[user.role]}`}>{t(ROLE_LABEL[user.role])}</span>
+                  {user.riderOf && <span className="block text-xs text-gray-500 mt-1"> {t("for")} {user.riderOf.storeName}</span>}</span>
                 </td>
-                <td className="p-4 text-gray-500">{new Date(user.createdAt).toLocaleDateString(locale)}</td>
-                <td className="p-4 text-right">
+                <td data-label={t("Joined")} className="p-4 text-gray-500">{new Date(user.createdAt).toLocaleDateString(locale)}</td>
+                <td className="p-4 md:text-right">
                   {user.suspended && <span className="block text-xs font-bold text-red-700 mb-1">{t("Suspended")}</span>}
                   <button disabled={suspend.isPending} onClick={() => toggleSuspended(user)} className={`px-3 py-1.5 rounded-lg text-xs font-bold border disabled:opacity-50 ${user.suspended ? "border-gray-300 text-gray-700" : "border-red-200 text-red-700 hover:bg-red-50"}`}>
                     {t(user.suspended ? "Restore" : "Suspend")}

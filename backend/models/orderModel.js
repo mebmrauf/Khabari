@@ -99,6 +99,7 @@ orderSchema.index({ user: 1, requestId: 1 }, { unique: true, partialFilterExpres
 orderSchema.index({ store: 1, status: 1, createdAt: -1 });
 orderSchema.index({ store: 1, status: 1, deliveredAt: -1 });
 orderSchema.index({ rider: 1, status: 1 });
+orderSchema.index({ status: 1, deliveredAt: -1 }); // admin dashboard: best sellers of the last 30 days
 orderSchema.index({ transactionId: 1 });
 orderSchema.index({ 'refundChecks.ref': 1 }, { sparse: true });
 // Finds unpaid online orders to expire without scanning all orders

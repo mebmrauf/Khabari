@@ -48,8 +48,8 @@ function OrderPreview() {
 export default function Hero() {
   const t = useT();
   return (
-    <section className="bg-gradient-to-b from-orange-50 to-[var(--canvas)] border-b border-stone-200/60">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14 lg:py-20 grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-14 items-center">
+    <section className="bg-gradient-to-b from-orange-50 to-[var(--canvas)] border-b border-stone-200/60 flex items-center min-h-[calc(100svh-8rem)] lg:min-h-[calc(100svh-4rem)]">
+      <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14 lg:py-20 grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-14 items-center">
         <div className="animate-fade-in">
           <h1 className="text-[2.1rem] leading-[1.15] sm:text-5xl lg:text-[3.6rem] font-extrabold text-stone-900 tracking-tight">
             {t("home.motto")} <span className="text-orange-600 block">{t("home.mottoEnd")}</span>

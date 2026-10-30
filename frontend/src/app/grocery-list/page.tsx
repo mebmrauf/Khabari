@@ -10,7 +10,7 @@ import { ShopStatus } from "../../components/ShopCard";
 import LocationModal from "../../components/LocationModal";
 import PageHeader from "../../components/ui/PageHeader";
 import EmptyState from "../../components/ui/EmptyState";
-import { ClipboardList, CalendarDays, MapPin, Store, AlertTriangle, ShoppingCart } from "lucide-react";
+import { ClipboardList, CalendarDays, MapPin, Store, AlertTriangle, ShoppingCart, Trash2 } from "lucide-react";
 import { useDialog } from "../../components/ui/DialogProvider";
 import type { GroceryItem, GroceryQuote } from "../../types";
 import { returnHref } from "../../utils/next";
@@ -61,6 +61,18 @@ export default function GroceryListPage() {
     }
   };
 
+  // Takes an item off the list (shop prices are worked out again without it)
+  const remove = async (item: GroceryItem) => {
+    if (!list) return;
+    setList({ ...list, items: list.items.filter(i => i._id !== item._id) });
+    try {
+      await axiosInstance.put("/api/cart/update", { items: [{ _id: item._id, remove: true }] });
+    } catch (err) {
+      toast.error(getErrorMessage(err));
+    }
+    load();
+  };
+
   // Puts the items this shop has into the cart and goes to checkout
   const orderFrom = async (quote: GroceryQuote) => {
     if (!list) return;
@@ -97,13 +109,18 @@ export default function GroceryListPage() {
           <h2 className="font-bold text-stone-900">{t("list.need", { wanted, total: list.items.length })}</h2>
           <div className="panel divide-y divide-stone-100 overflow-hidden">
             {list.items.map(item => (
-              <label key={item._id} className={`px-4 py-3.5 flex items-center justify-between gap-3 cursor-pointer ${item.checked ? "bg-stone-50" : "hover:bg-orange-50/50"}`}>
-                <span className="flex items-center gap-3">
-                  <input type="checkbox" checked={item.checked} onChange={() => toggle(item)} className="w-5 h-5 accent-orange-600" />
-                  <span className={item.checked ? "text-gray-500 line-through" : "font-semibold text-stone-900"}>{catalogue.name(item)}</span>
-                </span>
-                <span className="text-gray-500">{catalogue.qty(item.quantity, item.unit)}</span>
-              </label>
+              <div key={item._id} className={`pl-4 pr-2 flex items-center gap-2 ${item.checked ? "bg-stone-50" : "hover:bg-orange-50/50"}`}>
+                <label className="flex-1 py-3.5 flex items-center justify-between gap-3 cursor-pointer">
+                  <span className="flex items-center gap-3">
+                    <input type="checkbox" checked={item.checked} onChange={() => toggle(item)} className="w-5 h-5 accent-orange-600" />
+                    <span className={item.checked ? "text-gray-500 line-through" : "font-semibold text-stone-900"}>{catalogue.name(item)}</span>
+                  </span>
+                  <span className="text-gray-500">{catalogue.qty(item.quantity, item.unit)}</span>
+                </label>
+                <button onClick={() => remove(item)} className="btn-ghost !p-2 !min-h-11 !min-w-11" aria-label={t("list.remove", { name: catalogue.name(item) })}>
+                  <Trash2 className="w-5 h-5" aria-hidden />
+                </button>
+              </div>
             ))}
           </div>
           {list.unmatched.length > 0 && (
@@ -126,13 +143,15 @@ export default function GroceryListPage() {
           ) : wanted === 0 ? (
             <p className="panel p-6 text-gray-500">{t("list.allTicked")}</p>
           ) : (
-            quotes.map((quote, i) => (
+            quotes.map((quote, i, all) => (
               <div key={quote._id} className={`panel p-4 sm:p-5 ${i === 0 ? "!border-orange-400 ring-1 ring-orange-400" : ""}`}>
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <div className="flex items-center gap-2">
                       <Link href={`/shop/${quote._id}`} className="font-bold text-lg text-stone-900 hover:text-orange-700">{quote.storeName}</Link>
                       {i === 0 && <span className="badge badge-orange">{t("list.bestMatch")}</span>}
+                      {/* Best match has everything; the cheapest may be missing some items, shown below */}
+                      {i > 0 && quote.total === Math.min(...all.map(q => q.total)) && <span className="badge badge-green">{t("list.lowestTotal")}</span>}
                     </div>
                     <div className="flex flex-wrap items-center gap-2 text-sm text-gray-500 mt-1">
                       <span>{t("list.km", { km: quote.distanceKm ?? 0 })}</span>

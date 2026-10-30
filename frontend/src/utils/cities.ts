@@ -27,3 +27,29 @@ export const cityNear = (location?: LatLng | null): string => {
   }
   return best;
 };
+
+// Neighbourhoods people type into the area box; picking one moves the pin there, so typing
+// "Merul Badda" finds the shops in Merul Badda. Centres are approximate: tap the map to be exact.
+// shortcut: a fixed list of busy areas, replace with Barikoi address search when it's added
+export const AREAS: { en: string; bn: string; lat: number; lng: number }[] = [
+  { en: "Badda", bn: "বাড্ডা", lat: 23.7806, lng: 90.4262 },
+  { en: "Merul Badda", bn: "মেরুল বাড্ডা", lat: 23.7727, lng: 90.4247 },
+  { en: "Rampura", bn: "রামপুরা", lat: 23.7612, lng: 90.4214 },
+  { en: "Gulshan", bn: "গুলশান", lat: 23.7925, lng: 90.4078 },
+  { en: "Banani", bn: "বনানী", lat: 23.7940, lng: 90.4043 },
+  { en: "Mohakhali", bn: "মহাখালী", lat: 23.7783, lng: 90.4055 },
+  { en: "Bashundhara", bn: "বসুন্ধরা", lat: 23.8193, lng: 90.4526 },
+  { en: "Uttara", bn: "উত্তরা", lat: 23.8759, lng: 90.3795 },
+  { en: "Mirpur", bn: "মিরপুর", lat: 23.8223, lng: 90.3654 },
+  { en: "Mohammadpur", bn: "মোহাম্মদপুর", lat: 23.7662, lng: 90.3589 },
+  { en: "Dhanmondi", bn: "ধানমন্ডি", lat: 23.7465, lng: 90.3760 },
+  { en: "Farmgate", bn: "ফার্মগেট", lat: 23.7568, lng: 90.3891 },
+  { en: "Motijheel", bn: "মতিঝিল", lat: 23.7330, lng: 90.4172 },
+  { en: "Agrabad", bn: "আগ্রাবাদ", lat: 22.3264, lng: 91.8124 },
+];
+
+export const areaLocation = (name: string): LatLng | null => {
+  const key = name.trim().toLowerCase();
+  const area = AREAS.find(a => a.en.toLowerCase() === key || a.bn === name.trim());
+  return area ? { lat: area.lat, lng: area.lng } : null;
+};

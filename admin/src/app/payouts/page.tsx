@@ -56,7 +56,7 @@ export default function Payouts() {
           {data.stores.map(s => {
             const owesShop = s.balance > 0;
             return (
-              <li key={s._id} className="bg-white rounded-2xl border border-gray-200 p-4 text-sm">
+              <li key={s._id} className="bg-white rounded-2xl border border-gray-200 p-4 text-sm [overflow-wrap:anywhere]">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <p className="font-bold text-gray-900">{s.storeName}</p>

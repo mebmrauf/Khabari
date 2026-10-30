@@ -91,15 +91,6 @@ export const en = {
   "home.messText": "Count everyone's meals, record bazar and rent, and Khabari works out the meal rate and who owes what.",
   "home.messCta": "Open mess hisab",
 
-  "policy.title": "Why Khabari",
-  "policy.1.title": "Verified local shops",
-  "policy.1.text": "Every partner shop is checked before it can take orders, and rated by customers after each delivery.",
-  "policy.2.title": "Real shop prices",
-  "policy.2.text": "You see each shop's own price before ordering, so you can pick the best value near you.",
-  "policy.3.title": "Cash or online",
-  "policy.3.text": "Pay the rider in cash, or pay online with bKash, Nagad or card through SSLCommerz.",
-  "policy.4.title": "Fair refunds",
-  "policy.4.text": "If a shop can't supply an item or cancels, you don't pay for it. Online payments are refunded.",
 
   "product.popular": "Popular",
   "product.about": "About",
@@ -229,15 +220,6 @@ export const bn: Record<keyof typeof en, string> = {
   "home.messText": "সবার মিল গুনুন, বাজার আর ভাড়া লিখে রাখুন, মিল রেট আর কে কত দেবে তা খাবারি হিসাব করে দেবে।",
   "home.messCta": "মেসের হিসাব খুলুন",
 
-  "policy.title": "কেন খাবারি",
-  "policy.1.title": "যাচাই করা স্থানীয় দোকান",
-  "policy.1.text": "প্রতিটি পার্টনার দোকান অর্ডার নেওয়ার আগে যাচাই করা হয়, আর প্রতিটি ডেলিভারির পর ক্রেতারা রেটিং দেন।",
-  "policy.2.title": "দোকানের আসল দাম",
-  "policy.2.text": "অর্ডারের আগেই প্রতিটি দোকানের নিজের দাম দেখতে পান, তাই কাছের সেরা দামটি বেছে নিতে পারেন।",
-  "policy.3.title": "নগদ বা অনলাইন",
-  "policy.3.text": "রাইডারকে নগদে দিন, অথবা SSLCommerz-এর মাধ্যমে বিকাশ, নগদ বা কার্ডে অনলাইনে পেমেন্ট করুন।",
-  "policy.4.title": "ন্যায্য রিফান্ড",
-  "policy.4.text": "দোকান কোনো পণ্য দিতে না পারলে বা অর্ডার বাতিল করলে তার টাকা আপনাকে দিতে হবে না। অনলাইন পেমেন্ট ফেরত দেওয়া হয়।",
 
   "product.popular": "জনপ্রিয়",
   "product.about": "প্রায়",

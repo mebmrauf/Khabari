@@ -14,10 +14,10 @@ const TABS: { href: string; key: TranslationKey; icon: typeof Home; match: (path
   { href: "/account", key: "nav.account", icon: User, match: p => ["/account", "/profile", "/orders", "/login", "/partner"].some(x => p.startsWith(x)) },
 ];
 
-// Shopkeepers and riders work from their dashboard: it takes the Planner's place (Account stays,
-// for profile, orders and logout)
+// Shopkeepers and riders work from their dashboard: it is their first tab, in Home's place (the
+// customer home sends them there); shopping, planner, cart and account stay as for everyone
 const tabsFor = (role: string | null | undefined) => {
-  const swap = (tab: (typeof TABS)[number]) => TABS.map(t => (t.href === "/planner" ? tab : t));
+  const swap = (tab: (typeof TABS)[number]) => TABS.map(t => (t.href === "/" ? tab : t));
   if (role === "shopkeeper") return swap({ href: "/shopkeeper", key: "nav.myShop", icon: Store, match: p => p.startsWith("/shopkeeper") });
   if (role === "delivery") return swap({ href: "/delivery", key: "nav.deliveries", icon: Bike, match: p => p.startsWith("/delivery") });
   return TABS;

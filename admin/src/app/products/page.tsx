@@ -138,8 +138,8 @@ export default function Products() {
       </div>
 
       <div className="flex flex-wrap gap-3 mb-6">
-        <input value={search} onChange={e => setSearch(e.target.value)} placeholder={t("Search products...")} className="input-field max-w-xs" />
-        <select value={categoryFilter} onChange={e => { setCategoryFilter(e.target.value); setPage(1); }} className="input-field max-w-xs">
+        <input value={search} onChange={e => setSearch(e.target.value)} placeholder={t("Search products...")} className="input-field sm:max-w-xs" />
+        <select value={categoryFilter} onChange={e => { setCategoryFilter(e.target.value); setPage(1); }} className="input-field sm:max-w-xs">
           <option value=""> {t("All categories")} </option>
           {categories.map(c => <option key={c._id} value={c.value}>{name(c)}</option>)}
         </select>
@@ -147,7 +147,7 @@ export default function Products() {
 
       {isLoading ? <p className="text-gray-500"> {t("Loading products...")} </p> : isError ? <p className="text-red-700">{getErrorMessage(error)}</p> : (
         <div className="bg-white rounded-2xl border border-gray-200 overflow-x-auto">
-          <table className="w-full text-left text-sm">
+          <table className="stack-table w-full text-left text-sm">
             <thead className="bg-gray-50 border-b border-gray-200 font-semibold text-gray-600">
               <tr>
                 <th className="p-4"> {t("Product")} </th>
@@ -169,9 +169,9 @@ export default function Products() {
                       </div>
                     </div>
                   </td>
-                  <td className="p-4 text-gray-600">{categoryName(p.category)}<br /><span className="text-xs text-gray-500">{(() => { const sub = categories.find(c => c.value === p.category)?.subCategories.find(s => s.value === p.subCategory); return sub ? name(sub) : p.subCategory; })()}</span></td>
-                  <td className="p-4 font-semibold">~{currency}{p.price} / {t(p.unit)}</td>
-                  <td className="p-4 text-gray-600">{(p.aliases || []).join(", ") || "—"}</td>
+                  <td data-label={t("Category")} className="p-4 text-gray-600"><span>{categoryName(p.category)}<br /><span className="text-xs text-gray-500">{(() => { const sub = categories.find(c => c.value === p.category)?.subCategories.find(s => s.value === p.subCategory); return sub ? name(sub) : p.subCategory; })()}</span></span></td>
+                  <td data-label={t("Price")} className="p-4 font-semibold">~{currency}{p.price} / {t(p.unit)}</td>
+                  <td data-label={t("Also called")} className="p-4 text-gray-600">{(p.aliases || []).join(", ") || "—"}</td>
                   <td className="p-4 space-x-3 whitespace-nowrap">
                     <button onClick={() => editProduct(p)} className="text-blue-600 font-bold hover:underline"> {t("Edit")} </button>
                     <button
@@ -252,7 +252,7 @@ export default function Products() {
 
             <label className="flex items-center gap-2 text-sm font-semibold text-gray-700">
               <input type="checkbox" checked={form.bestseller} onChange={e => setForm({ ...form, bestseller: e.target.checked })} className="accent-orange-600 w-4 h-4" />
-               {t("Show as best seller")} </label>
+               {t("Show as Popular")} </label>
 
             {categories.length === 0 && <p className="text-sm text-red-500"> {t("Create a category first on the Categories page.")} </p>}
 
