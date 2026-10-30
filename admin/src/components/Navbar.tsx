@@ -42,8 +42,8 @@ export default function Navbar() {
 
       {/* Slide-out menu for phones and tablets */}
       {menuOpen && (
-        <div className="lg:hidden fixed inset-0 z-50 bg-stone-900/50" onClick={() => setMenuOpen(false)}>
-          <div className="absolute inset-y-0 left-0 w-72 max-w-[85vw] bg-white p-4 shadow-xl" onClick={e => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={t("Menu")}>
+        <div className="lg:hidden fixed inset-x-0 top-0 h-lvh z-50 bg-stone-900/50" onClick={() => setMenuOpen(false)}>
+          <div className="absolute top-0 left-0 h-lvh w-72 max-w-[85vw] bg-white p-4 pb-24 overflow-y-auto shadow-xl" onClick={e => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={t("Menu")}>
             <div className="flex items-center justify-between mb-4">
               <span className="font-bold text-stone-900"> {t("Menu")} </span>
               <button onClick={() => setMenuOpen(false)} className="btn-ghost !p-2 !min-h-0" aria-label={t("Close menu")}><X className="w-5 h-5" aria-hidden /></button>
