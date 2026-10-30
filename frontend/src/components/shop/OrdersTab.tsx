@@ -173,19 +173,18 @@ export default function OrdersTab({ store, refreshKey }: { store: MyShop; refres
                   const replacements = store.inventory.filter(i => i.inStock && i.product.unit === item.unit && i.product._id !== item.product);
                   const choice = item.ifMissing || order.ifMissing || "call";
                   return (
-                    <li key={index} className="py-2 text-sm">
-                      <div className={`flex items-center justify-between gap-3 ${item.unavailable || e.unavailable ? "opacity-50 line-through" : ""}`}>
-                        <label className="flex items-center gap-2">
-                          {editable && !item.unavailable && (
-                            <input type="checkbox" checked={!!e.unavailable} onChange={() => edit(order._id, index, { unavailable: !e.unavailable })} className="accent-red-600 w-5 h-5" aria-label={t("shop.markUnavailable", { name: catalogue.name(item) })} />
-                          )}
-                          <span>{catalogue.name(item)} · <b>{catalogue.qty(item.quantity, item.unit)}</b>{item.replacedFrom ? ` · ${t("shop.replacedFrom", { name: item.replacedFrom })}` : ""}
-                            {item.ifMissing && editable ? <span className="text-orange-700"> · {t("shop.itemChoice", { choice: t(`cart.ifMissing.${item.ifMissing}`) })}</span> : null}</span>
-                        </label>
-                        <span>{money(item.lineTotal)}{item.unavailable ? ` · ${t("shop.unavailable")}` : ""}</span>
-                      </div>
+                    <li key={index} className="py-2 text-sm flex flex-wrap items-center gap-x-4 gap-y-2">
+                      {/* One line when there is room: item, weight, replacement, price; on phones the controls go under the item */}
+                      <label className={`flex items-center gap-2 flex-1 min-w-0 ${item.unavailable || e.unavailable ? "opacity-50 line-through" : ""}`}>
+                        {editable && !item.unavailable && (
+                          <input type="checkbox" checked={!!e.unavailable} onChange={() => edit(order._id, index, { unavailable: !e.unavailable })} className="accent-red-600 w-5 h-5 flex-shrink-0" aria-label={t("shop.markUnavailable", { name: catalogue.name(item) })} />
+                        )}
+                        <span>{catalogue.name(item)} · <b>{catalogue.qty(item.quantity, item.unit)}</b>{item.replacedFrom ? ` · ${t("shop.replacedFrom", { name: item.replacedFrom })}` : ""}
+                          {item.ifMissing && editable ? <span className="text-orange-700"> · {t("shop.itemChoice", { choice: t(`cart.ifMissing.${item.ifMissing}`) })}</span> : null}</span>
+                      </label>
+                      <span className={`whitespace-nowrap md:order-last ${item.unavailable || e.unavailable ? "opacity-50 line-through" : ""}`}>{money(item.lineTotal)}{item.unavailable ? ` · ${t("shop.unavailable")}` : ""}</span>
                       {editable && !item.unavailable && !e.unavailable && (WEIGHED.includes(item.unit) || (choice !== "remove" && !item.replacedFrom && replacements.length > 0)) && (
-                        <div className="flex flex-col sm:flex-row sm:items-center gap-2 mt-2 ml-7">
+                        <div className="flex flex-wrap items-center gap-2 w-full pl-7 md:w-auto md:pl-0">
                           {WEIGHED.includes(item.unit) && (
                             <label className="flex items-center gap-2">
                               <span className="text-gray-500 whitespace-nowrap">{t("shop.weighed")}</span>
@@ -194,7 +193,7 @@ export default function OrdersTab({ store, refreshKey }: { store: MyShop; refres
                             </label>
                           )}
                           {choice !== "remove" && !item.replacedFrom && replacements.length > 0 && (
-                            <select value={e.replaceWith || ""} onChange={ev => edit(order._id, index, { replaceWith: ev.target.value || undefined })} aria-label={t("shop.replaceWith")} className="input-field !min-h-10 !py-1.5 sm:!w-56 sm:ml-auto">
+                            <select value={e.replaceWith || ""} onChange={ev => edit(order._id, index, { replaceWith: ev.target.value || undefined })} aria-label={t("shop.replaceWith")} className="input-field !min-h-10 !py-1.5 md:!w-48">
                               <option value="">{t("shop.replaceWith")}</option>
                               {replacements.map(r => <option key={r.product._id} value={r.product._id}>{catalogue.name(r.product)} · {money(r.price)}</option>)}
                             </select>
