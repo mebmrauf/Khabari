@@ -88,6 +88,8 @@ const orderSchema = new mongoose.Schema({
     codeAttempts: { type: Number, default: 0 },
 
     rider: { type: mongoose.Schema.Types.ObjectId, ref: 'user', default: null },
+    // Who takes it when that person has no Khabari account: shown to the customer; the shop still enters the code
+    deliveryName: { type: String, trim: true, maxlength: 60, default: '' },
     // Cash collected by a rider and handed over to the shopkeeper
     cashSettled: { type: Boolean, default: false },
 // optimisticConcurrency: a save fails with VersionError if someone else saved the order since it was
@@ -99,6 +101,7 @@ orderSchema.index({ user: 1, requestId: 1 }, { unique: true, partialFilterExpres
 orderSchema.index({ store: 1, status: 1, createdAt: -1 });
 orderSchema.index({ store: 1, status: 1, deliveredAt: -1 });
 orderSchema.index({ rider: 1, status: 1 });
+orderSchema.index({ refundDue: 1 }, { partialFilterExpression: { refundDue: { $gt: 0 } } }); // admin menu counter
 orderSchema.index({ status: 1, deliveredAt: -1 }); // admin dashboard: best sellers of the last 30 days
 orderSchema.index({ transactionId: 1 });
 orderSchema.index({ 'refundChecks.ref': 1 }, { sparse: true });

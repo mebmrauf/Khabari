@@ -2,7 +2,7 @@ import express from 'express';
 import {
     applyForShop, getMyApplication, getStore, updateSettings,
     setInventoryItem, bulkUpdateInventory, removeInventoryItem,
-    inviteRider, cancelRiderInvite, removeRider,
+    inviteRider, createRiderLink, cancelRiderInvite, removeRider,
     getOrders, acceptOrder, adjustOrder, addPackingPhoto, rejectOrder, assignRider, updateOrderStatus,
     cashSummary, settleCash, getStats,
     listKhata, addKhataCustomer, getKhataEntries, addKhataEntry,
@@ -35,6 +35,7 @@ shopkeeperRouter.put('/inventory', shopkeeper, validateRequest(inventoryBulkSche
 shopkeeperRouter.delete('/inventory/item', shopkeeper, validateRequest(productIdSchema), removeInventoryItem);
 
 shopkeeperRouter.post('/riders/invite', shopkeeper, validateRequest(riderInviteSchema), inviteRider);
+shopkeeperRouter.post('/riders/link', shopkeeper, createRiderLink);
 shopkeeperRouter.delete('/riders/invite', shopkeeper, validateRequest(riderIdSchema), cancelRiderInvite);
 shopkeeperRouter.delete('/riders', shopkeeper, validateRequest(riderIdSchema), removeRider);
 

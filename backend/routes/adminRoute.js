@@ -1,14 +1,14 @@
 import express from 'express';
 import {
     dashboardStats, getUsers, getAllRecipes, updateRecipeStatus,
-    getStores, decideStore, setStoreVerified, getMessages, markMessageRead, getActivity, setUserSuspended,
+    getStores, decideStore, setStoreVerified, getMessages, markMessageRead, attentionCounts, replyToMessage, getActivity, setUserSuspended,
 } from '../controllers/adminController.js';
 import { allOrders, exportOrders, adminUpdateStatus, markRefunded } from '../controllers/orderController.js';
 import { adminComplaints, adminDecide, complaintStatsByShop } from '../controllers/complaintController.js';
 import { listBalances, storeEntries, recordPayment } from '../controllers/ledgerController.js';
 import adminAuth from '../middleware/adminAuth.js';
 import {
-    validateRequest, recipeStatusSchema, storeDecisionSchema, idSchema, adminOrderStatusSchema, orderIdSchema, userSuspendSchema, complaintDecisionSchema, storeVerifySchema, payoutSchema,
+    validateRequest, messageReplySchema, recipeStatusSchema, storeDecisionSchema, idSchema, adminOrderStatusSchema, orderIdSchema, userSuspendSchema, complaintDecisionSchema, storeVerifySchema, payoutSchema,
 } from '../middleware/validator.js';
 
 const adminRouter = express.Router();
@@ -33,8 +33,10 @@ adminRouter.put('/complaint', validateRequest(complaintDecisionSchema), adminDec
 adminRouter.get('/payouts', listBalances);
 adminRouter.get('/payouts/:storeId', storeEntries);
 adminRouter.post('/payouts', validateRequest(payoutSchema), recordPayment);
+adminRouter.get('/counts', attentionCounts);
 adminRouter.get('/messages', getMessages);
 adminRouter.get('/activity', getActivity);
 adminRouter.put('/message/read', validateRequest(idSchema), markMessageRead);
+adminRouter.put('/message/reply', validateRequest(messageReplySchema), replyToMessage);
 
 export default adminRouter;

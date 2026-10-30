@@ -124,6 +124,12 @@ export const emails = {
         lines: [`Hi ${user.name}, ${store.storeName} has invited you to deliver their orders.`, 'Accept the invitation from your profile page.'],
         action: { label: 'View invitation', url: frontendUrl('/profile') },
     }),
+    contactReply: (contact, reply) => sendEmail({
+        to: contact.email,
+        subject: `Re: ${contact.subject}`,
+        heading: 'Reply from Khabari',
+        lines: [`Hi ${contact.name},`, ...reply.split(/\n+/)],
+    }),
     newOrderForShop: (shopkeeper, store, order) => sendEmail({
         to: shopkeeper.email,
         lang: shopkeeper.preferredLanguage,
