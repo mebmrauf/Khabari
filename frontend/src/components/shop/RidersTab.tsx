@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { Copy, Link2, MessageCircle } from "lucide-react";
 import { toast } from "react-toastify";
 import axiosInstance from "../../utils/axiosInstance";
 import { getErrorMessage } from "../../utils/errors";
@@ -24,6 +25,26 @@ export default function RidersTab({ store, onChange }: { store: MyShop; onChange
     }
   };
 
+  const [link, setLink] = useState("");
+
+  const createLink = async () => {
+    try {
+      const res = await axiosInstance.post("/api/shopkeeper/riders/link");
+      setLink(`${window.location.origin}/rider-invite/${res.data.code}`);
+    } catch (err) {
+      toast.error(getErrorMessage(err));
+    }
+  };
+
+  const copyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(link);
+      toast.success(t("shop.riderLinkCopied"));
+    } catch {
+      toast.error(link); // no clipboard access: the link is still visible to copy by hand
+    }
+  };
+
   const invite = async (e: React.FormEvent) => {
     e.preventDefault();
     if (await call("post", "/api/shopkeeper/riders/invite", { email })) setEmail("");
@@ -31,6 +52,17 @@ export default function RidersTab({ store, onChange }: { store: MyShop; onChange
 
   return (
     <div className="space-y-6">
+      <div className="panel p-5 space-y-3">
+        <h3 className="font-bold text-gray-900">{t("shop.riderLinkTitle")}</h3>
+        <p className="text-sm text-gray-500">{t("shop.riderLinkHint")}</p>
+        {link && <p className="text-sm bg-stone-50 rounded-xl px-3 py-2 break-all">{link}</p>}
+        <div className="flex flex-wrap gap-3">
+          {link && <a href={`https://wa.me/?text=${encodeURIComponent(t("shop.riderLinkMessage", { shop: store.storeName, url: link }))}`} target="_blank" rel="noopener noreferrer" className="btn-primary"><MessageCircle className="w-4 h-4" aria-hidden />{t("shop.riderLinkWhatsApp")}</a>}
+          {link && <button type="button" onClick={copyLink} className="btn-secondary"><Copy className="w-4 h-4" aria-hidden />{t("shop.riderLinkCopy")}</button>}
+          <button type="button" onClick={createLink} className={link ? "btn-ghost" : "btn-primary"}><Link2 className="w-4 h-4" aria-hidden />{t(link ? "shop.riderLinkNew" : "shop.riderLinkCreate")}</button>
+        </div>
+      </div>
+
       <form onSubmit={invite} className="panel p-5 space-y-3">
         <h3 className="font-bold text-gray-900">{t("shop.inviteRider")}</h3>
         <p className="text-sm text-gray-500">{t("shop.ridersHint")}</p>

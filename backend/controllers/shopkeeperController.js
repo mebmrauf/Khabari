@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import mongoose from "mongoose";
 import { translateText } from "../../shared/messages.mjs";
 import storeModel from "../models/storeModel.js";
@@ -170,6 +171,15 @@ const inviteRider = asyncHandler(async (req, res) => {
     res.json({ success: true, message: `Invitation sent to ${rider.name}` });
 });
 
+// A new link replaces the old one, so a link sent to the wrong person can be stopped
+const createRiderLink = asyncHandler(async (req, res) => {
+    const store = await loadOwnStore(req.user._id);
+    if (store.status !== 'Active') throw new HttpError(400, "Your shop must be approved before inviting riders");
+    const riderLink = { code: crypto.randomBytes(16).toString('hex'), expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000) };
+    await storeModel.updateOne({ _id: store._id }, { $set: { riderLink } });
+    res.json({ success: true, message: "New invite link ready", ...riderLink });
+});
+
 const cancelRiderInvite = asyncHandler(async (req, res) => {
     await storeModel.updateOne({ shopkeeper: req.user._id }, { $pull: { riderInvites: { user: req.body.riderId } } });
     res.json({ success: true, message: "Invitation cancelled" });
@@ -301,9 +311,10 @@ const assignRider = asyncHandler(async (req, res) => {
     if (riderId && !store.riders.some(r => r.toString() === riderId)) throw new HttpError(400, "That rider doesn't deliver for your shop");
 
     order.rider = riderId;
+    order.deliveryName = riderId ? '' : req.body.deliveryName ?? order.deliveryName;
     await order.save();
     if (riderId) await notify(req, riderId, `New delivery: order ${orderRef(order)} to ${order.address.area || order.address.city}.`, 'order');
-    res.json({ success: true, message: riderId ? "Rider assigned" : "You'll deliver this order yourself", order });
+    res.json({ success: true, message: riderId ? "Rider assigned" : order.deliveryName ? "Delivery person saved" : "You'll deliver this order yourself", order });
 });
 
 const ALLOWED_NEXT = {
@@ -325,7 +336,7 @@ const updateOrderStatus = asyncHandler(async (req, res) => {
     } else {
         pushStatus(order, status);
         await order.save();
-        if (status === 'Out for Delivery') await notifyOnTheWay(req, order, store.storeName);
+        if (status === 'Out for Delivery') await notifyOnTheWay(req, order, order.deliveryName || store.storeName);
         else await notifyCustomer(req, order, `Your order ${orderRef(order)} is now: ${status}`);
     }
     res.json({ success: true, message: `Order marked as ${status}`, order });
@@ -505,7 +516,7 @@ const reviewStore = asyncHandler(async (req, res) => {
 export {
     applyForShop, getMyApplication, getStore, updateSettings,
     setInventoryItem, bulkUpdateInventory, removeInventoryItem,
-    inviteRider, cancelRiderInvite, removeRider,
+    inviteRider, createRiderLink, cancelRiderInvite, removeRider,
     getOrders, acceptOrder, adjustOrder, addPackingPhoto, rejectOrder, assignRider, updateOrderStatus,
     cashSummary, settleCash, getStats,
     listKhata, addKhataCustomer, getKhataEntries, addKhataEntry,
