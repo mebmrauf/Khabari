@@ -8,7 +8,7 @@
     "start": "node server.js",
     "worker": "node worker.js",
     "seed:categories": "node scripts/initCategories.js",
-    "test": "NODE_ENV=test JWT_SECRET=test-secret NODE_OPTIONS=--experimental-vm-modules jest --detectOpenHandles",
+    "test": "NODE_ENV=test JWT_SECRET=test-secret NODE_NO_WARNINGS=1 NODE_OPTIONS=--experimental-vm-modules jest --detectOpenHandles",
     "seed:demo": "node scripts/seedDemo.js",
     "seed:products": "node scripts/addProducts.js",
     "push:demo-to-real": "node scripts/pushDemoToReal.js",
@@ -45,7 +45,7 @@
     "supertest": "^7.2.2"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=20.9"
   },
   "overrides": {
     "tar": "^7.5.21"
