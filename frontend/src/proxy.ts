@@ -5,7 +5,7 @@ import { NextRequest, NextResponse } from "next/server";
 // matters because the login token is in browser storage. The rest limits where data can be sent
 // (connect-src, img-src), framing and plugins. Styles stay 'unsafe-inline': Leaflet and React set
 // inline styles, and adding a nonce to style-src would make browsers ignore 'unsafe-inline'.
-const backend = process.env.NEXT_PUBLIC_BACKEND_URL || "";
+const backend = (process.env.NEXT_PUBLIC_BACKEND_URL || "").replace(/\/+$/, "");
 // Map images come from NEXT_PUBLIC_MAP_TILE_URL (see utils/mapTiles.ts); {s} is a subdomain letter
 const mapTileHost = (process.env.NEXT_PUBLIC_MAP_TILE_URL || "https://{s}.tile.openstreetmap.org/")
   .match(/^https:\/\/[^/?]+/)?.[0].replace("{s}", "*") ?? "";

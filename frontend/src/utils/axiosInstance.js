@@ -2,8 +2,8 @@ import axios from "axios";
 import { browserLanguage } from "./language";
 
 export const backendUrl =
-  process.env.NEXT_PUBLIC_BACKEND_URL ||
-  (typeof window !== "undefined" ? window.location.origin : "http://localhost:5005");
+  (process.env.NEXT_PUBLIC_BACKEND_URL ||
+  (typeof window !== "undefined" ? window.location.origin : "http://localhost:5005")).replace(/\/+$/, "");
 
 const axiosInstance = axios.create({
   baseURL: backendUrl,

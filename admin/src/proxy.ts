@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 // Content-Security-Policy with a fresh nonce per request: only the scripts Next.js tags with it run,
 // so an injected script can't read the admin token (it can send refunds) or send it anywhere.
-const backend = process.env.NEXT_PUBLIC_BACKEND_URL || "";
+const backend = (process.env.NEXT_PUBLIC_BACKEND_URL || "").replace(/\/+$/, "");
 const isDev = process.env.NODE_ENV === "development";
 
 export function proxy(request: NextRequest) {
