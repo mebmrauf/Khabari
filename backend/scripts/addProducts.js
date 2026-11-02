@@ -56,7 +56,7 @@ const NEW_PRODUCTS = [
         category: "fresh_produce",
         subCategory: "vegetables",
         aliases: ["eggplant", "brinjal", "begun", "aubergine"],
-        image: NO_PHOTO,
+        image: ["https://res.cloudinary.com/xgvong7q/image/upload/v1793631631/khabari/products/eggplant-begun.jpg"],
         bestseller: true
     },
     {
@@ -69,7 +69,7 @@ const NEW_PRODUCTS = [
         category: "fresh_produce",
         subCategory: "vegetables",
         aliases: ["cauliflower", "fulkopi", "gobi"],
-        image: img("photo-1568584711075-3d021a7c3ca3"),
+        image: ["https://images.unsplash.com/photo-1568584711075-3d021a7c3ca3?w=600&q=80"],
         bestseller: false
     },
     {
@@ -82,7 +82,7 @@ const NEW_PRODUCTS = [
         category: "fresh_produce",
         subCategory: "vegetables",
         aliases: ["cabbage", "badhakopi", "patta gobi"],
-        image: img("photo-1594282486552-05b4d80fbb9f"),
+        image: ["https://images.unsplash.com/photo-1594282486552-05b4d80fbb9f?w=600&q=80"],
         bestseller: false
     },
     {
@@ -95,7 +95,7 @@ const NEW_PRODUCTS = [
         category: "fresh_produce",
         subCategory: "vegetables",
         aliases: ["bottle gourd", "lau", "kaddu"],
-        image: NO_PHOTO,
+        image: ["https://res.cloudinary.com/xgvong7q/image/upload/v1793631632/khabari/products/bottle-gourd-lau.jpg"],
         bestseller: true
     },
     {
@@ -108,7 +108,7 @@ const NEW_PRODUCTS = [
         category: "fresh_produce",
         subCategory: "vegetables",
         aliases: ["bitter gourd", "korola", "karela", "uche"],
-        image: NO_PHOTO,
+        image: ["https://res.cloudinary.com/xgvong7q/image/upload/v1793631634/khabari/products/bitter-gourd-korola.jpg"],
         bestseller: false
     },
     {
@@ -121,7 +121,7 @@ const NEW_PRODUCTS = [
         category: "fresh_produce",
         subCategory: "vegetables",
         aliases: ["pointed gourd", "potol", "parwal"],
-        image: NO_PHOTO,
+        image: ["https://res.cloudinary.com/xgvong7q/image/upload/v1793631633/khabari/products/pointed-gourd-potol.jpg"],
         bestseller: false
     },
     {
@@ -134,7 +134,7 @@ const NEW_PRODUCTS = [
         category: "fresh_produce",
         subCategory: "vegetables",
         aliases: ["okra", "ladies finger", "dherosh", "bhindi"],
-        image: img("photo-1425543103986-22abb7d7e8d2"),
+        image: ["https://images.unsplash.com/photo-1425543103986-22abb7d7e8d2?w=600&q=80"],
         bestseller: false
     },
     {
@@ -147,7 +147,7 @@ const NEW_PRODUCTS = [
         category: "fresh_produce",
         subCategory: "vegetables",
         aliases: ["green papaya", "kacha pepe", "papaya"],
-        image: NO_PHOTO,
+        image: ["https://res.cloudinary.com/xgvong7q/image/upload/v1793631641/khabari/products/green-papaya-kacha-pepe.jpg"],
         bestseller: false
     },
     {
@@ -160,7 +160,7 @@ const NEW_PRODUCTS = [
         category: "fresh_produce",
         subCategory: "vegetables",
         aliases: ["lemon", "lebu", "lime", "kagoji lebu"],
-        image: NO_PHOTO,
+        image: ["https://res.cloudinary.com/xgvong7q/image/upload/v1793631636/khabari/products/kagoji-lebu.jpg"],
         bestseller: true
     },
     {
@@ -173,7 +173,7 @@ const NEW_PRODUCTS = [
         category: "fresh_produce",
         subCategory: "vegetables",
         aliases: ["coriander", "dhone pata", "cilantro"],
-        image: NO_PHOTO,
+        image: ["https://res.cloudinary.com/xgvong7q/image/upload/v1793631637/khabari/products/coriander-dhone-pata.jpg"],
         bestseller: true
     },
     {
@@ -186,7 +186,7 @@ const NEW_PRODUCTS = [
         category: "fresh_produce",
         subCategory: "vegetables",
         aliases: ["mint", "pudina", "pudina pata"],
-        image: NO_PHOTO,
+        image: ["https://images.unsplash.com/photo-1628556270448-4d4e4148e1b1?w=600&q=80"],
         bestseller: false
     },
     {
@@ -199,7 +199,7 @@ const NEW_PRODUCTS = [
         category: "fresh_produce",
         subCategory: "vegetables",
         aliases: ["capsicum", "bell pepper", "shimla morich"],
-        image: img("photo-1563565375-f3fdfdbefa83"),
+        image: ["https://res.cloudinary.com/xgvong7q/image/upload/v1793628655/khabari/products/bell-peppers.jpg"],
         bestseller: false
     },
 
@@ -214,7 +214,7 @@ const NEW_PRODUCTS = [
         category: "fresh_produce",
         subCategory: "greens",
         aliases: ["spinach", "palong shak", "shak"],
-        image: img("photo-1576045057995-568f588f82fb"),
+        image: ["https://images.unsplash.com/photo-1576045057995-568f588f82fb?w=600&q=80"],
         bestseller: true
     },
     {
@@ -227,7 +227,7 @@ const NEW_PRODUCTS = [
         category: "fresh_produce",
         subCategory: "greens",
         aliases: ["lal shak", "red amaranth", "shak"],
-        image: img("photo-1576045057995-568f588f82fb"),
+        image: ["https://res.cloudinary.com/xgvong7q/image/upload/v1793631638/khabari/products/red-amaranth-lal-shak.jpg"],
         bestseller: true
     },
     {
@@ -240,7 +240,7 @@ const NEW_PRODUCTS = [
         category: "fresh_produce",
         subCategory: "greens",
         aliases: ["pui shak", "malabar spinach"],
-        image: img("photo-1576045057995-568f588f82fb"),
+        image: ["https://res.cloudinary.com/xgvong7q/image/upload/v1793631639/khabari/products/malabar-spinach-pui-shak.jpg"],
         bestseller: false
     },
     {
@@ -253,7 +253,7 @@ const NEW_PRODUCTS = [
         category: "fresh_produce",
         subCategory: "greens",
         aliases: ["kolmi shak", "water spinach"],
-        image: img("photo-1576045057995-568f588f82fb"),
+        image: ["https://res.cloudinary.com/xgvong7q/image/upload/v1793631640/khabari/products/water-spinach-kolmi-shak.jpg"],
         bestseller: false
     },
 
@@ -268,7 +268,7 @@ const NEW_PRODUCTS = [
         category: "fresh_produce",
         subCategory: "fruits",
         aliases: ["apple", "apel", "fuji apple"],
-        image: img("photo-1560806887-1e4cd0b6cbd6"),
+        image: ["https://images.unsplash.com/photo-1560806887-1e4cd0b6cbd6?w=600&q=80"],
         bestseller: true
     },
     {
@@ -281,7 +281,7 @@ const NEW_PRODUCTS = [
         category: "fresh_produce",
         subCategory: "fruits",
         aliases: ["malta", "orange", "komola"],
-        image: img("photo-1547514701-42782101795e"),
+        image: ["https://images.unsplash.com/photo-1547514701-42782101795e?w=600&q=80"],
         bestseller: true
     },
     {
@@ -294,7 +294,7 @@ const NEW_PRODUCTS = [
         category: "fresh_produce",
         subCategory: "fruits",
         aliases: ["guava", "peara"],
-        image: NO_PHOTO,
+        image: ["https://images.unsplash.com/photo-1536511135898-fe6c3e34b953?w=600&q=80"],
         bestseller: false
     },
     {
@@ -307,7 +307,7 @@ const NEW_PRODUCTS = [
         category: "fresh_produce",
         subCategory: "fruits",
         aliases: ["green coconut", "daab", "coconut"],
-        image: NO_PHOTO,
+        image: ["https://res.cloudinary.com/xgvong7q/image/upload/v1793631642/khabari/products/green-coconut-daab.jpg"],
         bestseller: true
     },
     {
@@ -320,7 +320,7 @@ const NEW_PRODUCTS = [
         category: "fresh_produce",
         subCategory: "fruits",
         aliases: ["mango", "aam", "himsagar"],
-        image: img("photo-1553279768-865429fa0078"),
+        image: ["https://images.unsplash.com/photo-1553279768-865429fa0078?w=600&q=80"],
         bestseller: false
     },
     {
@@ -333,7 +333,7 @@ const NEW_PRODUCTS = [
         category: "fresh_produce",
         subCategory: "fruits",
         aliases: ["watermelon", "tormuj"],
-        image: img("photo-1587049352846-4a222e784d38"),
+        image: ["https://images.unsplash.com/photo-1587049352846-4a222e784d38?w=600&q=80"],
         bestseller: false
     },
     {
@@ -346,7 +346,7 @@ const NEW_PRODUCTS = [
         category: "fresh_produce",
         subCategory: "fruits",
         aliases: ["pineapple", "anaros"],
-        image: img("photo-1550258987-190a2d41a8ba"),
+        image: ["https://images.unsplash.com/photo-1550258987-190a2d41a8ba?w=600&q=80"],
         bestseller: false
     },
     {
@@ -359,7 +359,7 @@ const NEW_PRODUCTS = [
         category: "fresh_produce",
         subCategory: "fruits",
         aliases: ["pomegranate", "bedana", "dalim"],
-        image: NO_PHOTO,
+        image: ["https://images.unsplash.com/photo-1541344999736-83eca272f6fc?w=600&q=80"],
         bestseller: false
     },
 
@@ -374,7 +374,7 @@ const NEW_PRODUCTS = [
         category: "pantry_staples",
         subCategory: "rice",
         aliases: ["nazirshail", "rice", "chal"],
-        image: img("photo-1586201375761-83865001e31c"),
+        image: ["https://images.unsplash.com/photo-1586201375761-83865001e31c?w=600&q=80"],
         bestseller: true
     },
     {
@@ -387,7 +387,7 @@ const NEW_PRODUCTS = [
         category: "pantry_staples",
         subCategory: "rice",
         aliases: ["chinigura", "polao chal", "aromatic rice", "payesh chal"],
-        image: img("photo-1586201375761-83865001e31c"),
+        image: ["https://images.unsplash.com/photo-1586201375761-83865001e31c?w=600&q=80"],
         bestseller: true
     },
     {
@@ -400,7 +400,7 @@ const NEW_PRODUCTS = [
         category: "pantry_staples",
         subCategory: "rice",
         aliases: ["basmati", "basmati rice", "biryani rice"],
-        image: img("photo-1586201375761-83865001e31c"),
+        image: ["https://images.unsplash.com/photo-1586201375761-83865001e31c?w=600&q=80"],
         bestseller: false
     },
     {
@@ -413,7 +413,7 @@ const NEW_PRODUCTS = [
         category: "pantry_staples",
         subCategory: "rice",
         aliases: ["brown rice", "red rice", "lal chal"],
-        image: img("photo-1586201375761-83865001e31c"),
+        image: ["https://images.unsplash.com/photo-1586201375761-83865001e31c?w=600&q=80"],
         bestseller: false
     },
 
@@ -428,7 +428,7 @@ const NEW_PRODUCTS = [
         category: "pantry_staples",
         subCategory: "lentils",
         aliases: ["moong dal", "mung dal", "yellow lentils"],
-        image: NO_PHOTO,
+        image: ["https://images.unsplash.com/photo-1546833999-b9f581a1996d?w=600&q=80"],
         bestseller: true
     },
     {
@@ -441,7 +441,7 @@ const NEW_PRODUCTS = [
         category: "pantry_staples",
         subCategory: "lentils",
         aliases: ["chana dal", "booter dal", "bengal gram"],
-        image: NO_PHOTO,
+        image: ["https://images.unsplash.com/photo-1515543237350-b3eea1ec8082?w=600&q=80"],
         bestseller: false
     },
     {
@@ -454,7 +454,7 @@ const NEW_PRODUCTS = [
         category: "pantry_staples",
         subCategory: "lentils",
         aliases: ["chhola", "chickpeas", "gram", "garbanzo"],
-        image: NO_PHOTO,
+        image: ["https://images.unsplash.com/photo-1515543237350-b3eea1ec8082?w=600&q=80"],
         bestseller: false
     },
 
@@ -469,7 +469,7 @@ const NEW_PRODUCTS = [
         category: "pantry_staples",
         subCategory: "oils",
         aliases: ["mustard oil", "sorishar tel", "sarson oil"],
-        image: img("photo-1474979266404-7eaacbcd87c5"),
+        image: ["https://images.unsplash.com/photo-1474979266404-7eaacbcd87c5?w=600&q=80"],
         bestseller: true
     },
     {
@@ -482,7 +482,7 @@ const NEW_PRODUCTS = [
         category: "pantry_staples",
         subCategory: "oils",
         aliases: ["sunflower oil", "cooking oil"],
-        image: img("photo-1474979266404-7eaacbcd87c5"),
+        image: ["https://images.unsplash.com/photo-1474979266404-7eaacbcd87c5?w=600&q=80"],
         bestseller: false
     },
 
@@ -497,7 +497,7 @@ const NEW_PRODUCTS = [
         category: "pantry_staples",
         subCategory: "spices",
         aliases: ["chilli powder", "morich gura", "red pepper"],
-        image: img("photo-1596040033229-a9821ebd058d"),
+        image: ["https://images.unsplash.com/photo-1596040033229-a9821ebd058d?w=600&q=80"],
         bestseller: true
     },
     {
@@ -510,7 +510,7 @@ const NEW_PRODUCTS = [
         category: "pantry_staples",
         subCategory: "spices",
         aliases: ["cumin", "jeera", "zeera", "jeera powder"],
-        image: NO_PHOTO,
+        image: ["https://images.unsplash.com/photo-1596040033229-a9821ebd058d?w=600&q=80"],
         bestseller: true
     },
     {
@@ -523,7 +523,7 @@ const NEW_PRODUCTS = [
         category: "pantry_staples",
         subCategory: "spices",
         aliases: ["coriander powder", "dhania", "dhonia gura"],
-        image: img("photo-1615485500704-8e990f9900f7"),
+        image: ["https://images.unsplash.com/photo-1615485500704-8e990f9900f7?w=600&q=80"],
         bestseller: false
     },
     {
@@ -536,7 +536,7 @@ const NEW_PRODUCTS = [
         category: "pantry_staples",
         subCategory: "spices",
         aliases: ["garam masala", "meat masala", "biryani masala"],
-        image: img("photo-1596040033229-a9821ebd058d"),
+        image: ["https://images.unsplash.com/photo-1596040033229-a9821ebd058d?w=600&q=80"],
         bestseller: true
     },
     {
@@ -549,7 +549,7 @@ const NEW_PRODUCTS = [
         category: "pantry_staples",
         subCategory: "spices",
         aliases: ["cinnamon", "daruchini", "dalchini"],
-        image: img("photo-1509358271058-acd22cc93898"),
+        image: ["https://images.unsplash.com/photo-1509358271058-acd22cc93898?w=600&q=80"],
         bestseller: false
     },
     {
@@ -562,7 +562,7 @@ const NEW_PRODUCTS = [
         category: "pantry_staples",
         subCategory: "spices",
         aliases: ["cardamom", "elachi", "elaichi"],
-        image: NO_PHOTO,
+        image: ["https://images.unsplash.com/photo-1541832676-9b763b0239ab?w=600&q=80"],
         bestseller: false
     },
     {
@@ -575,7 +575,7 @@ const NEW_PRODUCTS = [
         category: "pantry_staples",
         subCategory: "spices",
         aliases: ["bay leaves", "tejpata"],
-        image: img("photo-1509358271058-acd22cc93898"),
+        image: ["https://images.unsplash.com/photo-1509358271058-acd22cc93898?w=600&q=80"],
         bestseller: false
     },
 
@@ -590,7 +590,7 @@ const NEW_PRODUCTS = [
         category: "pantry_staples",
         subCategory: "flour",
         aliases: ["atta", "wheat flour", "flour", "roti atta"],
-        image: img("photo-1509440159596-0249088772ff"),
+        image: ["https://images.unsplash.com/photo-1509440159596-0249088772ff?w=600&q=80"],
         bestseller: true
     },
     {
@@ -603,7 +603,7 @@ const NEW_PRODUCTS = [
         category: "pantry_staples",
         subCategory: "flour",
         aliases: ["maida", "all purpose flour", "flour", "refined flour"],
-        image: img("photo-1509440159596-0249088772ff"),
+        image: ["https://images.unsplash.com/photo-1509440159596-0249088772ff?w=600&q=80"],
         bestseller: false
     },
     {
@@ -616,7 +616,7 @@ const NEW_PRODUCTS = [
         category: "pantry_staples",
         subCategory: "flour",
         aliases: ["suji", "semolina", "rawa"],
-        image: NO_PHOTO,
+        image: ["https://images.unsplash.com/photo-1509440159596-0249088772ff?w=600&q=80"],
         bestseller: false
     },
 
@@ -631,7 +631,7 @@ const NEW_PRODUCTS = [
         category: "pantry_staples",
         subCategory: "sugar_salt",
         aliases: ["sugar", "chini", "white sugar"],
-        image: NO_PHOTO,
+        image: ["https://images.unsplash.com/photo-1581441363689-1f3c3c414635?w=600&q=80"],
         bestseller: true
     },
     {
@@ -644,7 +644,7 @@ const NEW_PRODUCTS = [
         category: "pantry_staples",
         subCategory: "sugar_salt",
         aliases: ["salt", "lobon", "table salt"],
-        image: img("photo-1518110925495-5fe2fda0442c"),
+        image: ["https://images.unsplash.com/photo-1518110925495-5fe2fda0442c?w=600&q=80"],
         bestseller: true
     },
 
@@ -659,7 +659,7 @@ const NEW_PRODUCTS = [
         category: "pantry_staples",
         subCategory: "beverages",
         aliases: ["tea", "cha", "tea leaves", "black tea"],
-        image: img("photo-1576092768241-dec231879fc3"),
+        image: ["https://images.unsplash.com/photo-1576092768241-dec231879fc3?w=600&q=80"],
         bestseller: true
     },
     {
@@ -672,7 +672,7 @@ const NEW_PRODUCTS = [
         category: "pantry_staples",
         subCategory: "beverages",
         aliases: ["coffee", "nescafe", "instant coffee"],
-        image: img("photo-1514432324607-a09d9b4aefdd"),
+        image: ["https://images.unsplash.com/photo-1514432324607-a09d9b4aefdd?w=600&q=80"],
         bestseller: false
     },
 
@@ -687,7 +687,7 @@ const NEW_PRODUCTS = [
         category: "pantry_staples",
         subCategory: "snacks",
         aliases: ["muri", "puffed rice"],
-        image: img("photo-1586201375761-83865001e31c"),
+        image: ["https://res.cloudinary.com/xgvong7q/image/upload/v1793631644/khabari/products/puffed-rice-muri.jpg"],
         bestseller: true
     },
     {
@@ -700,7 +700,7 @@ const NEW_PRODUCTS = [
         category: "pantry_staples",
         subCategory: "snacks",
         aliases: ["chira", "flattened rice", "poha"],
-        image: img("photo-1586201375761-83865001e31c"),
+        image: ["https://res.cloudinary.com/xgvong7q/image/upload/v1793631645/khabari/products/flattened-rice-chira.jpg"],
         bestseller: false
     },
     {
@@ -713,7 +713,7 @@ const NEW_PRODUCTS = [
         category: "pantry_staples",
         subCategory: "snacks",
         aliases: ["toast", "rusk", "biscuit"],
-        image: NO_PHOTO,
+        image: ["https://res.cloudinary.com/xgvong7q/image/upload/v1793631643/khabari/products/crispy-toast-biscuit.jpg"],
         bestseller: false
     },
 
@@ -728,7 +728,7 @@ const NEW_PRODUCTS = [
         category: "dairy_eggs",
         subCategory: "eggs",
         aliases: ["duck egg", "haser dim", "eggs"],
-        image: img("photo-1582722872445-44dc5f7e3c8f"),
+        image: ["https://images.unsplash.com/photo-1516448620398-c5f44bf9f441?w=600&q=80"],
         bestseller: false
     },
     {
@@ -741,7 +741,7 @@ const NEW_PRODUCTS = [
         category: "dairy_eggs",
         subCategory: "yogurt",
         aliases: ["mishti doi", "sweet curd", "doi", "yogurt"],
-        image: img("photo-1488477181946-6428a0291777"),
+        image: ["https://images.unsplash.com/photo-1571212515416-fef01fc43637?w=600&q=80"],
         bestseller: true
     },
     {
@@ -754,7 +754,7 @@ const NEW_PRODUCTS = [
         category: "dairy_eggs",
         subCategory: "yogurt",
         aliases: ["tok doi", "sour curd", "plain yogurt"],
-        image: img("photo-1488477181946-6428a0291777"),
+        image: ["https://images.unsplash.com/photo-1488477181946-6428a0291777?w=600&q=80"],
         bestseller: false
     },
     {
@@ -767,7 +767,7 @@ const NEW_PRODUCTS = [
         category: "dairy_eggs",
         subCategory: "butter_ghee",
         aliases: ["ghee", "cow ghee", "clarified butter", "gawa ghee"],
-        image: img("photo-1589985270826-4b7bb135bc9d"),
+        image: ["https://images.unsplash.com/photo-1589985270826-4b7bb135bc9d?w=600&q=80"],
         bestseller: true
     },
     {
@@ -780,7 +780,7 @@ const NEW_PRODUCTS = [
         category: "dairy_eggs",
         subCategory: "butter_ghee",
         aliases: ["butter", "makhon", "table butter"],
-        image: img("photo-1589985270826-4b7bb135bc9d"),
+        image: ["https://images.unsplash.com/photo-1589985270826-4b7bb135bc9d?w=600&q=80"],
         bestseller: false
     },
 
@@ -795,7 +795,7 @@ const NEW_PRODUCTS = [
         category: "meat_fish",
         subCategory: "beef",
         aliases: ["beef", "gorur mangsho", "meat"],
-        image: NO_PHOTO,
+        image: ["https://res.cloudinary.com/xgvong7q/image/upload/v1793628647/khabari/products/fresh-beef.jpg"],
         bestseller: true
     },
     {
@@ -808,7 +808,7 @@ const NEW_PRODUCTS = [
         category: "meat_fish",
         subCategory: "mutton",
         aliases: ["mutton", "khasir mangsho", "goat meat"],
-        image: NO_PHOTO,
+        image: ["https://res.cloudinary.com/xgvong7q/image/upload/v1793628648/khabari/products/fresh-mutton.jpg"],
         bestseller: false
     },
     {
@@ -821,7 +821,7 @@ const NEW_PRODUCTS = [
         category: "meat_fish",
         subCategory: "chicken",
         aliases: ["sonali chicken", "chicken", "murgi"],
-        image: img("photo-1604503468506-a8da13d82791"),
+        image: ["https://images.unsplash.com/photo-1604503468506-a8da13d82791?w=600&q=80"],
         bestseller: true
     },
     {
@@ -834,7 +834,7 @@ const NEW_PRODUCTS = [
         category: "meat_fish",
         subCategory: "fish",
         aliases: ["ilish", "hilsa", "elish", "fish"],
-        image: NO_PHOTO,
+        image: ["https://res.cloudinary.com/xgvong7q/image/upload/v1793631647/khabari/products/padma-hilsa-fish-ilish.jpg"],
         bestseller: true
     },
     {
@@ -847,7 +847,7 @@ const NEW_PRODUCTS = [
         category: "meat_fish",
         subCategory: "fish",
         aliases: ["katla", "fish", "katol"],
-        image: NO_PHOTO,
+        image: ["https://res.cloudinary.com/xgvong7q/image/upload/v1793631648/khabari/products/katla-fish-river.jpg"],
         bestseller: false
     },
     {
@@ -860,7 +860,7 @@ const NEW_PRODUCTS = [
         category: "meat_fish",
         subCategory: "prawn",
         aliases: ["prawn", "chingri", "shrimp", "bagda chingri"],
-        image: img("photo-1565680018434-b513d5e5fd47"),
+        image: ["https://images.unsplash.com/photo-1565680018434-b513d5e5fd47?w=600&q=80"],
         bestseller: true
     },
     {
@@ -873,7 +873,7 @@ const NEW_PRODUCTS = [
         category: "meat_fish",
         subCategory: "fish",
         aliases: ["tilapia", "fish"],
-        image: NO_PHOTO,
+        image: ["https://res.cloudinary.com/xgvong7q/image/upload/v1793631649/khabari/products/fresh-tilapia-fish.jpg"],
         bestseller: false
     }
 ];
