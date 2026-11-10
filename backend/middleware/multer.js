@@ -22,7 +22,12 @@ const fileFilter = (req, file, callback) => {
 const upload = multer({
     storage,
     fileFilter,
-    limits: { fileSize: 5 * 1024 * 1024, files: 4 },
+    limits: {
+        fileSize: 5 * 1024 * 1024,
+        files: 4,
+        fieldNestingDepth: 5,
+        fieldArrayIndexLimit: 100,
+    },
 });
 
 export default upload;
