@@ -122,11 +122,12 @@ The customer, shopkeeper, rider and admin screens can be switched between Englis
 
 The logo (a smiling bazar bag with a leaf) is drawn once in `shared/brand.mjs` and used by both apps. After changing it, run `npm run icons --prefix frontend` to regenerate the app icons and favicons.
 
-## Linting and builds
+## Checks
 
 ```bash
 npm run lint      # lint the frontend and admin apps
 npm run build     # production builds of the frontend and admin apps
+npm run test:backend  # backend integration tests (clears local khabari_test database)
 ```
 
 ## Contributing
