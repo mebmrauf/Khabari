@@ -130,10 +130,6 @@ npm run build     # production builds of the frontend and admin apps
 npm run test:backend  # backend integration tests (clears local khabari_test database)
 ```
 
-## Contributing
-
-Use the [contribution guide](CONTRIBUTING.md) for the branch, commit, pull request, merge, and cleanup workflow. Pull requests to `main` are checked by GitHub Actions.
-
 ## API overview
 
 All routes are under `/api`. Authenticated routes expect the login token in a `token` header (or `Authorization: Bearer <token>`). Ordering, posting recipes and bounties, and applying for a shop require a verified email.
