@@ -34,7 +34,7 @@ const updateProduct = asyncHandler(async (req, res) => {
     const files = collectFiles(req.files, PRODUCT_IMAGE_FIELDS);
     if (files.length > 0) fields.image = await uploadImages(files, 'khabari/products');
 
-    const product = await productModel.findByIdAndUpdate(id, fields, { new: true, runValidators: true });
+    const product = await productModel.findByIdAndUpdate(id, fields, { returnDocument: 'after', runValidators: true });
     if (!product) throw new HttpError(404, "Product not found");
 
     res.json({ success: true, message: 'Product updated', product });

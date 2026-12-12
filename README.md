@@ -10,7 +10,7 @@ Khabari helps Bangladeshi households plan the week's meals on a budget, turns th
 
 ## Prerequisites
 
-- Node.js 20.9 or newer
+- Node.js 20.19.0 or newer
 - MongoDB (local `mongod` or MongoDB Atlas). Shop search uses a geospatial index, which Mongoose creates on start.
 - [Resend](https://resend.com) account with a verified domain, for verification and order emails (optional in development: codes are printed in the API console)
 - [SSLCommerz](https://developer.sslcommerz.com/registration/) sandbox or live store, for online payments (optional: without it, only cash on delivery is offered)

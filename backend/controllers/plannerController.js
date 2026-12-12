@@ -39,7 +39,7 @@ const createPlan = asyncHandler(async (req, res) => {
             endDate: parseDay(endDate),
             schedule: dedupeSchedule(schedule.map(s => ({ ...s, date: parseDay(s.date) }))),
         },
-        { new: true, upsert: true, sort: { createdAt: -1 }, runValidators: true }
+        { returnDocument: 'after', upsert: true, sort: { createdAt: -1 }, runValidators: true }
     ).populate(POPULATE_RECIPE);
 
     // Older versions created a new plan per save; drop any leftovers

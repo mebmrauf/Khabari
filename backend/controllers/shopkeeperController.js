@@ -267,7 +267,7 @@ const addPackingPhoto = asyncHandler(async (req, res) => {
     const updated = await orderModel.findOneAndUpdate(
         { _id: order._id, [`packingPhotos.${MAX_PACKING_PHOTOS - 1}`]: { $exists: false } },
         { $push: { packingPhotos: photo }, $inc: { __v: 1 } },
-        { new: true },
+        { returnDocument: 'after' },
     );
     if (!updated) throw new HttpError(400, "This order already has 3 photos");
     await notifyCustomer(req, updated, `${store.storeName} sent a photo of your order ${orderRef(updated)}. If something looks wrong, call the shop now.`);
@@ -455,7 +455,7 @@ const addKhataEntry = asyncHandler(async (req, res) => {
             customer = await khataCustomerModel.findOneAndUpdate(
                 { _id: customerId, store: store._id },
                 { $inc: { balance: change } },
-                { new: true, session }
+                { returnDocument: 'after', session }
             );
             if (!customer) throw new HttpError(404, "Customer not found");
             await khataEntryModel.create([{ store: store._id, customer: customer._id, type, amount, note, requestId }], { session });
@@ -492,7 +492,7 @@ const reviewStore = asyncHandler(async (req, res) => {
     const saveReview = () => reviewModel.findOneAndUpdate(
         { store: storeId, user: req.user._id },
         { $set: { rating, comment } },
-        { upsert: true, new: false },
+        { upsert: true, returnDocument: 'before' },
     );
     // A double tap on a first review makes two inserts race on the unique index; the retry is an edit
     const before = await saveReview().catch(error => {
@@ -508,7 +508,7 @@ const reviewStore = asyncHandler(async (req, res) => {
         },
     }, {
         $set: { rating: { $round: [{ $divide: ['$ratingSum', '$reviewCount'] }, 1] } },
-    }], { new: true }).select('rating');
+    }], { returnDocument: 'after', updatePipeline: true }).select('rating');
 
     res.json({ success: true, message: "Thanks for your review!", rating: store.rating });
 });

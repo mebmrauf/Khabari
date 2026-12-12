@@ -14,7 +14,7 @@ const createBounty = asyncHandler(async (req, res) => {
     const requester = await userModel.findOneAndUpdate(
         { _id: req.user._id, points: { $gte: rewardPoints } },
         { $inc: { points: -rewardPoints } },
-        { new: true }
+        { returnDocument: 'after' }
     );
     if (!requester) throw new HttpError(400, "You don't have enough points for this reward");
 
@@ -76,7 +76,7 @@ const acceptSubmission = asyncHandler(async (req, res) => {
     const bounty = await bountyModel.findOneAndUpdate(
         { _id: bountyId, requester: req.user._id, status: 'Open', 'submissions._id': submissionId },
         { $set: { status: 'Fulfilled', 'submissions.$.status': 'Accepted' } },
-        { new: true }
+        { returnDocument: 'after' }
     );
     if (!bounty) throw new HttpError(400, "This submission can't be accepted (bounty not found, not yours, or already fulfilled)");
 
@@ -92,7 +92,7 @@ const cancelBounty = asyncHandler(async (req, res) => {
     const bounty = await bountyModel.findOneAndUpdate(
         { _id: req.body.bountyId, requester: req.user._id, status: 'Open' },
         { status: 'Cancelled' },
-        { new: true }
+        { returnDocument: 'after' }
     );
     if (!bounty) throw new HttpError(400, "Only your own open bounties can be cancelled");
 
