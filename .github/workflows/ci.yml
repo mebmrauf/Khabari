@@ -13,6 +13,16 @@ jobs:
   verify:
     name: verify
     runs-on: ubuntu-latest
+    services:
+      mongodb:
+        image: mongo:9.0
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.adminCommand({ ping: 1 }).ok'"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
@@ -23,8 +33,20 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: |
+            backend/package-lock.json
             frontend/package-lock.json
             admin/package-lock.json
+
+      - name: Install backend dependencies
+        run: npm ci --prefix backend
+
+      - name: Test backend
+        run: npm test --prefix backend
+        env:
+          NODE_ENV: test
+          MONGODB_URI: mongodb://127.0.0.1:27017
+          MONGODB_DB: khabari_test
+          JWT_SECRET: test-only-ci-secret
 
       - name: Install frontend dependencies
         run: npm ci --prefix frontend

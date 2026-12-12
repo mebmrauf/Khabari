@@ -7,6 +7,7 @@
     "dev": "concurrently -n api,web,admin -c blue,green,magenta \"npm run dev --prefix backend\" \"npm run dev --prefix frontend\" \"npm run dev --prefix admin\"",
     "build": "npm run build --prefix frontend && npm run build --prefix admin",
     "lint": "npm run lint --prefix frontend && npm run lint --prefix admin",
+    "test:backend": "npm test --prefix backend",
     "seed:categories": "npm run seed:categories --prefix backend",
     "seed:demo": "MONGODB_DB=khabari_demo npm run seed:demo --prefix backend",
     "dev:demo": "MONGODB_DB=khabari_demo npm run dev",
