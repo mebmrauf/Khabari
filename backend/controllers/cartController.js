@@ -71,7 +71,7 @@ const generateCart = asyncHandler(async (req, res) => {
     const cart = await cartModel.findOneAndUpdate(
         { user: req.user._id },
         { user: req.user._id, mealPlan: plan._id, items: groceryItems, unmatched: [...unmatched.values()] },
-        { new: true, upsert: true, sort: { createdAt: -1 } }
+        { returnDocument: 'after', upsert: true, sort: { createdAt: -1 } }
     );
     await cartModel.deleteMany({ user: req.user._id, _id: { $ne: cart._id } });
 

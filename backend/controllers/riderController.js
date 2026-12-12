@@ -32,7 +32,7 @@ const acceptRiderLink = asyncHandler(async (req, res) => {
     const store = await storeModel.findOneAndUpdate(
         { 'riderLink.code': req.body.code, 'riderLink.expiresAt': { $gt: new Date() }, status: 'Active' },
         { $unset: { riderLink: '' }, $pull: { riderInvites: { user: req.user._id } }, $addToSet: { riders: req.user._id } },
-        { new: true }
+        { returnDocument: 'after' }
     );
     if (!store) throw new HttpError(404, LINK_GONE);
 
@@ -46,7 +46,7 @@ const acceptInvite = asyncHandler(async (req, res) => {
     const store = await storeModel.findOneAndUpdate(
         { _id: req.body.storeId, status: 'Active', 'riderInvites.user': req.user._id },
         { $pull: { riderInvites: { user: req.user._id } }, $addToSet: { riders: req.user._id } },
-        { new: true }
+        { returnDocument: 'after' }
     );
     if (!store) throw new HttpError(404, "Invitation not found");
 

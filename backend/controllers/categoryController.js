@@ -25,7 +25,7 @@ const updateCategory = asyncHandler(async (req, res) => {
     const existing = await categoryModel.findById(id);
     if (!existing) throw new HttpError(404, "Category not found");
 
-    const category = await categoryModel.findByIdAndUpdate(id, { name, nameBn, value, subCategories }, { new: true, runValidators: true });
+    const category = await categoryModel.findByIdAndUpdate(id, { name, nameBn, value, subCategories }, { returnDocument: 'after', runValidators: true });
 
     // Keep products pointing at the category when its value is renamed
     if (existing.value !== value) {

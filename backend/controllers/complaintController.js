@@ -58,7 +58,7 @@ const settle = async (req, complaintId, scope, { amount, reply, by }) => {
                 status: amount > 0 ? 'Resolved' : 'Rejected', refundAmount: round2(amount), resolvedBy: by, resolvedAt: new Date(),
                 ...(by === 'shop' ? { shopReply: reply, shopRespondedAt: new Date() } : { adminNote: reply }),
             } },
-            { new: true, session },
+            { returnDocument: 'after', session },
         );
         if (!complaint) throw new HttpError(409, "This complaint is already closed");
         if (amount > 0) {
@@ -113,7 +113,7 @@ const shopReply = asyncHandler(async (req, res) => {
     const complaint = await complaintModel.findOneAndUpdate(
         { _id: complaintId, store: store._id, status: 'Open' },
         { $set: { status: 'Shop replied', shopReply: reply, shopRespondedAt: new Date() } },
-        { new: true },
+        { returnDocument: 'after' },
     );
     if (!complaint) throw new HttpError(409, "This complaint was already answered");
     const order = await orderModel.findById(complaint.order).select('_id');

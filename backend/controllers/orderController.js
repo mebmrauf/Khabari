@@ -264,7 +264,7 @@ const markRefunded = asyncHandler(async (req, res) => {
     const order = await orderModel.findOneAndUpdate(
         { _id: found._id, refundDue: amount, __v: found.__v },
         { $set: { refundDue: 0, refundTransId }, $inc: { __v: 1 } },
-        { new: true },
+        { returnDocument: 'after' },
     );
     if (!order) throw new HttpError(409, "This refund is already being processed");
     const giveBack = (set) => orderModel.updateOne({ _id: order._id }, { $inc: { refundDue: amount, __v: 1 }, $set: set });

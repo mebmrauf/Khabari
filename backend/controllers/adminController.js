@@ -85,7 +85,7 @@ const getUsers = asyncHandler(async (req, res) => {
 // Suspending ends the account's sessions and live connections at once (token version bump)
 const setUserSuspended = asyncHandler(async (req, res) => {
     const { id, suspended } = req.body;
-    const user = await userModel.findByIdAndUpdate(id, { $set: { suspended }, ...(suspended && { $inc: { tokenVersion: 1 } }) }, { new: true }).select('name suspended');
+    const user = await userModel.findByIdAndUpdate(id, { $set: { suspended }, ...(suspended && { $inc: { tokenVersion: 1 } }) }, { returnDocument: 'after' }).select('name suspended');
     if (!user) throw new HttpError(404, "User not found");
     if (suspended) req.app.get('io')?.in(id).disconnectSockets(true);
     res.json({ success: true, message: suspended ? `${user.name} is suspended` : `${user.name} can use Khabari again`, user });
@@ -153,7 +153,7 @@ const getStores = asyncHandler(async (req, res) => {
 const setStoreVerified = asyncHandler(async (req, res) => {
     const { id, verified } = req.body;
     const store = await storeModel.findOneAndUpdate({ _id: id, status: 'Active' },
-        verified ? { $set: { verified: true, verifiedAt: new Date() } } : { $set: { verified: false }, $unset: { verifiedAt: 1 } }, { new: true });
+        verified ? { $set: { verified: true, verifiedAt: new Date() } } : { $set: { verified: false }, $unset: { verifiedAt: 1 } }, { returnDocument: 'after' });
     if (!store) throw new HttpError(404, "Active shop not found");
     res.json({ success: true, message: verified ? "Shop marked as verified" : "Verified badge removed" });
 });
@@ -242,7 +242,7 @@ const replyToMessage = asyncHandler(async (req, res) => {
 });
 
 const markMessageRead = asyncHandler(async (req, res) => {
-    const message = await contactModel.findByIdAndUpdate(req.body.id, { isRead: true }, { new: true });
+    const message = await contactModel.findByIdAndUpdate(req.body.id, { isRead: true }, { returnDocument: 'after' });
     if (!message) throw new HttpError(404, "Message not found");
     res.json({ success: true, message: "Marked as read" });
 });

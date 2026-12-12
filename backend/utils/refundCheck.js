@@ -34,7 +34,7 @@ export const checkRefunds = async (query = queryRefund) => {
             } else {
                 const finished = await orderModel.findOneAndUpdate(
                     { _id: order._id, paymentStatus: 'Refund Processing', refundChecks: { $size: 0 } },
-                    { $set: { paymentStatus: 'Refunded' } }, { new: true });
+                    { $set: { paymentStatus: 'Refunded' } }, { returnDocument: 'after' });
                 if (finished) await notifyCustomer({ app: { get: () => null } }, finished, `Your refund for order ${orderRef(finished)} is complete.`, { email: true });
             }
         }

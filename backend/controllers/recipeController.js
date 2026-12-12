@@ -95,7 +95,7 @@ const toggleMembership = (field) => asyncHandler(async (req, res) => {
     const updated = await recipeModel.findByIdAndUpdate(
         recipe._id,
         active ? { $pull: { [field]: userId } } : { $addToSet: { [field]: userId } },
-        { new: true }
+        { returnDocument: 'after' }
     );
 
     res.json({ success: true, active: !active, recipe: toPublicRecipe(updated, userId) });
