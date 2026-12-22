@@ -5,7 +5,7 @@ export const backendUrl = (process.env.NEXT_PUBLIC_BACKEND_URL || "http://localh
 
 const axiosInstance = axios.create({
   baseURL: backendUrl,
-  timeout: 20000,
+  timeout: 60000,
 });
 
 axiosInstance.interceptors.request.use(
