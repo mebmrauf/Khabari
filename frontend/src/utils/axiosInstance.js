@@ -7,7 +7,7 @@ export const backendUrl =
 
 const axiosInstance = axios.create({
   baseURL: backendUrl,
-  timeout: 20000,
+  timeout: 60000,
 });
 
 axiosInstance.interceptors.request.use(
